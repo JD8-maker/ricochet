@@ -1,0 +1,230 @@
+// Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
+// Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
+import * as THREE from '../vendor/three.module.min.js';
+import * as P from './physics.js';
+import { GEO, mesh, setColor } from './gfx.js';
+import { homingTargets } from './world.js';
+import { fighters } from './combat.js';
+import { impact } from './fx.js';
+import { play } from './sfx.js';
+
+export const BOLT = {
+  name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
+  damage: 3, base: 2.5, growth: 5, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xffbf1a, trail: 0.12,
+};
+export const ORB = {
+  name: 'Heavy Orb', speed: 10, gravity: 0, radius: 0.6, lifetime: 6, maxBounces: 2, restitution: 0.9, mass: 'heavy',
+  damage: 9, base: 6, growth: 11, canCatch: true, canReflect: true, canCharge: true, canRide: true, homable: true,
+  cooldown: 0.3, catchBonus: 0.6, maxHold: 4, chargeRate: 0.6, maxCharge: 1, rideSpeed: 11, rideMax: 5, steer: 1.6,
+  color: 0xff33bf, trail: 0.35,
+};
+export const pushback = (cfg) => (cfg.mass === 'heavy' ? 5 : cfg.mass === 'medium' ? 2 : 0);
+const impactMass = (cfg) => (cfg.mass === 'heavy' ? 1.5 : 0.05);
+
+export const active = [];
+const pool = [];
+let scene;
+
+const TRAIL_N = 10;
+class Projectile {
+  constructor() {
+    this.pos = new THREE.Vector3(); this.prev = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.mesh = mesh(GEO.lowSphere, 0xffffff, { emissive: 0.4 });
+    this.mesh.visible = false; scene.add(this.mesh);
+    // trail: a fading line strip (cheap)
+    const geo = new THREE.BufferGeometry();
+    this.trailPts = new Float32Array(TRAIL_N * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.trailPts, 3));
+    this.trail = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+    this.trail.frustumCulled = false; this.trail.visible = false; scene.add(this.trail);
+    this.deck = null;
+    this.homing = { kind: 'projectile', ref: this, range: 30, bounceUp: 11, arriveRadius: 1, dead: true,
+      point: (o) => o.copy(this.pos).setY(this.pos.y + this.radius) };
+  }
+
+  get radius() { return this.cfg.radius * (1 + this.charge * 0.5); }
+  get canInteract() { return this.now - this.lastInteract >= this.cfg.cooldown; }
+  get ridden() { return !!this.rider && this.now - this.riderSeen < 0.15; }
+  get damageMul() { return (1 + this.charge) * this.bonus; }
+
+  launch(cfg, pos, vel, team, owner, now) {
+    this.cfg = cfg; this.now = now;
+    this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
+    this.team = team; this.owner = owner; this.shooter = owner;
+    this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1;
+    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying';
+    this.mesh.visible = true; this.trail.visible = true;
+    for (let i = 0; i < TRAIL_N; i++) this.trailPts.set([pos.x, pos.y, pos.z], i * 3);
+    this.trail.material.color.set(cfg.color);
+    if (cfg.canRide) {
+      this.deck = P.addCyl(pos.x, pos.z, this.radius, pos.y - this.radius, pos.y + this.radius, {});
+      this.deck.tags.projectile = this; this.deck.tags.rideable = this;
+    }
+    if (cfg.homable) { this.homing.dead = false; homingTargets.push(this.homing); this.homing.col = this.deck; }
+    this.visuals();
+  }
+
+  visuals() {
+    const r = this.radius;
+    this.mesh.scale.setScalar(r * 2);
+    this.mesh.position.copy(this.pos);
+    setColor(this.mesh, this.cfg.color, 0.35 + this.charge * 0.4);
+    this.homing.arriveRadius = r + 0.3;
+    if (this.deck) this.syncDeck();
+  }
+
+  syncDeck() {
+    const r = this.radius, d = this.deck;
+    const nx = this.pos.x, nz = this.pos.z, ny0 = this.pos.y - r, ny1 = this.pos.y + r;
+    d.c.x = nx; d.c.z = nz; d.y0 = ny0; d.y1 = ny1; d.r = r;
+    d.vel.copy(this.state === 'flying' ? this.vel : _zero);
+    d.active = this.state === 'flying';
+  }
+
+  tick(dt, now) {
+    this.now = now;
+    if (this.state !== 'flying') return;
+    this.age += dt;
+    const ridden = this.ridden;
+    if (ridden) this.rideTime += dt;
+    if ((!ridden && this.age > this.cfg.lifetime) || this.rideTime > (this.cfg.rideMax || 99)) { this.pop(); return; }
+    if (!ridden) this.vel.y -= this.cfg.gravity * dt;
+    else this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
+    this.prev.copy(this.pos);
+    const dist = this.vel.length() * dt;
+    const steps = Math.max(1, Math.ceil(dist / Math.max(0.05, this.radius * 0.8)));
+    const sdt = dt / steps;
+    for (let i = 0; i < steps && this.state === 'flying'; i++) {
+      this.pos.addScaledVector(this.vel, sdt);
+      if (this.checkFighters()) return;
+      this.checkWorld();
+    }
+    if (this.state !== 'flying') return;
+    this.mesh.position.copy(this.pos);
+    if (this.deck) this.syncDeck();
+    this.trailPts.copyWithin(3, 0, (TRAIL_N - 1) * 3);
+    this.trailPts[0] = this.pos.x; this.trailPts[1] = this.pos.y; this.trailPts[2] = this.pos.z;
+    this.trail.geometry.attributes.position.needsUpdate = true;
+  }
+
+  checkFighters() {
+    for (const f of fighters) {
+      if (f.team === this.team) continue; // never hits its own team (shooter, rider)
+      if (P.capsulePointDist(f.feet(), f.radius, f.height, this.pos) < this.radius) {
+        const ridden = this.ridden;
+        f.hit({ damage: this.cfg.damage * this.damageMul * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5),
+          growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
+        if (ridden) this.rider.vel.y += 9; // surf-ram pops you up
+        this.despawn();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  checkWorld() {
+    const hit = P.overlapSphere(this.pos, this.radius, (c) => c !== this.deck && !c.tags.projectile);
+    if (!hit) return;
+    const col = hit.col, n = _n.copy(hit.n);
+    const body = col.tags.body;
+    if (body && !body.anchor) body.vel.addScaledVector(this.vel, impactMass(this.cfg) / body.mass * 3);
+    const tr = col.tags.trampoline;
+    if (tr || this.bounces < this.cfg.maxBounces) {
+      this.pos.addScaledVector(n, hit.depth + 0.01);
+      if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.cfg.restitution);
+      this.bounces++;
+      if (tr) tr.squash = 0;
+      impact(this.pos, this.cfg.color, null, 0.4);
+      return;
+    }
+    this.pop();
+  }
+
+  // ---- interactions
+  catchBy(hand, now) {
+    this.state = 'held'; this.holder = hand; this.holdTime = 0; this.lastInteract = now; this.rider = null;
+    if (this.deck) this.deck.active = false;
+    this.homing.dead = true;
+  }
+  heldTick(point, dt) {
+    this.holdTime += dt;
+    if (this.cfg.canCharge) this.charge = Math.min(this.cfg.maxCharge, this.charge + this.cfg.chargeRate * dt);
+    this.prev.copy(this.pos); this.pos.copy(point);
+    this.mesh.position.copy(this.pos); this.mesh.scale.setScalar(this.radius * 2);
+  }
+  release(vel, team, owner, now) {
+    this.state = 'flying'; this.holder = null;
+    this.homing.dead = !this.cfg.homable;
+    this.redirect(vel, team, owner, now, false);
+  }
+  redirect(vel, team, owner, now, addCharge = true) {
+    this.vel.copy(vel); this.team = team; this.owner = owner; this.age = 0; this.bounces = 0; this.lastInteract = now;
+    if (addCharge) this.charge = Math.min((this.cfg.maxCharge || 0) + 0.5, this.charge + 0.25);
+    this.visuals();
+  }
+  deployAsBoard(player, now) {
+    const vh = new THREE.Vector3(player.vel.x, 0, player.vel.z);
+    let dir;
+    if (vh.length() > 1) dir = vh.clone().normalize();
+    else { dir = new THREE.Vector3(); player.headObj.getWorldDirection(dir); dir.y = 0; dir.normalize(); }
+    const spd = Math.max(this.cfg.rideSpeed, vh.length());
+    this.state = 'flying'; this.holder = null; this.homing.dead = false;
+    this.redirect(dir.multiplyScalar(spd), player.team, player, now, false);
+    if (player.state === 'ground' || player.state === 'slide') {
+      // on the floor: pop the board out under you and lift you onto it instead of burying it in the ground
+      this.pos.copy(player.pos).setY(player.pos.y + this.radius + 0.03);
+      player.pos.y = this.pos.y + this.radius + 0.02;
+    } else this.pos.copy(player.pos).setY(player.pos.y - this.radius - 0.02);
+    this.prev.copy(this.pos);
+    if (player.vel.y < 0) player.vel.y = 0;
+    this.visuals();
+    this.markRidden(player);
+  }
+  markRidden(player) { this.rider = player; this.riderSeen = this.now; this.team = player.team; this.owner = player; }
+  onRidden(player, wish, dt) {
+    if (this.rider !== player) this.markRidden(player);
+    this.riderSeen = this.now;
+    const vh = _v.set(this.vel.x, 0, this.vel.z);
+    const spd = Math.max(vh.length(), this.cfg.rideSpeed);
+    let dir = vh.lengthSq() > 0.01 ? vh.normalize() : player.headObj.getWorldDirection(_v2).setY(0).normalize();
+    if (wish.lengthSq() > 0.01) {
+      const target = _v2.copy(wish).normalize();
+      const ang = dir.angleTo(target), step = this.cfg.steer * dt;
+      if (ang > 1e-4) dir.lerp(target, Math.min(1, step / ang)).normalize();
+    }
+    this.vel.set(dir.x * spd, this.vel.y, dir.z * spd);
+  }
+  pop() {
+    if (this.state === 'inactive') return;
+    play('pop', this.pos, this.cfg.mass === 'heavy' ? 1 : 0.3);
+    impact(this.pos, this.cfg.color, this.cfg.mass === 'heavy' ? 'POP!' : null, this.cfg.mass === 'heavy' ? 1 : 0.4);
+    this.despawn();
+  }
+  despawn() {
+    if (this.state === 'inactive') return;
+    if (this.holder) this.holder.projectileGone(this);
+    this.state = 'inactive'; this.holder = null; this.rider = null;
+    this.mesh.visible = false; this.trail.visible = false;
+    if (this.deck) { P.removeCollider(this.deck); this.deck = null; }
+    this.homing.dead = true;
+    const hi = homingTargets.indexOf(this.homing); if (hi >= 0) homingTargets.splice(hi, 1);
+    const i = active.indexOf(this); if (i >= 0) active.splice(i, 1);
+    pool.push(this);
+  }
+}
+const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3();
+
+export function initProjectiles(sc) { scene = sc; for (let i = 0; i < 20; i++) pool.push(new Projectile()); }
+
+export function spawn(cfg, pos, vel, team, owner, now) {
+  if (active.length >= 48) active[0].despawn();
+  const p = pool.pop() || new Projectile();
+  active.push(p);
+  p.launch(cfg, pos, vel, team, owner, now);
+  return p;
+}
+
+export function updateProjectiles(dt, now) {
+  for (let i = active.length - 1; i >= 0; i--) { const p = active[i]; if (p) p.tick(dt, now); }
+}

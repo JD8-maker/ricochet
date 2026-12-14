@@ -1,0 +1,136 @@
+// Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
+import * as THREE from '../vendor/three.module.min.js';
+
+export class Button {
+  constructor() { this.held = false; this.pressed = false; this.released = false; }
+  set(now) { this.pressed = now && !this.held; this.released = !now && this.held; this.held = now; }
+}
+
+export class HandInput {
+  constructor() {
+    this.pos = new THREE.Vector3(); this.quat = new THREE.Quaternion(); this.tracked = false;
+    this.gripValue = 0; this.triggerValue = 0; this.grip = new Button(); this.trigger = new Button();
+  }
+  setAnalog(g, t) {
+    this.gripValue = g; this.triggerValue = t;
+    this.grip.set(this.grip.held ? g > 0.35 : g > 0.6);
+    this.trigger.set(this.trigger.held ? t > 0.35 : t > 0.6);
+  }
+}
+
+export class InputFrame {
+  constructor() {
+    this.headPos = new THREE.Vector3(0, 1.65, 0); this.headQuat = new THREE.Quaternion();
+    this.left = new HandInput(); this.right = new HandInput();
+    this.move = new THREE.Vector2(); this.turnAxis = 0; this.turnDegrees = 0; this.sprint = false;
+    this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
+    this.debug = new Button(); this.dummy = new Button();
+  }
+}
+
+// ------------------------------------------------------------------ XR
+// Quest "xr-standard" gamepad: 0 trigger, 1 squeeze, 3 stick click, 4 A/X, 5 B/Y; axes[2],[3] stick.
+export class XRInput {
+  constructor(renderer, rig) {
+    this.renderer = renderer;
+    this.hands = { left: null, right: null };
+    for (let i = 0; i < 2; i++) {
+      const grip = renderer.xr.getControllerGrip(i), ray = renderer.xr.getController(i);
+      rig.add(grip); rig.add(ray);
+      const entry = { grip, ray, source: null };
+      grip.addEventListener('connected', (e) => { entry.source = e.data; this.hands[e.data.handedness] = entry; });
+      grip.addEventListener('disconnected', () => { if (entry.source) this.hands[entry.source.handedness] = null; entry.source = null; });
+    }
+    this.sprintLatched = false; this.lastStick = false;
+    this.yHeldTime = 0; this.yLong = false;
+  }
+  get active() { return this.renderer.xr.isPresenting; }
+
+  poll(f, camera, dt) {
+    f.headPos.copy(camera.position); f.headQuat.copy(camera.quaternion);
+    const L = this.hands.left, R = this.hands.right;
+    this.pose(L, f.left); this.pose(R, f.right);
+    const lg = L?.source?.gamepad, rg = R?.source?.gamepad;
+    const b = (g, i) => !!(g && g.buttons[i] && g.buttons[i].pressed);
+    const v = (g, i) => (g && g.buttons[i] ? g.buttons[i].value : 0);
+    const ax = (g, i) => (g && g.axes.length > i ? g.axes[i] : 0);
+    f.left.setAnalog(v(lg, 1), v(lg, 0));
+    f.right.setAnalog(v(rg, 1), v(rg, 0));
+    const lx = ax(lg, 2), ly = -ax(lg, 3);
+    f.move.set(lx, ly); if (f.move.length() < 0.15) f.move.set(0, 0); if (f.move.length() > 1) f.move.normalize();
+    const rx = ax(rg, 2); f.turnAxis = Math.abs(rx) < 0.2 ? 0 : rx; f.turnDegrees = 0;
+    const stick = b(lg, 3);
+    if (stick && !this.lastStick) this.sprintLatched = !this.sprintLatched;
+    this.lastStick = stick;
+    if (f.move.lengthSq() < 0.04) this.sprintLatched = false;
+    f.sprint = this.sprintLatched;
+    f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); f.dash.set(b(lg, 4)); f.slide.set(b(rg, 3));
+    // Y: tap = cycle dummy mode, hold 0.8s = toggle debug HUD
+    const y = b(lg, 5);
+    let tap = false, long = false;
+    if (y) { this.yHeldTime += dt; if (this.yHeldTime > 0.8 && !this.yLong) { this.yLong = true; long = true; } }
+    else { if (this.yHeldTime > 0 && !this.yLong) tap = true; this.yHeldTime = 0; this.yLong = false; }
+    f.dummy.set(tap); f.debug.set(long);
+  }
+
+  pose(entry, h) {
+    h.tracked = !!entry;
+    if (!entry) return;
+    h.pos.copy(entry.grip.position);       // grip pose: where your hand is
+    h.quat.copy(entry.ray.quaternion);     // aim pose: where the controller points
+  }
+
+  pulse(hand, amp, ms) {
+    const e = this.hands[hand];
+    const act = e?.source?.gamepad?.hapticActuators?.[0];
+    if (act && act.pulse) act.pulse(Math.min(1, amp), ms);
+  }
+}
+
+// ------------------------------------------------------------------ desktop
+export class DesktopInput {
+  constructor(canvas) {
+    this.keys = new Set(); this.mouse = { l: false, r: false, dx: 0, dy: 0 };
+    this.pitch = 0; this.punchT = 1;
+    this.locked = false;
+    addEventListener('keydown', (e) => { this.keys.add(e.code); if (e.code === 'Tab') e.preventDefault(); if (e.code === 'KeyF') this.punchT = 0; });
+    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    addEventListener('mousedown', (e) => {
+      if (e.target.closest && e.target.closest('button,input,summary,label')) return;
+      if (!this.locked && canvas.requestPointerLock) canvas.requestPointerLock();
+      if (e.button === 0) this.mouse.l = true; if (e.button === 2) this.mouse.r = true;
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.l = false; if (e.button === 2) this.mouse.r = false; });
+    addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === canvas; });
+    addEventListener('mousemove', (e) => { if (this.locked) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
+  }
+  k(c) { return this.keys.has(c); }
+
+  poll(f, dt) {
+    const sens = 0.12;
+    this.pitch = Math.max(-85, Math.min(85, this.pitch - this.mouse.dy * sens));
+    f.turnDegrees = -this.mouse.dx * sens; f.turnAxis = 0;
+    this.mouse.dx = this.mouse.dy = 0;
+    f.headPos.set(0, 1.65, 0);
+    f.headQuat.setFromEuler(new THREE.Euler(THREE.MathUtils.degToRad(this.pitch), 0, 0));
+    f.move.set((this.k('KeyD') ? 1 : 0) - (this.k('KeyA') ? 1 : 0), (this.k('KeyW') ? 1 : 0) - (this.k('KeyS') ? 1 : 0));
+    if (f.move.length() > 1) f.move.normalize();
+    f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
+    f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
+    f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
+
+    this.punchT = Math.min(1, this.punchT + dt / 0.18);
+    const ext = Math.sin(this.punchT * Math.PI) * 0.45;
+    // keep the hand out briefly after release so letting go isn't read as a backwards throw
+    if (this.mouse.r) this.reachHold = 0.25; else this.reachHold = Math.max(0, (this.reachHold || 0) - dt);
+    const reach = this.mouse.r || this.reachHold > 0;
+    const gripping = this.mouse.r;
+    const lOff = reach ? new THREE.Vector3(-0.1, -0.1, -0.55) : new THREE.Vector3(-0.22, -0.28, -0.35 - ext);
+    f.left.pos.copy(lOff).applyQuaternion(f.headQuat).add(f.headPos); f.left.quat.copy(f.headQuat); f.left.tracked = true;
+    f.left.setAnalog(gripping || this.punchT < 1 ? 1 : 0, this.k('KeyG') ? 1 : 0);
+    f.right.pos.set(0.22, -0.25, -0.4).applyQuaternion(f.headQuat).add(f.headPos); f.right.quat.copy(f.headQuat); f.right.tracked = true;
+    f.right.setAnalog(this.k('KeyR') ? 1 : 0, this.locked && this.mouse.l ? 1 : 0);
+  }
+  pulse() {}
+}

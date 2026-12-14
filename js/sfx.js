@@ -1,0 +1,73 @@
+// Synthesized sound effects (WebAudio). No audio files. Volume falls off with distance to the listener.
+let ctx = null, master = null, listener = null;
+
+export function initAudio(listenerObj) {
+  listener = listenerObj;
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
+}
+
+function env(g, t0, attack, dur, peak) {
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+}
+
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  const t0 = ctx.currentTime + delay;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t0);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+  env(g, t0, 0.005, dur, vol);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+
+let noiseBuf = null;
+function noise(dur, vol, freq, q = 1) {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t0 = ctx.currentTime;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain(); env(g, t0, 0.01, dur, vol);
+  s.connect(f); f.connect(g); g.connect(master);
+  s.start(t0); s.stop(t0 + dur + 0.02);
+}
+
+const recipes = {
+  jump: (v) => tone('square', 300, 620, 0.12, 0.12 * v),
+  boing: (v) => { tone('sine', 170, 520, 0.35, 0.35 * v); tone('sine', 340, 900, 0.2, 0.1 * v); },
+  pew: (v) => tone('square', 1500, 280, 0.09, 0.07 * v),
+  orb: (v) => { tone('sawtooth', 240, 70, 0.4, 0.18 * v); noise(0.3, 0.15 * v, 400); },
+  catch: (v) => { tone('sine', 500, 1300, 0.14, 0.3 * v); tone('triangle', 1000, 2000, 0.1, 0.1 * v, 0.05); },
+  swat: (v) => { noise(0.12, 0.5 * v, 3500, 2); tone('square', 900, 1800, 0.08, 0.08 * v); },
+  punch: (v) => { tone('sine', 170, 45, 0.16, 0.6 * v); noise(0.08, 0.3 * v, 1500); },
+  pop: (v) => { noise(0.15, 0.4 * v, 1800, 0.8); tone('sine', 600, 120, 0.12, 0.2 * v); },
+  whoosh: (v) => noise(0.3, 0.3 * v, 800, 0.6),
+  homing: (v) => tone('square', 400, 1700, 0.18, 0.08 * v),
+  block: (v) => { tone('square', 900, 650, 0.1, 0.12 * v); noise(0.06, 0.2 * v, 5000); },
+  ringout: (v) => { tone('square', 900, 110, 0.7, 0.15 * v); tone('square', 450, 60, 0.7, 0.08 * v); },
+  overdrive: (v) => [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.12, 0.1 * v, i * 0.08)),
+  grab: (v) => tone('triangle', 300, 200, 0.08, 0.15 * v),
+};
+
+export function play(name, pos, vol = 1) {
+  if (!ctx || ctx.state !== 'running') return;
+  let v = vol;
+  if (pos && listener) {
+    const d = pos.distanceTo(listener.getWorldPosition(_lp));
+    v *= Math.max(0, 1 - d / 60);
+    if (v < 0.01) return;
+  }
+  const r = recipes[name]; if (r) r(v);
+}
+import * as THREE from '../vendor/three.module.min.js';
+const _lp = new THREE.Vector3();

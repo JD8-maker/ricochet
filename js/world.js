@@ -1,0 +1,252 @@
+// Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
+import * as THREE from '../vendor/three.module.min.js';
+import * as P from './physics.js';
+import { GEO, mesh } from './gfx.js';
+import { impact } from './fx.js';
+import { play } from './sfx.js';
+
+export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
+export const homingTargets = [];   // { kind, point(out), range, bounceUp, arriveRadius, ref, owner }
+export const bodies = [];          // physics props
+export const movers = [];
+export const trampolines = [];
+export const PLAYER_SPAWN = new THREE.Vector3(0, 0.1, 8);
+export const DUMMY_SPAWN = new THREE.Vector3(0, 0.1, -5);
+
+const C = {
+  grass: 0x8ddc6c, rock: 0x7a5c4f, plat: 0x66bfff, tramp: 0xff4da6, trampDir: 0xff8c1a,
+  wall: 0x9966ff, stripe: 0xffffff, stone: 0xa69bb3, bumper: 0x4dff73, crate: 0xffb340, ball: 0x3399ff, sea: 0x3380e6,
+};
+
+// ------------------------------------------------------------ trampolines
+export function trampolineLaunch(t, vIn, jumpHeld, out = new THREE.Vector3()) {
+  const n = t.normal;
+  const surf = t.mover ? t.mover.vel : _zero;
+  const rel = _a.copy(vIn).sub(surf);
+  const dn = rel.dot(n);
+  const into = Math.max(0, -dn);
+  const tangent = _b.copy(rel).addScaledVector(n, -dn);
+  const outSpeed = Math.min(Math.max(t.launchSpeed, into * 0.85) * (jumpHeld ? 1.2 : 1), 40);
+  const momentum = _c.copy(tangent).multiplyScalar(0.9).addScaledVector(n, outSpeed);
+  if (t.dir) {
+    const mag = Math.max(outSpeed, momentum.length());
+    momentum.normalize().lerp(t.dir, t.blend).normalize().multiplyScalar(mag);
+  }
+  t.lastLaunch = performance.now();
+  t.squash = 0;
+  return out.copy(momentum).add(surf);
+}
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _zero = new THREE.Vector3();
+
+function makeTrampoline(scene, parent, pos, color, opts = {}) {
+  const vis = mesh(GEO.cyl, color, { parent });
+  vis.scale.set(2.4, 0.3, 2.4); vis.position.copy(pos).add(new THREE.Vector3(0, 0.15, 0));
+  const rim = mesh(GEO.ring, 0xffffff, { parent, outline: false });
+  rim.rotation.x = Math.PI / 2; rim.scale.setScalar(2.4); rim.position.copy(pos).add(new THREE.Vector3(0, 0.31, 0));
+  const worldPos = pos.clone(); if (parent !== scene) worldPos.add(parent.position);
+  const col = P.addCyl(worldPos.x, worldPos.z, 1.2, worldPos.y, worldPos.y + 0.3);
+  const t = { col, vis, rim, normal: new THREE.Vector3(0, 1, 0), launchSpeed: opts.launchSpeed || 18, dir: opts.dir || null,
+    blend: opts.blend || 0, mover: opts.mover || null, lastLaunch: 0, squash: 1, baseScaleY: 0.3 };
+  col.tags.trampoline = t;
+  trampolines.push(t);
+  homingTargets.push({ kind: 'trampoline', ref: t, range: 30, bounceUp: 13, arriveRadius: 1.0,
+    point: (o) => P.colliderCenter(col, o).setY(col.y1 + 0.4) });
+  return t;
+}
+
+/** Velocity that hits `to` with apex at apexY given the asymmetric gravity used by the player. */
+export function ballistic(from, to, apexY) {
+  const up = Math.max(0.1, apexY - from.y), vy = Math.sqrt(2 * GRAVITY * up);
+  const tUp = vy / GRAVITY, tDown = Math.sqrt((2 * Math.max(0.1, apexY - to.y)) / (GRAVITY * FALL_MUL));
+  const flat = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).divideScalar(tUp + tDown);
+  return flat.setY(vy);
+}
+
+// ------------------------------------------------------------ bodies (props)
+function makeBody(scene, kind, pos, size, color, opts = {}) {
+  const geo = kind === 'ball' ? GEO.sphere : GEO.box;
+  const m = mesh(geo, color, { parent: scene });
+  const sz = typeof size === 'number' ? new THREE.Vector3(size, size, size) : size;
+  m.scale.copy(sz); m.position.copy(pos);
+  if (opts.rot) m.rotation.set(opts.rot.x, opts.rot.y, opts.rot.z);
+  const half = sz.clone().multiplyScalar(0.5);
+  const col = kind === 'ball' ? P.addSphere(pos, sz.x / 2) : P.addBox(pos.clone().sub(half), pos.clone().add(half));
+  const b = {
+    kind, mesh: m, col, half, pos: pos.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(),
+    radius: Math.min(sz.x, sz.y, sz.z) * 0.5, mass: opts.mass || 5, floating: !!opts.floating, home: pos.clone(),
+    bounce: opts.bounce ?? 0.2, anchor: !!opts.anchor, pullable: opts.pullable ?? true,
+    heldBy: null, target: null, targetQuat: null, lastRelease: -99, thrownTime: -99, throwerTeam: -1, seed: Math.random() * 10,
+  };
+  col.tags.body = b;
+  bodies.push(b);
+  if (opts.homing) homingTargets.push({ kind: 'anchor', ref: b, range: 30, bounceUp: 12, arriveRadius: b.radius + 0.5,
+    point: (o) => o.copy(b.pos).setY(b.pos.y + half.y + 0.3) });
+  return b;
+}
+
+const _d = new THREE.Vector3();
+export function updateBodies(dt, now, damageables) {
+  for (const b of bodies) {
+    if (b.heldBy && b.target) {
+      b.vel.copy(b.target).sub(b.pos).divideScalar(Math.max(dt, 0.005)).clampLength(0, 30);
+      if (b.targetQuat) b.mesh.quaternion.slerp(b.targetQuat, 0.6);
+    } else {
+      if (b.floating) {
+        if (now - b.lastRelease > 4) {
+          _d.copy(b.home).setY(b.home.y + Math.sin(now * 1.2 + b.seed) * 0.15).sub(b.pos);
+          b.vel.addScaledVector(_d, 0.4 * dt);
+        }
+        b.vel.multiplyScalar(Math.max(0, 1 - 1.2 * dt));
+      } else {
+        b.vel.y -= GRAVITY * dt;
+        b.vel.multiplyScalar(Math.max(0, 1 - 0.1 * dt));
+      }
+      b.mesh.rotation.x += b.spin.x * dt; b.mesh.rotation.y += b.spin.y * dt; b.mesh.rotation.z += b.spin.z * dt;
+      b.spin.multiplyScalar(Math.max(0, 1 - 1.5 * dt));
+    }
+    const prev = _d.copy(b.pos);
+    b.pos.addScaledVector(b.vel, dt);
+    // collide (sphere approximation) with everything except itself
+    let landedTramp = null;
+    P.resolveSphere(b.pos, b.radius, (c) => c !== b.col && !c.tags.projectile, (c, n, depth) => {
+      if (c.tags.trampoline) { landedTramp = c.tags.trampoline; return; }
+      const vn = b.vel.dot(n);
+      if (vn < 0) {
+        b.vel.addScaledVector(n, -vn * (1 + b.bounce));
+        if (n.y > 0.6) b.vel.x *= 0.96, b.vel.z *= 0.96; // ground friction
+        if (now - b.thrownTime < 2 && -vn > 6) bodyImpact(b, n);
+      }
+      if (c.tags.body && !c.tags.body.heldBy && !c.tags.body.anchor) c.tags.body.vel.addScaledVector(n, -Math.min(-vn, 6) * 0.5);
+    });
+    if (landedTramp && b.vel.y <= 0.5) { trampolineLaunch(landedTramp, b.vel, false, b.vel); play('boing', b.pos, 0.5); }
+    // thrown props hit fighters
+    if (now - b.thrownTime < 2 && b.vel.length() > 6) {
+      for (const d of damageables) {
+        if (d.team === b.throwerTeam) continue;
+        if (P.capsulePointDist(d.feet(), d.radius, d.height, b.pos) < b.radius) {
+          const spd = b.vel.length();
+          d.hit({ damage: 6 * spd / 10, base: 4, growth: 7, dir: b.vel.clone().normalize(), point: b.pos.clone() });
+          b.vel.multiplyScalar(-0.3); b.thrownTime = -99;
+          impact(b.pos, 0xffd933, 'BONK!', 1);
+          break;
+        }
+      }
+    }
+    if (b.pos.y < KILL_Y) { b.pos.copy(b.home); b.vel.set(0, 0, 0); }
+    // sync collider + mesh
+    _d.copy(b.pos).sub(prev);
+    P.translateCollider(b.col, _d, dt);
+    b.mesh.position.copy(b.pos);
+  }
+}
+function bodyImpact(b, n) { play('punch', b.pos, 0.3); }
+
+// ------------------------------------------------------------ build
+export function buildArena(scene) {
+  scene.background = new THREE.Color(0x73c7ff);
+  scene.add(new THREE.HemisphereLight(0xdfefff, 0x6a6080, 1.2));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(-20, 40, 15); scene.add(sun);
+
+  // center island
+  const top = mesh(GEO.cyl, C.grass, { parent: scene }); top.scale.set(24, 0.5, 24); top.position.set(0, -0.25, 0);
+  const skirt = mesh(GEO.cyl, C.rock, { parent: scene, outline: false }); skirt.scale.set(20, 4, 20); skirt.position.set(0, -2.5, 0);
+  P.addCyl(0, 0, 12, -0.5, 0);
+
+  const platform = (x, y, z, r) => {
+    const m = mesh(GEO.cyl, C.plat, { parent: scene }); m.scale.set(r * 2, 0.6, r * 2); m.position.set(x, y - 0.3, z);
+    P.addCyl(x, z, r, y - 0.6, y);
+  };
+  platform(22, 0.5, 0, 4);            // east (end of wall-run)
+  platform(-22, 4, 0, 4);             // west
+  const highTop = new THREE.Vector3(0, 9, -24);
+  platform(highTop.x, highTop.y, highTop.z, 5); // south high
+
+  // moving platform (north)
+  {
+    const m = mesh(GEO.box, C.plat, { parent: scene }); m.scale.set(7, 0.6, 7); m.position.set(0, 4.7, 22);
+    const col = P.addBox(new THREE.Vector3(-3.5, 4.4, 18.5), new THREE.Vector3(3.5, 5, 25.5));
+    movers.push({ obj: m, cols: [col], origin: m.position.clone(), travel: new THREE.Vector3(7, 0, 0), period: 8, t: 0, vel: col.vel });
+  }
+
+  // trampolines
+  makeTrampoline(scene, scene, new THREE.Vector3(6, 0, 6), C.tramp, { launchSpeed: 18 });
+  const padPos = new THREE.Vector3(-4, 0, -8);
+  const v = ballistic(padPos.clone().setY(0.3), highTop.clone().setY(9.2), 14);
+  makeTrampoline(scene, scene, padPos, C.trampDir, { launchSpeed: v.length(), dir: v.clone().normalize(), blend: 0.9 });
+
+  // moving trampoline rig
+  {
+    const rig = new THREE.Group(); rig.position.set(13, -0.4, 12); scene.add(rig);
+    const carrier = mesh(GEO.box, C.plat, { parent: rig }); carrier.scale.set(3.2, 0.4, 3.2); carrier.position.set(0, -0.2, 0);
+    const ccol = P.addBox(new THREE.Vector3(11.4, -0.8, 10.4), new THREE.Vector3(14.6, -0.4, 13.6));
+    const mv = { obj: rig, cols: [ccol], origin: rig.position.clone(), travel: new THREE.Vector3(0, 0, 5), period: 6, t: 0, vel: ccol.vel };
+    movers.push(mv);
+    const t = makeTrampoline(scene, rig, new THREE.Vector3(0, 0, 0), C.tramp, { launchSpeed: 16, mover: mv });
+    mv.cols.push(t.col);
+    t.col.vel = mv.vel;
+  }
+
+  // wall-run wall over the gap to the east platform; run along its +z face
+  {
+    const m = mesh(GEO.box, C.wall, { parent: scene }); m.scale.set(14, 8, 0.5); m.position.set(16, 2.5, -3);
+    const col = P.addBox(new THREE.Vector3(9, -1.5, -3.25), new THREE.Vector3(23, 6.5, -2.75));
+    col.tags.wallrun = true;
+    for (let i = 0; i < 6; i++) {
+      const s = mesh(GEO.box, C.stripe, { parent: scene, outline: false });
+      s.scale.set(0.5, 7.2, 0.05); s.position.set(10 + i * 2.4, 2.5, -2.72);
+    }
+  }
+
+  // floating rocks: small = carry / stand on; big = anchor
+  for (let i = 0; i < 3; i++)
+    makeBody(scene, 'rock', new THREE.Vector3(-13 - i * 2.2, 1.2 + i * 0.9, 3), new THREE.Vector3(1.1, 0.66, 1.1), C.stone,
+      { mass: 8, floating: true, rot: new THREE.Vector3(0, i, 0) });
+  makeBody(scene, 'rock', new THREE.Vector3(-16, 4.5, -4), new THREE.Vector3(2.2, 1.3, 2.2), C.stone,
+    { mass: 400, floating: true, anchor: true, pullable: false, homing: true });
+
+  // props
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-6 + i * 1.2, 0.36, 2), 0.7, C.crate, { mass: 6 });
+  for (let i = 0; i < 2; i++) makeBody(scene, 'ball', new THREE.Vector3(4 + i * 1.5, 0.31, -1), 0.6, C.ball, { mass: 2, bounce: 0.85 });
+
+  // homing bumper chains
+  const chain = (pts) => pts.forEach(([x, y, z]) => {
+    const m = mesh(GEO.sphere, C.bumper, { parent: scene, emissive: 0.25 }); m.position.set(x, y, z);
+    const col = P.addSphere(m.position, 0.5);
+    homingTargets.push({ kind: 'bounce', ref: m, range: 30, bounceUp: 13, arriveRadius: 0.7, point: (o) => o.copy(m.position), col });
+  });
+  chain([[0, 5, -11], [0, 9, -16]]);
+  chain([[-11, 5, 0], [-15, 8, 3]]);
+  chain([[6, 11, 6], [3, 13, 15]]);
+
+  // far-below sea: stable horizon while falling
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: C.sea }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -60; scene.add(sea);
+  // a few cartoon clouds for depth
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, r = 70 + (i % 3) * 25;
+    const cl = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      s.scale.setScalar(8 + k * 2); s.position.set(k * 6 - 9, Math.sin(k) * 2, 0); cl.add(s);
+    }
+    cl.position.set(Math.cos(a) * r, -10 + (i % 4) * 12, Math.sin(a) * r); cl.lookAt(0, cl.position.y, 0);
+    scene.add(cl);
+  }
+}
+
+const _m = new THREE.Vector3(), _prev = new THREE.Vector3();
+export function updateWorld(dt, now) {
+  for (const mv of movers) {
+    mv.t += dt;
+    _prev.copy(mv.obj.position);
+    mv.obj.position.copy(mv.origin).addScaledVector(mv.travel, Math.sin((mv.t * Math.PI * 2) / mv.period));
+    _m.copy(mv.obj.position).sub(_prev);
+    for (const c of mv.cols) P.translateCollider(c, _m, dt);
+  }
+  for (const t of trampolines) {
+    if (t.squash >= 1) continue;
+    t.squash = Math.min(1, t.squash + dt / 0.35);
+    const s = Math.sin(t.squash * Math.PI * 3) * (1 - t.squash) * 0.5;
+    t.vis.scale.set(2.4 * (1 + s * 0.4), 0.3 * (1 - s), 2.4 * (1 + s * 0.4));
+  }
+}

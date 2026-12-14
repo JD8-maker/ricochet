@@ -1,0 +1,443 @@
+// Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
+import * as THREE from '../vendor/three.module.min.js';
+import * as P from './physics.js';
+import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js';
+
+export const T = {
+  walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
+  jump: 7.5, maxFall: 45, coyote: 0.12, buffer: 0.12, airAccel: 16, airCap: 7, hitstunControl: 0.2,
+  dash: 15, dashGravityPause: 0.15, dashCooldown: 0.25, airDashes: 1,
+  slideMin: 6, slideBoost: 2.5, slideFriction: 2.5, slideMaxTime: 1.2, slideJumpBonus: 1.5,
+  wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 2, wallMaxTime: 2.4, wallCooldown: 0.35,
+  wallJumpOut: 7, wallJumpUp: 8, maxWallJumps: 3,
+  homingSpeed: 24, homingMaxTime: 1.2, anchorMax: 22, anchorFling: 1.15, radius: 0.3,
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+
+export class Player {
+  constructor(spawn) {
+    this.spawn = spawn.clone();
+    this.root = new THREE.Group(); this.root.position.copy(spawn);
+    this.rig = new THREE.Group(); this.root.add(this.rig);
+    this.rig.rotation.y = 0; // spawn facing -Z (toward the dummy)
+    this.vel = new THREE.Vector3();
+    this.platformVel = new THREE.Vector3();
+    this.groundNormal = new THREE.Vector3(0, 1, 0);
+    this.wallNormal = new THREE.Vector3();
+    this.state = 'air';
+    this.height = 1.7; this.radius = T.radius; this.team = 0;
+    this.statMul = 1; this.bonusDashes = 0;
+    this.t = { grounded: -99, jumpPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99 };
+    this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
+    this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
+    this.homingTarget = null; this.surfing = false; this.wasSurfing = false;
+    this.anchorCount = 0; this.anchorSum = new THREE.Vector3(); this.anchorSamples = 0;
+    this.onEvent = () => {}; this.onRespawn = () => {};
+    this.contacts = [];
+    this.damage = 0; this.ringOuts = 0;
+  }
+
+  get pos() { return this.root.position; }
+  get grounded() { return this.state === 'ground' || this.state === 'slide'; }
+  get inHitstun() { return this.now < this.t.hitstunUntil; }
+  center(out) { return out.copy(this.pos).setY(this.pos.y + this.height * 0.5); }
+  feet() { return this.pos; }
+
+  // ------------------------------------------------------------ step
+  simulate(f, head, dt, now) {
+    this.now = now;
+    if (dt <= 0) return;
+    dt = Math.min(dt, 0.05);
+    this.jumped = false;
+    this.jumpHeld = f.jump.held;
+    if (f.jump.pressed) this.t.jumpPressed = now;
+
+    this.roomscale(head);
+    const wish = this.wishDir(f.move, head);
+
+    this.platformVel.set(0, 0, 0); this.surfing = false;
+    let rideable = null;
+    const g = this.probeGround(this.grounded ? 0.3 : 0.08);
+    let groundOk = false;
+    if (g) {
+      const tr = g.col.tags.trampoline;
+      if (tr && this.state !== 'homing' && this.state !== 'anchor' && this.vel.y <= 0.5) this.launchTrampoline(tr);
+      else if (g.n.y >= T.maxGroundAngleCos) {
+        groundOk = true;
+        this.groundNormal.copy(g.n);
+        this.platformVel.copy(g.col.vel);
+        rideable = g.col.tags.rideable || null;
+      }
+    }
+    const rising = this.vel.y - this.platformVel.y > 1;
+    if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) this.state = 'ground';
+    else if (this.grounded && !groundOk) this.state = 'air';
+
+    switch (this.state) {
+      case 'ground': this.updateGround(f, wish, dt, rideable); break;
+      case 'slide': this.updateSlide(wish, dt); break;
+      case 'air': this.updateAir(f, wish, dt, head); break;
+      case 'wall': this.updateWall(dt); break;
+      case 'homing': this.updateHoming(dt); break;
+      case 'anchor': this.updateAnchor(dt); break;
+    }
+    if (this.surfing && !this.wasSurfing) this.onEvent('surf');
+    this.wasSurfing = this.surfing;
+
+    this.move(dt);
+    if (this.grounded && !this.jumped) this.snap();
+    if (this.pos.y < KILL_Y) this.respawn();
+  }
+
+  updateGround(f, wish, dt, rideable) {
+    this.t.grounded = this.now; this.refill();
+    const vRel = v1.copy(this.vel).sub(this.platformVel); vRel.y = 0;
+    if (rideable) {
+      this.surfing = true;
+      vRel.multiplyScalar(Math.max(0, 1 - 20 * dt));
+      rideable.onRidden(this, wish, dt);
+    } else {
+      const max = (f.sprint ? T.sprint : T.walk) * this.statMul;
+      const speed = vRel.length();
+      if (speed > max + 0.1 && wish.lengthSq() > 0.01 && vRel.dot(wish) > 0) {
+        const ns = Math.max(max, speed - T.overspeedDecay * dt);
+        rotateTowards(vRel.divideScalar(speed), v2.copy(wish).normalize(), T.overspeedTurn * dt);
+        vRel.multiplyScalar(ns);
+      } else {
+        const rate = (wish.lengthSq() > 0.01 ? T.groundAccel : T.friction) * dt;
+        moveTowards(vRel, v2.copy(wish).multiplyScalar(max), rate);
+      }
+      if (f.slide.pressed && vRel.length() >= T.slideMin) {
+        this.state = 'slide'; this.slideTime = 0;
+        vRel.addScaledVector(v2.copy(vRel).normalize(), T.slideBoost);
+        this.onEvent('slide');
+      }
+    }
+    this.alongGround(vRel);
+    this.vel.copy(vRel).add(this.platformVel);
+    if (this.wantsJump()) this.doJump(0);
+  }
+
+  updateSlide(wish, dt) {
+    this.t.grounded = this.now; this.refill();
+    this.slideTime += dt;
+    const vRel = v1.copy(this.vel).sub(this.platformVel);
+    const downhill = v2.set(0, -1, 0).projectOnPlane(this.groundNormal).multiplyScalar(GRAVITY);
+    vRel.addScaledVector(downhill, dt);
+    const spd = Math.max(0, vRel.length() - T.slideFriction * dt);
+    const dir = vRel.lengthSq() > 1e-4 ? vRel.normalize() : v3.set(0, 0, -1);
+    if (wish.lengthSq() > 0.01) rotateTowards(dir, v3.copy(wish).normalize(), 1.2 * dt);
+    dir.multiplyScalar(spd);
+    this.alongGround(dir);
+    this.vel.copy(dir).add(this.platformVel);
+    const flat = downhill.lengthSq() < 1;
+    if (spd < T.walk * 0.8 || (this.slideTime > T.slideMaxTime && flat)) this.state = 'ground';
+    if (this.wantsJump()) this.doJump(T.slideJumpBonus);
+  }
+
+  updateAir(f, wish, dt, head) {
+    const control = this.inHitstun ? T.hitstunControl : 1;
+    const vh = v1.set(this.vel.x, 0, this.vel.z);
+    if (wish.lengthSq() > 1e-4) {
+      const cap = Math.max(vh.length(), T.airCap * this.statMul);
+      vh.addScaledVector(wish, T.airAccel * control * dt);
+      if (vh.length() > cap) vh.setLength(cap);
+    }
+    this.vel.x = vh.x; this.vel.z = vh.z;
+    if (f.dash.pressed && !this.inHitstun && this.airDashes > 0 && this.now >= this.t.dashReady) this.airDash(wish, head);
+    if (this.wantsJump()) this.doJump(0);
+    else if (this.now - this.t.jumpPressed <= T.buffer) this.tryWallJump();
+    this.probeWallRun();
+    this.tryStartWallRun();
+    this.gravity(dt);
+  }
+
+  updateWall(dt) {
+    this.wallRunTime += dt;
+    const c = this.center(v3);
+    const probe = v4.copy(c).addScaledVector(this.wallNormal, -0.35);
+    const hit = P.overlapSphere(probe, 0.27, (col) => col.tags.wallrun);
+    if (!hit) { this.endWall(); return; }
+    this.wallNormal.copy(hit.n).setY(0).normalize();
+    const along = v1.copy(this.vel).projectOnPlane(this.wallNormal); along.y = 0;
+    if (along.lengthSq() < 0.01) { this.endWall(); return; }
+    let spd = along.length();
+    spd += Math.sign(T.wallFloor * this.statMul - spd) * Math.min(Math.abs(T.wallFloor * this.statMul - spd), 1.5 * dt);
+    const vy = Math.max(this.vel.y - T.wallGravity * dt, -T.wallMaxSlip);
+    this.vel.copy(along.normalize().multiplyScalar(spd)).setY(vy).addScaledVector(this.wallNormal, -2);
+    if (this.now - this.t.jumpPressed <= T.buffer) { this.wallRunJump(); return; }
+    if (this.wallRunTime > T.wallMaxTime) this.endWall();
+  }
+
+  updateHoming(dt) {
+    this.homingTime += dt;
+    const ht = this.homingTarget;
+    if (!ht || ht.dead || this.homingTime > T.homingMaxTime) { this.homingTarget = null; this.state = 'air'; return; }
+    const to = ht.point(v1).sub(this.center(v2));
+    const dist = to.length();
+    const spd = Math.max(T.homingSpeed * this.statMul, this.homingStart);
+    if (dist <= ht.arriveRadius + this.radius + spd * dt) { this.arriveHoming(); return; }
+    this.vel.copy(to).divideScalar(dist).multiplyScalar(spd);
+  }
+
+  updateAnchor(dt) {
+    if (this.anchorSamples > 0) this.vel.copy(this.anchorSum).divideScalar(this.anchorSamples * dt).clampLength(0, T.anchorMax);
+    else this.vel.multiplyScalar(Math.max(0, 1 - 10 * dt));
+    this.anchorSum.set(0, 0, 0); this.anchorSamples = 0;
+    this.refill();
+  }
+
+  // ------------------------------------------------------------ actions
+  wantsJump() { return this.now - this.t.jumpPressed <= T.buffer && this.now - this.t.grounded <= T.coyote; }
+
+  doJump(bonus) {
+    const vRel = v1.copy(this.vel).sub(this.platformVel); vRel.y = 0;
+    if (bonus > 0 && vRel.lengthSq() > 0.01) vRel.addScaledVector(v2.copy(vRel).normalize(), bonus);
+    this.vel.copy(vRel).add(this.platformVel);
+    this.vel.y = Math.max(0, this.platformVel.y) + T.jump;
+    this.state = 'air'; this.t.jumpPressed = -99; this.t.grounded = -99; this.jumped = true;
+    this.onEvent('jump');
+  }
+
+  airDash(wish, head) {
+    const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : head.getWorldDirection(v2);
+    const spd = Math.max(T.dash * this.statMul, Math.hypot(this.vel.x, this.vel.z));
+    this.vel.copy(dir).multiplyScalar(spd);
+    if (Math.abs(dir.y) < 0.3) this.vel.y = Math.max(this.vel.y, 1.5);
+    this.t.dashGravityUntil = this.now + T.dashGravityPause; this.t.dashReady = this.now + T.dashCooldown;
+    this.airDashes--;
+    this.onEvent('dash');
+  }
+
+  tryWallJump() {
+    if (this.now - this.t.wallContact > 0.15 || this.wallJumps >= T.maxWallJumps) return false;
+    const n = this.wallContactNormal;
+    const vh = v1.set(this.vel.x, 0, this.vel.z).reflect(n);
+    if (vh.dot(n) < 0) vh.projectOnPlane(n);
+    this.vel.copy(vh).multiplyScalar(0.8).addScaledVector(n, T.wallJumpOut); this.vel.y = T.wallJumpUp;
+    this.wallJumps++; this.t.jumpPressed = -99; this.jumped = true;
+    this.onEvent('walljump');
+    return true;
+  }
+
+  probeWallRun() {
+    const vh = v1.set(this.vel.x, 0, this.vel.z);
+    if (vh.length() < T.wallMin) return;
+    const side = v2.set(vh.z, 0, -vh.x).normalize();
+    const c = this.center(v3);
+    for (const s of [-1, 1]) {
+      const p = v4.copy(c).addScaledVector(side, s * 0.45);
+      const hit = P.overlapSphere(p, 0.27, (col) => col.tags.wallrun);
+      if (hit && Math.abs(hit.n.y) < 0.3) { this.wallContactNormal.copy(hit.n); this.wallContactCol = hit.col; this.t.wallContact = this.now; return; }
+    }
+  }
+
+  tryStartWallRun() {
+    if (this.state !== 'air' || !this.wallContactCol || !this.wallContactCol.tags.wallrun) return;
+    if (this.now - this.t.wallContact > 0.1) return;
+    if (this.now < this.t.wallCooldownUntil && this.wallContactCol === this.lastWallCol) return;
+    if (this.vel.y < -10) return;
+    const n = this.wallContactNormal;
+    const along = v1.set(this.vel.x, 0, this.vel.z).projectOnPlane(n); along.y = 0;
+    if (along.length() < T.wallMin) return;
+    this.state = 'wall'; this.wallNormal.copy(n); this.wallRunTime = 0; this.lastWallCol = this.wallContactCol;
+    const spd = Math.max(along.length(), T.wallFloor * this.statMul);
+    this.vel.copy(along.normalize().multiplyScalar(spd)).setY(Math.max(this.vel.y * 0.3, T.wallLift));
+    this.refill();
+    this.onEvent('wallrun');
+  }
+
+  wallRunJump() {
+    const along = v1.copy(this.vel).projectOnPlane(this.wallNormal); along.y = 0;
+    this.vel.copy(along).multiplyScalar(1.05).addScaledVector(this.wallNormal, T.wallJumpOut); this.vel.y = T.wallJumpUp;
+    this.state = 'air'; this.t.wallCooldownUntil = this.now + T.wallCooldown; this.t.jumpPressed = -99; this.jumped = true;
+    this.onEvent('walljump');
+  }
+
+  endWall() { this.state = 'air'; this.t.wallCooldownUntil = this.now + T.wallCooldown; this.vel.add(this.wallNormal); }
+
+  launchTrampoline(tr) {
+    if (performance.now() - tr.lastLaunch < 200) return;
+    trampolineLaunch(tr, this.vel, this.jumpHeld, this.vel);
+    this.state = 'air'; this.refill(); this.t.grounded = -99; this.jumped = true;
+    this.onEvent('trampoline');
+  }
+
+  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; }
+
+  gravity(dt) {
+    if (this.now < this.t.dashGravityUntil) return;
+    const g = GRAVITY * (this.vel.y < 0 ? FALL_MUL : 1);
+    this.vel.y = Math.max(this.vel.y - g * dt, -T.maxFall);
+  }
+
+  // ------------------------------------------------------------ homing
+  beginHoming(t) {
+    if (!t || this.state === 'anchor') return false;
+    this.homingTarget = t; this.state = 'homing'; this.homingTime = 0; this.homingStart = this.vel.length() * 0.9;
+    this.onEvent('homing');
+    return true;
+  }
+
+  arriveHoming() {
+    const t = this.homingTarget; this.homingTarget = null;
+    this.state = 'air'; this.refill(); this.t.dashReady = 0;
+    const flat = v1.set(this.vel.x, 0, this.vel.z).normalize();
+    const inSpeed = this.vel.length();
+    if (t.kind === 'trampoline') { trampolineLaunch(t.ref, this.vel, true, this.vel); this.onEvent('trampoline'); return; }
+    if (t.kind === 'opponent') {
+      t.ref.hit({ damage: 7, base: 6, growth: 9, dir: this.vel.clone().normalize().add(new THREE.Vector3(0, 0.4, 0)), point: t.point(new THREE.Vector3()), source: this });
+      this.vel.copy(flat).multiplyScalar(-3).setY(t.bounceUp);
+      this.onEvent('hominghit'); return;
+    }
+    if (t.kind === 'projectile') {
+      const p = t.ref;
+      if (p.cfg.canRide && p.state === 'flying') { this.boardProjectile(p); return; }
+      p.pop();
+    }
+    this.vel.copy(flat).multiplyScalar(Math.min(inSpeed * 0.3, 6)).setY(t.bounceUp);
+    this.onEvent('hominghit');
+  }
+
+  boardProjectile(p) {
+    this.pos.copy(p.pos).setY(p.pos.y + p.radius + 0.03); // small correction (< arrive radius), not a real teleport
+    this.vel.copy(p.vel);
+    this.state = 'air';
+    p.markRidden(this);
+  }
+
+  // ------------------------------------------------------------ anchor
+  beginAnchor() { this.anchorCount++; this.homingTarget = null; this.state = 'anchor'; }
+  addAnchorDelta(d) { this.anchorSum.add(d); this.anchorSamples++; }
+  endAnchor() {
+    this.anchorCount = Math.max(0, this.anchorCount - 1);
+    if (this.anchorCount > 0 || this.state !== 'anchor') return;
+    this.state = 'air';
+    this.vel.multiplyScalar(T.anchorFling).clampLength(0, T.anchorMax);
+    if (this.vel.length() > 4) this.onEvent('fling');
+  }
+
+  // ------------------------------------------------------------ external
+  knockback(dv, hitstun) {
+    this.anchorCount = 0; this.homingTarget = null;
+    this.vel.add(dv); this.state = 'air'; this.t.grounded = -99; this.t.hitstunUntil = this.now + hitstun; this.jumped = true;
+  }
+  respawn() {
+    this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.homingTarget = null; this.anchorCount = 0;
+    this.onRespawn();
+  }
+
+  // ------------------------------------------------------------ collision
+  roomscale(head) {
+    head.getWorldPosition(v1);
+    const dx = v1.x - this.pos.x, dz = v1.z - this.pos.z;
+    if (dx * dx + dz * dz > 1e-6) {
+      v2.copy(this.pos);
+      this.pos.x += dx; this.pos.z += dz;
+      this.resolve(null);
+      v3.copy(this.pos).sub(v2);
+      this.rig.position.sub(v3);
+    }
+    const headLocalY = v1.y - this.pos.y;
+    this.height = Math.min(2.1, Math.max(1.0, headLocalY + 0.1));
+  }
+
+  wishDir(move, head) {
+    const fwd = head.getWorldDirection(v4); fwd.y = 0;
+    if (fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+    fwd.normalize();
+    const right = v3.set(-fwd.z, 0, fwd.x);
+    return new THREE.Vector3().addScaledVector(fwd, move.y).addScaledVector(right, move.x).clampLength(0, 1);
+  }
+
+  alongGround(v) {
+    const m = v.length();
+    v.projectOnPlane(this.groundNormal);
+    if (v.lengthSq() > 1e-8) v.setLength(m);
+  }
+
+  colliderFilter(col) {
+    if (col.tags.projectile && !col.tags.rideable) return false;
+    if (col.tags.body && col.tags.body.heldBy) return false;
+    return true;
+  }
+
+  probeGround(maxDist) {
+    const r = this.radius * 0.9;
+    const p = v4.copy(this.pos).setY(this.pos.y + r - maxDist);
+    const hit = P.overlapSphere(p, r, (c) => this.colliderFilter(c) && !c.tags.skipGround);
+    if (!hit || hit.n.y < 0.3) return null;
+    return hit;
+  }
+
+  resolve(contacts) {
+    const r = this.radius, h = this.height;
+    const offs = [r, h * 0.5, h - r];
+    for (let iter = 0; iter < 2; iter++) {
+      for (const o of offs) {
+        v4.copy(this.pos).setY(this.pos.y + o);
+        const before = v3.copy(v4);
+        P.resolveSphere(v4, r, (c) => this.colliderFilter(c), contacts ? (col, n, depth) => contacts.push({ col, n: n.clone() }) : null);
+        this.pos.add(before.sub(v4).negate());
+      }
+    }
+  }
+
+  move(dt) {
+    const dist = this.vel.length() * dt;
+    const steps = Math.max(1, Math.ceil(dist / 0.2));
+    const sdt = dt / steps;
+    this.contacts.length = 0;
+    for (let i = 0; i < steps; i++) {
+      this.pos.addScaledVector(this.vel, sdt);
+      const start = this.contacts.length;
+      this.resolve(this.contacts);
+      for (let k = start; k < this.contacts.length; k++) this.handleContact(this.contacts[k]);
+    }
+  }
+
+  handleContact(c) {
+    const col = c.col, n = c.n;
+    if (col.tags.trampoline && this.state !== 'anchor' && this.vel.dot(col.tags.trampoline.normal) < 0) { this.launchTrampoline(col.tags.trampoline); return; }
+    if (this.state === 'homing' && this.homingTarget && this.homingTarget.col === col) { this.arriveHoming(); return; }
+    const into = v1.copy(this.vel).sub(col.vel).dot(n);
+    if (into < 0) this.vel.addScaledVector(n, -into);
+    if (Math.abs(n.y) < 0.3) {
+      this.wallContactNormal.copy(n); this.wallContactCol = col; this.t.wallContact = this.now;
+      const b = col.tags.body;
+      if (b && !b.anchor && !b.heldBy && b.mass < 30) b.vel.addScaledVector(n, -1.5);
+    }
+  }
+
+  snap() {
+    const g = this.probeGround(0.35);
+    if (!g) return;
+    // step down until just touching
+    for (let i = 0; i < 6; i++) {
+      const p = v4.copy(this.pos).setY(this.pos.y + this.radius * 0.9 - 0.06);
+      if (P.overlapSphere(p, this.radius * 0.9, (c) => this.colliderFilter(c))) break;
+      this.pos.y -= 0.05;
+    }
+  }
+}
+
+// ------------------------------------------------------------ helpers
+const _ax = new THREE.Vector3(), _q = new THREE.Quaternion();
+export function rotateTowards(dir, target, maxAngle) {
+  const ang = dir.angleTo(target);
+  if (ang < 1e-5) return dir;
+  if (ang <= maxAngle) return dir.copy(target).setLength(dir.length());
+  _ax.crossVectors(dir, target);
+  if (_ax.lengthSq() < 1e-10) _ax.set(0, 1, 0);
+  _q.setFromAxisAngle(_ax.normalize(), maxAngle);
+  return dir.applyQuaternion(_q);
+}
+export function moveTowards(v, target, maxDelta) {
+  v2b.subVectors(target, v);
+  const d = v2b.length();
+  if (d <= maxDelta || d < 1e-6) return v.copy(target);
+  return v.addScaledVector(v2b, maxDelta / d);
+}
+const v2b = new THREE.Vector3();

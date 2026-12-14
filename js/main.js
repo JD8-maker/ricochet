@@ -1,0 +1,241 @@
+// RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
+import * as THREE from '../vendor/three.module.min.js';
+import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js';
+import { Player } from './player.js';
+import { InputFrame, XRInput, DesktopInput } from './input.js';
+import { Hand } from './hands.js';
+import { Overdrive, Homing, Blaster } from './systems.js';
+import { Dummy, MODES } from './dummy.js';
+import { Body } from './body.js';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js';
+import { fighters, makeHittable, ringOut } from './combat.js';
+import { initFx, updateFx, impact } from './fx.js';
+import { initAudio, play } from './sfx.js';
+
+const SNAP_DEG = 45;
+const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6 } };
+window.RICOCHET = game; // handy for testing in the console
+
+// ------------------------------------------------------------ renderer / scene
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFramebufferScaleFactor(1.0);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 500);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+game.scene = scene; game.camera = camera; game.renderer = renderer;
+
+buildArena(scene);
+initFx(scene);
+initProjectiles(scene);
+
+// ------------------------------------------------------------ player
+const player = new Player(PLAYER_SPAWN);
+scene.add(player.root);
+player.rig.add(camera);
+player.headObj = camera;
+player.weight = 1;
+game.player = player;
+
+const frame = new InputFrame();
+const xrInput = new XRInput(renderer, player.rig);
+const deskInput = new DesktopInput(renderer.domElement);
+game.deskInput = deskInput;
+game.input = { pulse: (side, a, ms) => (renderer.xr.isPresenting ? xrInput.pulse(side, a, ms) : null) };
+
+const left = new Hand(game, true), right = new Hand(game, false);
+player.rig.add(left.obj); player.rig.add(right.obj);
+game.hands = { left, right };
+const overdrive = new Overdrive(); game.overdrive = overdrive;
+const homing = new Homing(scene);
+const blaster = new Blaster(game, right);
+const body = new Body(scene, game);
+const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
+
+makeHittable(player);
+player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
+player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
+const SOUND = { jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+player.onEvent = (e) => { overdrive.register(e); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+overdrive.onChange = (on) => {
+  player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
+  if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
+};
+
+// ------------------------------------------------------------ comfort vignette (shell around the head)
+const vignetteMat = new THREE.ShaderMaterial({
+  uniforms: { intensity: { value: 0 } },
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `uniform float intensity; varying vec3 vDir;
+    void main(){ float d = dot(normalize(vDir), vec3(0.,0.,-1.)); float inner = mix(0.2, 0.85, intensity);
+      float a = clamp((inner - d) / 0.25, 0., 1.) * clamp(intensity * 3., 0., 1.); gl_FragColor = vec4(0.02,0.02,0.05,a); }`,
+  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+});
+const vignette = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), vignetteMat);
+vignette.renderOrder = 999; vignette.frustumCulled = false; camera.add(vignette);
+let vigI = 0; const lastVel = new THREE.Vector3();
+
+// ------------------------------------------------------------ wrist HUD
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 512; hudCanvas.height = 300;
+const hudCtx = hudCanvas.getContext('2d');
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.117), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+scene.add(hud);
+let hudNext = 0, fpsFrames = 0, fpsTime = 0, fps = 0, worst = 0;
+function drawHud(now) {
+  const c = hudCtx, pl = player, v = pl.vel;
+  c.clearRect(0, 0, 512, 300);
+  c.fillStyle = 'rgba(10,8,25,0.78)'; c.beginPath(); c.roundRect(0, 0, 512, 300, 24); c.fill();
+  c.font = 'bold 26px monospace'; c.fillStyle = '#fff';
+  const lines = [
+    `FPS ${fps.toFixed(0)}  worst ${(worst * 1000).toFixed(1)}ms`,
+    `${pl.state.toUpperCase()}${pl.surfing ? ' (SURF)' : ''}${pl.inHitstun ? ' HITSTUN' : ''}`,
+    `SPD ${v.length().toFixed(1)}  H ${Math.hypot(v.x, v.z).toFixed(1)}  V ${v.y.toFixed(1)}`,
+    `DASH ${pl.airDashes}  PLAT ${pl.platformVel.length().toFixed(1)}`,
+    `L:${left.label()}  R:${right.label()}`,
+    `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  PROJ ${projectiles.length}`,
+    `DUMMY ${MODES[dummy.mode]}  ${renderer.xr.isPresenting ? '[VR]' : '[DESKTOP]'}`,
+  ];
+  lines.forEach((l, i) => c.fillText(l, 18, 40 + i * 32));
+  // overdrive bar
+  c.fillStyle = '#333'; c.fillRect(18, 262, 476, 22);
+  c.fillStyle = overdrive.active ? '#ff661a' : '#4dff66'; c.fillRect(18, 262, 4.76 * overdrive.meter, 22);
+  c.fillStyle = '#fff'; c.font = 'bold 20px monospace'; c.fillText(`OVERDRIVE  chain x${overdrive.chain}`, 26, 280);
+  hudTex.needsUpdate = true;
+}
+
+// ------------------------------------------------------------ debug lines
+const MAXSEG = 64;
+const dbgPos = new Float32Array(MAXSEG * 6), dbgCol = new Float32Array(MAXSEG * 6);
+const dbgGeo = new THREE.BufferGeometry();
+dbgGeo.setAttribute('position', new THREE.BufferAttribute(dbgPos, 3));
+dbgGeo.setAttribute('color', new THREE.BufferAttribute(dbgCol, 3));
+const dbgLines = new THREE.LineSegments(dbgGeo, new THREE.LineBasicMaterial({ vertexColors: true }));
+dbgLines.frustumCulled = false; scene.add(dbgLines);
+let dbgN = 0; const _col = new THREE.Color();
+game.debugLine = (a, b, color) => {
+  if (dbgN >= MAXSEG) return;
+  _col.set(color);
+  dbgPos.set([a.x, a.y, a.z, b.x, b.y, b.z], dbgN * 6);
+  dbgCol.set([_col.r, _col.g, _col.b, _col.r, _col.g, _col.b], dbgN * 6);
+  dbgN++;
+};
+
+// ------------------------------------------------------------ turning (rotates play space around your head)
+let snapArmed = true;
+function applyTurn(degrees) {
+  if (Math.abs(degrees) < 1e-4) return;
+  const head = camera.getWorldPosition(new THREE.Vector3()).sub(player.pos);
+  const a = THREE.MathUtils.degToRad(degrees);
+  const rel = player.rig.position.clone().sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
+  player.rig.position.copy(head).add(rel);
+  player.rig.rotation.y += a;
+}
+
+// ------------------------------------------------------------ loop
+const clock = new THREE.Clock();
+let elapsed = 0;
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  elapsed += dt; const now = elapsed;
+  fpsFrames++; fpsTime += dt; worst = Math.max(worst, dt);
+  if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; }
+
+  const vr = renderer.xr.isPresenting;
+  if (vr) xrInput.poll(frame, camera, dt);
+  else {
+    deskInput.poll(frame, dt);
+    camera.position.copy(frame.headPos); camera.quaternion.copy(frame.headQuat);
+  }
+  left.obj.position.copy(frame.left.pos); left.obj.quaternion.copy(frame.left.quat);
+  right.obj.position.copy(frame.right.pos); right.obj.quaternion.copy(frame.right.quat);
+  player.rig.updateMatrixWorld(true);
+
+  // turning
+  let deg = frame.turnDegrees, turnRate = 0;
+  if (vr) {
+    if (game.settings.snapTurn) {
+      if (snapArmed && Math.abs(frame.turnAxis) > 0.7) { deg -= Math.sign(frame.turnAxis) * SNAP_DEG; snapArmed = false; }
+      if (Math.abs(frame.turnAxis) < 0.3) snapArmed = true;
+    } else { deg -= frame.turnAxis * 140 * dt; turnRate = Math.abs(frame.turnAxis * 140); }
+  }
+  applyTurn(deg);
+  player.rig.updateMatrixWorld(true);
+
+  homing.tick(camera, player, frame.homing.pressed, now);
+  player.simulate(frame, camera, dt, now);
+  player.root.updateMatrixWorld(true);
+  left.tick(frame.left, dt, now);
+  right.tick(frame.right, dt, now);
+  blaster.tick(frame.right, !right.holding && !frame.right.grip.held, now);
+  overdrive.tick(dt, now, player.grounded);
+  if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
+  if (frame.dummy.pressed) dummy.cycleMode();
+
+  updateWorld(dt, now);
+  updateBodies(dt, now, fighters);
+  updateProjectiles(dt, now);
+  dummy.update(dt, now);
+  body.update(dt);
+  updateFx(dt);
+
+  // vignette: speed + sudden velocity change + smooth turning
+  const relV = player.vel.clone().sub(player.platformVel);
+  const accel = relV.distanceTo(lastVel) / Math.max(dt, 1e-3); lastVel.copy(relV);
+  let target = Math.min(1, Math.max(0, (relV.length() - 7) / 20)) * 0.7 + Math.min(1, accel / 150) * 0.6 + Math.min(1, turnRate / 120) * 0.6;
+  target = vr ? Math.min(1, target) * game.settings.vignette : 0;
+  vigI += (target - vigI) * Math.min(1, (target > vigI ? 6 : 1.5) * dt);
+  vignetteMat.uniforms.intensity.value = vigI;
+
+  // HUD on left wrist, facing the eye
+  hud.visible = game.debugVisible;
+  if (game.debugVisible) {
+    const lp = left.worldPos(new THREE.Vector3());
+    hud.position.copy(lp).add(new THREE.Vector3(0, 0.1, 0));
+    if (!vr) hud.position.copy(camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(-0.17, -0.12, -0.3).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())));
+    hud.lookAt(camera.getWorldPosition(new THREE.Vector3()));
+    if (now >= hudNext) { drawHud(now); hudNext = now + 0.125; worst = 0; }
+    // debug vectors
+    const c = player.center(new THREE.Vector3());
+    game.debugLine(c, c.clone().addScaledVector(player.vel, 0.15), 0x00ff00);
+    if (player.grounded) game.debugLine(player.pos, player.pos.clone().addScaledVector(player.groundNormal, 0.6), 0x3366ff);
+    if (player.state === 'wall') game.debugLine(c, c.clone().addScaledVector(player.wallNormal, 0.8), 0xff00ff);
+    if (player.homingTarget) game.debugLine(c, player.homingTarget.point(new THREE.Vector3()), 0xffff00);
+    for (const p of projectiles) if (p.state === 'flying') game.debugLine(p.pos, p.pos.clone().addScaledVector(p.vel, 0.3), p.cfg.color);
+  }
+  dbgGeo.setDrawRange(0, dbgN * 2);
+  dbgGeo.attributes.position.needsUpdate = true; dbgGeo.attributes.color.needsUpdate = true;
+  dbgN = 0;
+
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(loop);
+
+// ------------------------------------------------------------ UI: Enter VR + overlay
+const btn = document.getElementById('enter-vr');
+const status = document.getElementById('status');
+async function setupVR() {
+  if (!navigator.xr) { status.textContent = 'No WebXR here: desktop mode. Click the game, WASD + mouse. (Open this on your Quest browser for VR.)'; btn.style.display = 'none'; return; }
+  const ok = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+  if (!ok) { status.textContent = 'VR not available in this browser: desktop mode. Click the game, WASD + mouse.'; btn.style.display = 'none'; return; }
+  btn.disabled = false; btn.textContent = 'ENTER VR';
+  btn.onclick = async () => {
+    initAudio(camera);
+    try {
+      const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
+      // stand where the rig is (reset desktop head offset)
+      camera.position.set(0, 0, 0); camera.quaternion.identity();
+      await renderer.xr.setSession(session);
+      document.getElementById('overlay').style.display = 'none';
+      session.addEventListener('end', () => { document.getElementById('overlay').style.display = ''; });
+    } catch (e) { status.textContent = 'Could not start VR: ' + e.message; }
+  };
+}
+setupVR();
+addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay').classList.add('mini'); });
+document.getElementById('snap').onchange = (e) => { game.settings.snapTurn = e.target.checked; };
+document.getElementById('vig').oninput = (e) => { game.settings.vignette = +e.target.value; };

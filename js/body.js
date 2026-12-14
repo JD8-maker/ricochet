@@ -1,0 +1,116 @@
+// Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
+import * as THREE from '../vendor/three.module.min.js';
+import { GEO, mesh, span, setColor } from './gfx.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
+export function solveTwoBone(root, target, hint, l1, l2, out) {
+  const to = new THREE.Vector3().subVectors(target, root);
+  const d = to.length();
+  if (d < 1e-4) return out.copy(root).y -= l1, out;
+  const dir = to.divideScalar(d);
+  if (d >= l1 + l2) return out.copy(root).addScaledVector(dir, (d * l1) / (l1 + l2)); // stretch (rubber-hose)
+  const a = (l1 * l1 + d * d - l2 * l2) / (2 * d);
+  const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  const bend = new THREE.Vector3().subVectors(hint, root).projectOnVector(dir).negate().add(new THREE.Vector3().subVectors(hint, root));
+  if (bend.lengthSq() < 1e-6) bend.set(1, 0, 0); else bend.normalize();
+  return out.copy(root).addScaledVector(dir, a).addScaledVector(bend, h);
+}
+
+export class Body {
+  constructor(scene, game) {
+    this.game = game;
+    const C = { body: 0x33ccff, accent: 0xffd91a, shoe: 0xf2404d, glove: 0xffffff };
+    const part = (geo, c) => mesh(geo, c, { parent: scene });
+    this.torso = part(GEO.capsule, C.body);
+    this.upL = part(GEO.limb, C.body); this.loL = part(GEO.limb, C.body);
+    this.upR = part(GEO.limb, C.body); this.loR = part(GEO.limb, C.body);
+    this.gloveL = part(GEO.sphere, C.glove); this.gloveR = part(GEO.sphere, C.glove);
+    this.gloveL.scale.setScalar(0.13); this.gloveR.scale.setScalar(0.13);
+    this.thL = part(GEO.limb, C.accent); this.shL = part(GEO.limb, C.accent);
+    this.thR = part(GEO.limb, C.accent); this.shR = part(GEO.limb, C.accent);
+    this.footL = part(GEO.box, C.shoe); this.footR = part(GEO.box, C.shoe);
+    this.footL.scale.set(0.14, 0.1, 0.28); this.footR.scale.set(0.14, 0.1, 0.28);
+    this.yaw = 0;
+    this.feet = [
+      { planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, stepping: false },
+      { planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, stepping: false },
+    ];
+    this.v = Array.from({ length: 12 }, () => new THREE.Vector3());
+  }
+
+  update(dt) {
+    const g = this.game, pl = g.player, head = g.camera;
+    const [hp, neck, pelvis, fwd, right, sL, sR, elbow, hipL, hipR, tmp, knee] = this.v;
+    head.getWorldPosition(hp);
+    const hf = head.getWorldDirection(tmp); hf.y = 0;
+    const headYaw = Math.atan2(-hf.x, -hf.z);
+    let diff = headYaw - this.yaw; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const vRel = new THREE.Vector3().subVectors(pl.vel, pl.platformVel).setY(0);
+    const moving = vRel.length() > 0.5;
+    if (Math.abs(diff) > 0.6 || moving) this.yaw += diff * Math.min(1, dt * (moving ? 8 : 4));
+    fwd.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); right.set(-fwd.z, 0, fwd.x);
+
+    neck.copy(hp).addScaledVector(UP, -0.2).addScaledVector(fwd, -0.08);
+    pelvis.copy(neck).addScaledVector(UP, -0.55); pelvis.y = Math.max(pelvis.y, pl.pos.y + 0.45);
+    span(this.torso, pelvis, neck, 0.17); this.torso.scale.set(0.34, 0.3, 0.34);
+    this.torso.position.addVectors(pelvis, neck).multiplyScalar(0.5);
+
+    // arms
+    const L = g.hands.left.worldPos(new THREE.Vector3()), R = g.hands.right.worldPos(new THREE.Vector3());
+    sL.copy(neck).addScaledVector(UP, -0.05).addScaledVector(right, -0.19);
+    sR.copy(neck).addScaledVector(UP, -0.05).addScaledVector(right, 0.19);
+    this.arm(sL, L, right, -1, fwd, this.upL, this.loL, elbow, tmp);
+    this.arm(sR, R, right, 1, fwd, this.upR, this.loR, elbow, tmp);
+    this.gloveL.position.copy(L); this.gloveR.position.copy(R);
+    const od = g.overdrive.active;
+    setColor(this.gloveL, g.hands.left.punchCharged ? 0xfff24d : od ? 0xff661a : 0xffffff, g.hands.left.punchCharged || od ? 0.7 : 0);
+    setColor(this.gloveR, od ? 0xff661a : 0xffffff, od ? 0.7 : 0);
+
+    // legs
+    hipL.copy(pelvis).addScaledVector(right, -0.1); hipR.copy(pelvis).addScaledVector(right, 0.1);
+    const groundY = pl.pos.y;
+    const targets = [new THREE.Vector3(), new THREE.Vector3()];
+    if (pl.grounded || (pl.state === 'anchor' && pl.vel.lengthSq() < 0.1)) {
+      const carry = pl.platformVel.clone().multiplyScalar(dt);
+      const speed = vRel.length();
+      const thr = 0.25 + speed * 0.03, dur = Math.min(0.25, Math.max(0.09, 0.25 - speed * 0.012));
+      const lead = vRel.clone().multiplyScalar(0.12);
+      const base = [hipL.clone().addScaledVector(right, -0.03).setY(groundY), hipR.clone().addScaledVector(right, 0.03).setY(groundY)];
+      this.feet.forEach((f) => { f.planted.add(carry); f.from.add(carry); f.to.add(carry); });
+      const anyStepping = this.feet.some((f) => f.stepping);
+      for (let i = 0; i < 2 && !anyStepping; i++) {
+        const f = this.feet[i];
+        if (f.planted.distanceTo(base[i].clone().add(lead)) > thr) {
+          f.stepping = true; f.t = 0; f.from.copy(f.planted); f.to.copy(base[i]).addScaledVector(lead, 1.5); break;
+        }
+      }
+      this.feet.forEach((f, i) => {
+        if (f.stepping) {
+          f.t += dt / dur;
+          if (f.t >= 1) { f.stepping = false; f.planted.copy(f.to); targets[i].copy(f.to); }
+          else targets[i].lerpVectors(f.from, f.to, f.t).y += Math.sin(f.t * Math.PI) * 0.12;
+        } else targets[i].copy(f.planted);
+      });
+    } else {
+      const tuck = Math.min(1, Math.max(0, pl.vel.y / 10)) * 0.25 + 0.1;
+      targets[0].copy(hipL).addScaledVector(UP, -(0.9 - tuck)).addScaledVector(fwd, 0.12);
+      targets[1].copy(hipR).addScaledVector(UP, -(0.9 - tuck * 1.6)).addScaledVector(fwd, -0.05);
+      this.feet.forEach((f, i) => { f.planted.copy(targets[i]); f.stepping = false; });
+    }
+    this.leg(hipL, targets[0], fwd, this.thL, this.shL, this.footL, knee);
+    this.leg(hipR, targets[1], fwd, this.thR, this.shR, this.footR, knee);
+  }
+
+  arm(shoulder, hand, right, side, fwd, up, lo, elbow, tmp) {
+    const hint = tmp.copy(shoulder).addScaledVector(right, side * 0.3).addScaledVector(UP, -0.3).addScaledVector(fwd, -0.2);
+    solveTwoBone(shoulder, hand, hint, 0.28, 0.28, elbow);
+    span(up, shoulder, elbow, 0.05); span(lo, elbow, hand, 0.045);
+  }
+  leg(hip, foot, fwd, th, sh, shoe, knee) {
+    const hint = hip.clone().addScaledVector(fwd, 0.5).addScaledVector(UP, -0.3);
+    solveTwoBone(hip, foot, hint, 0.45, 0.45, knee);
+    span(th, hip, knee, 0.07); span(sh, knee, foot, 0.06);
+    shoe.position.copy(foot).addScaledVector(UP, 0.05).addScaledVector(fwd, 0.05);
+    shoe.rotation.set(0, this.yaw, 0);
+  }
+}

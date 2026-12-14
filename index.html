@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RICOCHET: Prototype 0.1</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #73c7ff; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  #card { pointer-events: auto; background: rgba(18, 13, 28, 0.88); color: #fff; padding: 28px 34px; border-radius: 22px; max-width: 560px;
+          border: 4px solid #120d1c; box-shadow: 8px 8px 0 #ff4da6; }
+  #overlay.mini { align-items: flex-start; justify-content: flex-start; }
+  #overlay.mini #card { transform: scale(0.55); transform-origin: top left; opacity: 0.85; }
+  h1 { margin: 0; font: 900 64px Impact, "Arial Black", sans-serif; letter-spacing: 2px; color: #ffd91a;
+       text-shadow: 4px 4px 0 #ff4da6, -2px -2px 0 #120d1c, 2px -2px 0 #120d1c, -2px 2px 0 #120d1c; }
+  .tag { font: 900 20px Impact, sans-serif; color: #33ccff; margin-bottom: 14px; letter-spacing: 3px; }
+  #enter-vr { font: 900 30px Impact, sans-serif; padding: 14px 36px; border-radius: 14px; border: 4px solid #120d1c; cursor: pointer;
+              background: #4dff73; color: #120d1c; box-shadow: 5px 5px 0 #120d1c; margin: 8px 0 12px; }
+  #enter-vr:disabled { background: #888; }
+  #status { font-size: 14px; opacity: 0.85; margin-bottom: 10px; }
+  details { font-size: 14px; line-height: 1.5; }
+  summary { cursor: pointer; font-weight: 700; color: #ffd91a; }
+  table { border-collapse: collapse; margin-top: 6px; }
+  td { padding: 2px 10px 2px 0; vertical-align: top; }
+  td:first-child { color: #33ccff; font-weight: 700; white-space: nowrap; }
+  .opts { margin-top: 10px; font-size: 14px; display: flex; gap: 18px; align-items: center; }
+</style>
+</head>
+<body>
+<div id="overlay">
+  <div id="card">
+    <h1>RICOCHET</h1>
+    <div class="tag">BREAK THE MOMENTUM · PROTOTYPE 0.1</div>
+    <button id="enter-vr" disabled>CHECKING VR…</button>
+    <div id="status"></div>
+    <details open>
+      <summary>Quest controls</summary>
+      <table>
+        <tr><td>Left stick</td><td>Move (click = sprint toggle)</td></tr>
+        <tr><td>Right stick</td><td>Turn (snap) · click = slide</td></tr>
+        <tr><td>A / X</td><td>Jump / Air dash</td></tr>
+        <tr><td>B</td><td>Homing attack (look at the green reticle)</td></tr>
+        <tr><td>Right trigger</td><td>Shoot (tap = burst, hold = heavy orb)</td></tr>
+        <tr><td>Grips</td><td>Catch projectiles · grab stuff · make a fist (swing = punch)</td></tr>
+        <tr><td>Swing open hand</td><td>Swat projectiles back</td></tr>
+        <tr><td>Left trigger</td><td>Open hand = BLOCK · with fist = charge punch</td></tr>
+        <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
+        <tr><td>Y</td><td>Tap = dummy shoots (Idle/Bolts/Orbs/Mixed) · hold = HUD</td></tr>
+      </table>
+    </details>
+    <details>
+      <summary>Keyboard (desktop testing)</summary>
+      <table>
+        <tr><td>WASD / Mouse</td><td>Move / look (click game first)</td></tr>
+        <tr><td>Space Shift C</td><td>Jump, sprint, slide</td></tr>
+        <tr><td>E / Q</td><td>Air dash / homing</td></tr>
+        <tr><td>LMB</td><td>Shoot (hold = orb)</td></tr>
+        <tr><td>RMB hold</td><td>Left hand reach + grip (catch/grab)</td></tr>
+        <tr><td>F / G / R</td><td>Punch / block / right grip</td></tr>
+        <tr><td>T / Tab</td><td>Dummy mode / HUD</td></tr>
+      </table>
+    </details>
+    <div class="opts">
+      <label><input type="checkbox" id="snap" checked> Snap turn</label>
+      <label>Comfort vignette <input type="range" id="vig" min="0" max="1" step="0.1" value="0.6"></label>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
