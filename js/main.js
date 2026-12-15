@@ -1,18 +1,21 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150326';
-import { Player } from './player.js?v=12150326';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150326';
-import { Hand } from './hands.js?v=12150326';
-import { Tricks } from './tricks.js?v=12150326';
-import { Commander } from './command.js?v=12150326';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150326';
-import { Dummy, MODES } from './dummy.js?v=12150326';
-import { Body } from './body.js?v=12150326';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150326';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150326';
-import { initFx, updateFx, impact } from './fx.js?v=12150326';
-import { initAudio, play } from './sfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150346';
+import { Player } from './player.js?v=12150346';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150346';
+import { Hand } from './hands.js?v=12150346';
+import { Tricks } from './tricks.js?v=12150346';
+import { Commander } from './command.js?v=12150346';
+import { CHARS, buildStatues } from './characters.js?v=12150346';
+import { Weapons } from './weapons.js?v=12150346';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150346';
+import { Dummy, MODES } from './dummy.js?v=12150346';
+import { Body } from './body.js?v=12150346';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150346';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150346';
+import { initFx, updateFx, impact } from './fx.js?v=12150346';
+import { initAudio, play } from './sfx.js?v=12150346';
+import { GEO, mesh, setColor } from './gfx.js?v=12150346';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -61,9 +64,42 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const SOUND = { boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
+const statues = buildStatues(scene);
+const weapons = new Weapons(game, scene, right); game.weapons = weapons;
+// always-on boost gauge strapped to the back of the left glove
+const boostBack = mesh(GEO.box, 0x222233, { parent: left.obj, outline: false }); boostBack.scale.set(0.012, 0.012, 0.16); boostBack.position.set(0, 0.055, 0.02);
+const boostFill = mesh(GEO.box, 0x33e6ff, { parent: left.obj, emissive: 0.9, outline: false }); boostFill.position.set(0, 0.062, 0.02);
+let boostColor = -1;
+function updateBoostGauge(now) {
+  const k = Math.max(0.001, player.boost / 100);
+  boostFill.scale.set(0.014, 0.014, 0.16 * k); boostFill.position.z = 0.02 + 0.08 * (1 - k);
+  const c = player.boosting ? (Math.sin(now * 40) > 0 ? 0xffffff : 0x33e6ff) : player.boost < 15 ? 0xff4d4d : 0x33e6ff;
+  if (c !== boostColor) { setColor(boostFill, c, 0.9); boostColor = c; }
+}
+function pickCharacter(c) {
+  player.setCharacter(c); body.setColors(c.colors);
+  for (const s of statues) s.ring.visible = s.char === c;
+  impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), c.colors.body, c.name + '!', 1.1);
+  play('overdrive', null, 0.5);
+  try { localStorage.setItem('ricochet.char', c.id); } catch (e) {}
+  for (const b of document.querySelectorAll('[data-char]')) b.classList.toggle('on', b.dataset.char === c.id);
+}
+game.pickCharacter = pickCharacter;
+{ let saved = null; try { saved = localStorage.getItem('ricochet.char'); } catch (e) {}
+  const c = CHARS.find((x) => x.id === saved) || CHARS[0];
+  player.setCharacter(c); body.setColors(c.colors); for (const s of statues) s.ring.visible = s.char === c;
+  for (const b of document.querySelectorAll('[data-char]')) { b.classList.toggle('on', b.dataset.char === c.id); b.onclick = () => pickCharacter(CHARS.find((x) => x.id === b.dataset.char)); } }
+function checkStatues() {
+  for (const h of [left, right]) {
+    if (!h.in || !h.in.grip.pressed) continue;
+    const hp = h.worldPos(new THREE.Vector3());
+    for (const s of statues) if (hp.distanceTo(s.grabPoint) < 0.6 && player.char !== s.char) { pickCharacter(s.char); h.pulse(1, 120); }
+  }
+  for (const s of statues) s.fig.rotation.y += 0.01;
+}
 player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
@@ -84,22 +120,22 @@ vignette.renderOrder = 999; vignette.frustumCulled = false; camera.add(vignette)
 let vigI = 0; const lastVel = new THREE.Vector3();
 
 // ------------------------------------------------------------ wrist HUD
-const hudCanvas = document.createElement('canvas'); hudCanvas.width = 512; hudCanvas.height = 300;
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 512; hudCanvas.height = 340;
 const hudCtx = hudCanvas.getContext('2d');
 const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
-const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.117), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
+const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.133), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
 scene.add(hud);
 let hudNext = 0, fpsFrames = 0, fpsTime = 0, fps = 0, worst = 0;
 function drawHud(now) {
   const c = hudCtx, pl = player, v = pl.vel;
-  c.clearRect(0, 0, 512, 300);
-  c.fillStyle = 'rgba(10,8,25,0.78)'; c.beginPath(); c.roundRect(0, 0, 512, 300, 24); c.fill();
+  c.clearRect(0, 0, 512, 340);
+  c.fillStyle = 'rgba(10,8,25,0.78)'; c.beginPath(); c.roundRect(0, 0, 512, 340, 24); c.fill();
   c.font = 'bold 26px monospace'; c.fillStyle = '#fff';
   const lines = [
     `FPS ${fps.toFixed(0)}  worst ${(worst * 1000).toFixed(1)}ms`,
     `${pl.state.toUpperCase()}${pl.surfing ? ' (SURF)' : ''}${pl.inHitstun ? ' HITSTUN' : ''}`,
     `SPD ${v.length().toFixed(1)}  H ${Math.hypot(v.x, v.z).toFixed(1)}  V ${v.y.toFixed(1)}`,
-    `DASH ${pl.airDashes}  PLAT ${pl.platformVel.length().toFixed(1)}`,
+    `${pl.char.name}  JUMPS ${pl.airJumps + (pl.grounded ? 1 : 0)}/${pl.char.jumps}  DASH ${pl.airDashes}`,
     `L:${left.label()}  R:${right.label()}`,
     `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  PROJ ${projectiles.length}`,
     `DUMMY ${MODES[dummy.mode]}  ${renderer.xr.isPresenting ? '[VR]' : '[DESKTOP]'}`,
@@ -109,6 +145,9 @@ function drawHud(now) {
   c.fillStyle = '#333'; c.fillRect(18, 262, 476, 22);
   c.fillStyle = overdrive.active ? '#ff661a' : '#4dff66'; c.fillRect(18, 262, 4.76 * overdrive.meter, 22);
   c.fillStyle = '#fff'; c.font = 'bold 20px monospace'; c.fillText(`OVERDRIVE  chain x${overdrive.chain}`, 26, 280);
+  c.fillStyle = '#333'; c.fillRect(18, 300, 476, 22);
+  c.fillStyle = pl.boosting ? '#ffffff' : pl.boost < 15 ? '#ff4d4d' : '#33e6ff'; c.fillRect(18, 300, 4.76 * pl.boost, 22);
+  c.fillStyle = '#000'; c.fillText(`BOOST ${Math.round(pl.boost)}%`, 26, 318);
   hudTex.needsUpdate = true;
 }
 
@@ -197,7 +236,11 @@ function loop() {
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);
   commander.tick(frame, [left, right], camera, vr);
-  blaster.tick(frame.right, !right.holding && !frame.right.grip.held, now);
+  checkStatues();
+  updateBoostGauge(now);
+  if (frame.nextChar && frame.nextChar.pressed) pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]);
+  weapons.tick(frame, dt, now, vr);
+  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
   if (frame.dummy.pressed) dummy.cycleMode();

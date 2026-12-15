@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import * as P from './physics.js?v=12150326';
-import { GEO, mesh, setColor } from './gfx.js?v=12150326';
-import { homingTargets } from './world.js?v=12150326';
-import { fighters } from './combat.js?v=12150326';
-import { impact } from './fx.js?v=12150326';
-import { play } from './sfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as P from './physics.js?v=12150346';
+import { GEO, mesh, setColor } from './gfx.js?v=12150346';
+import { homingTargets, bodies } from './world.js?v=12150346';
+import { fighters } from './combat.js?v=12150346';
+import { impact } from './fx.js?v=12150346';
+import { play } from './sfx.js?v=12150346';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -19,6 +19,42 @@ export const ORB = {
   cooldown: 0.3, catchBonus: 0.6, maxHold: 4, chargeRate: 0.6, maxCharge: 1, rideSpeed: 11, rideMax: Infinity, steer: 1.6,
   color: 0xff33bf, trail: 0.35,
 };
+// pickup-gun ammo
+export const PELLET = {
+  name: 'Pellet', speed: 48, gravity: 0, radius: 0.06, lifetime: 0.45, maxBounces: 0, restitution: 0.5, mass: 'light',
+  damage: 2.2, base: 2.2, growth: 2.2, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xff8a1a, trail: 0.06,
+};
+export const SNIPE = {
+  name: 'Sniper Round', speed: 110, gravity: 0, radius: 0.05, lifetime: 1.6, maxBounces: 3, restitution: 1, mass: 'light',
+  damage: 16, base: 7, growth: 11, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0.1, maxHold: 4, color: 0x7dff4d, trail: 0.2,
+};
+export const ROCKET = {
+  name: 'Rocket', speed: 24, gravity: 0, radius: 0.16, lifetime: 4, maxBounces: 0, restitution: 0, mass: 'medium',
+  damage: 11, base: 9, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
+  cooldown: 0.3, catchBonus: 0.2, maxHold: 4, color: 0xff3b2e, trail: 0.3, explode: 3.6,
+};
+
+// Rockets: splash knockback on everyone in range, INCLUDING the shooter (rocket jump), who takes no damage.
+export function explode(p) {
+  const R = p.cfg.explode, c = p.pos;
+  for (const f of fighters) {
+    const fc = _v.copy(f.feet()).setY(f.feet().y + f.height * 0.5);
+    const d = fc.distanceTo(c); if (d > R) continue;
+    const k = 1 - d / R, dir = fc.clone().sub(c); if (dir.lengthSq() < 1e-4) dir.set(0, 1, 0); dir.normalize();
+    if (f === p.owner) { f.knockback(dir.multiplyScalar(18 * k).add(_v2.set(0, 4 * k, 0)), 0); continue; }
+    f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k), growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner });
+  }
+  for (const b of bodies) {
+    if (b.anchor || b.heldBy) continue;
+    const d = b.pos.distanceTo(c); if (d > R) continue;
+    b.vel.addScaledVector(b.pos.clone().sub(c).normalize(), 14 * (1 - d / R) / Math.max(1, b.mass / 5));
+  }
+  impact(c, 0xff6a1a, 'BOOM!', 1.4);
+  play('pop', c, 1);
+}
+
 export const pushback = (cfg) => (cfg.mass === 'heavy' ? 5 : cfg.mass === 'medium' ? 2 : 0);
 const impactMass = (cfg) => (cfg.mass === 'heavy' ? 1.5 : 0.05);
 
@@ -119,6 +155,7 @@ class Projectile {
     for (const f of fighters) {
       if (f.team === this.team) continue; // never hits its own team (shooter, rider)
       if (P.capsulePointDist(f.feet(), f.radius, f.height, this.pos) < this.radius) {
+        if (this.cfg.explode) { explode(this); this.despawn(); return true; }
         const ridden = this.ridden;
         f.hit({ damage: this.cfg.damage * this.damageMul * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5),
           growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
@@ -133,6 +170,7 @@ class Projectile {
   checkWorld() {
     const hit = P.overlapSphere(this.pos, this.radius, (c) => c !== this.deck && !c.tags.projectile);
     if (!hit) return;
+    if (this.cfg.explode) { explode(this); this.despawn(); return; }
     const col = hit.col, n = _n.copy(hit.n);
     const body = col.tags.body;
     if (body && !body.anchor) body.vel.addScaledVector(this.vel, impactMass(this.cfg) / body.mass * 3);
@@ -226,6 +264,7 @@ class Projectile {
   }
   pop() {
     if (this.state === 'inactive') return;
+    if (this.cfg.explode) { explode(this); this.despawn(); return; }
     play('pop', this.pos, this.cfg.mass === 'heavy' ? 1 : 0.3);
     impact(this.pos, this.cfg.color, this.cfg.mass === 'heavy' ? 'POP!' : null, this.cfg.mass === 'heavy' ? 1 : 0.4);
     this.despawn();

@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import * as P from './physics.js?v=12150326';
-import { GEO, mesh } from './gfx.js?v=12150326';
-import { impact } from './fx.js?v=12150326';
-import { play } from './sfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as P from './physics.js?v=12150346';
+import { GEO, mesh } from './gfx.js?v=12150346';
+import { impact } from './fx.js?v=12150346';
+import { play } from './sfx.js?v=12150346';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 export const homingTargets = [];   // { kind, point(out), range, bounceUp, arriveRadius, ref, owner }

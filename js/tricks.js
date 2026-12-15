@@ -4,9 +4,9 @@
 //  - Spins: turn 360 (snap or smooth turn, or your actual body) before you land.
 // Every trick done in one airtime is banked; land it clean and you get a speed boost + Overdrive.
 // Get hit mid-air and the combo is BAILED.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import { impact } from './fx.js?v=12150326';
-import { play } from './sfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import { impact } from './fx.js?v=12150346';
+import { play } from './sfx.js?v=12150346';
 
 const NAMES = { flip: 'FLIP', spin: 'SPIN', glide: 'GLIDE', walljump: 'WALL KICK', hominghit: 'STOMP', surf: 'SURF', wallrun: 'WALL RUN' };
 const _f = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -83,6 +83,7 @@ export class Tricks {
     const unique = [...new Set(this.bank.map((t) => NAMES[t]))];
     this.say(`LANDED x${n}`, 0x4dff66, 1.0, unique.slice(0, 3).join(' + '));
     for (let i = 0; i < Math.min(n, 5); i++) this.game.overdrive.register('trick');
+    pl.addBoost(12 * n); // landing tricks refills the boost meter
     play('boing', pl.pos, 0.5);
     this.bank.length = 0;
   }

@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -25,7 +25,7 @@ export class InputFrame {
     this.move = new THREE.Vector2(); this.turnAxis = 0; this.turnDegrees = 0; this.sprint = false;
     this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
     this.debug = new Button(); this.dummy = new Button();
-    this.glide = false; this.flip = new Button(); this.command = new Button(); // filled from arm gestures in VR, keys on desktop
+    this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
 
@@ -121,7 +121,7 @@ export class DesktopInput {
     f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
     f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
-    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ'));
+    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ')); f.nextChar.set(this.k('KeyK'));
 
     this.punchT = Math.min(1, this.punchT + dt / 0.18);
     const ext = Math.sin(this.punchT * Math.PI) * 0.45;

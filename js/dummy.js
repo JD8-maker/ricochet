@@ -1,12 +1,12 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import * as P from './physics.js?v=12150326';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150326';
-import { GRAVITY, KILL_Y, homingTargets, trampolineLaunch } from './world.js?v=12150326';
-import { makeHittable, ringOut } from './combat.js?v=12150326';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150326';
-import { impact } from './fx.js?v=12150326';
-import { play } from './sfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as P from './physics.js?v=12150346';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150346';
+import { GRAVITY, KILL_Y, homingTargets, trampolineLaunch } from './world.js?v=12150346';
+import { makeHittable, ringOut } from './combat.js?v=12150346';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12150346';
+import { impact } from './fx.js?v=12150346';
+import { play } from './sfx.js?v=12150346';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed'];
 

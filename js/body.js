@@ -1,14 +1,17 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12150346';
 
 const UP = new THREE.Vector3(0, 1, 0);
-export function solveTwoBone(root, target, hint, l1, l2, out) {
+export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
   const to = new THREE.Vector3().subVectors(target, root);
   const d = to.length();
   if (d < 1e-4) return out.copy(root).y -= l1, out;
   const dir = to.divideScalar(d);
-  if (d >= l1 + l2) return out.copy(root).addScaledVector(dir, (d * l1) / (l1 + l2)); // stretch (rubber-hose)
+  if (d >= l1 + l2) {
+    if (!stretch) { target.copy(root).addScaledVector(dir, (l1 + l2) * 0.999); return out.copy(root).addScaledVector(dir, l1); }
+    return out.copy(root).addScaledVector(dir, (d * l1) / (l1 + l2)); // stretch (rubber-hose) arms only
+  }
   const a = (l1 * l1 + d * d - l2 * l2) / (2 * d);
   const h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
   const bend = new THREE.Vector3().subVectors(hint, root).projectOnVector(dir).negate().add(new THREE.Vector3().subVectors(hint, root));
@@ -36,6 +39,12 @@ export class Body {
       { planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, stepping: false },
     ];
     this.v = Array.from({ length: 12 }, () => new THREE.Vector3());
+  }
+
+  setColors(c) {
+    for (const m of [this.torso, this.upL, this.loL, this.upR, this.loR]) setColor(m, c.body);
+    for (const m of [this.thL, this.shL, this.thR, this.shR]) setColor(m, c.accent);
+    for (const m of [this.footL, this.footR]) setColor(m, c.shoe);
   }
 
   update(dt) {
@@ -77,6 +86,7 @@ export class Body {
       const lead = vRel.clone().multiplyScalar(0.12);
       const base = [hipL.clone().addScaledVector(right, -0.03).setY(groundY), hipR.clone().addScaledVector(right, 0.03).setY(groundY)];
       this.feet.forEach((f) => { f.planted.add(carry); f.from.add(carry); f.to.add(carry); });
+      this.feet.forEach((f, i) => { if (f.planted.distanceTo(base[i]) > 0.75) { f.planted.copy(base[i]).add(lead); f.stepping = false; } });
       const anyStepping = this.feet.some((f) => f.stepping);
       for (let i = 0; i < 2 && !anyStepping; i++) {
         const f = this.feet[i];
@@ -97,6 +107,7 @@ export class Body {
       targets[1].copy(hipR).addScaledVector(UP, -(0.9 - tuck * 1.6)).addScaledVector(fwd, -0.05);
       this.feet.forEach((f, i) => { f.planted.copy(targets[i]); f.stepping = false; });
     }
+    this.legLen = Math.min(0.55, Math.max(0.3, (pelvis.y - groundY) * 0.53));
     this.leg(hipL, targets[0], fwd, this.thL, this.shL, this.footL, knee);
     this.leg(hipR, targets[1], fwd, this.thR, this.shR, this.footR, knee);
   }
@@ -108,7 +119,8 @@ export class Body {
   }
   leg(hip, foot, fwd, th, sh, shoe, knee) {
     const hint = hip.clone().addScaledVector(fwd, 0.5).addScaledVector(UP, -0.3);
-    solveTwoBone(hip, foot, hint, 0.45, 0.45, knee);
+    const l = this.legLen || 0.45;
+    solveTwoBone(hip, foot, hint, l, l, knee, false); // clamps foot to reach: no spaghetti legs
     span(th, hip, knee, 0.07); span(sh, knee, foot, 0.06);
     shoe.position.copy(foot).addScaledVector(UP, 0.05).addScaledVector(fwd, 0.05);
     shoe.rotation.set(0, this.yaw, 0);

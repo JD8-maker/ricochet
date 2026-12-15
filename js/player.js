@@ -1,12 +1,14 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150326';
-import * as P from './physics.js?v=12150326';
-import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150326';
+import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as P from './physics.js?v=12150346';
+import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150346';
+import { CHARS } from './characters.js?v=12150346';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
   jump: 7.5, maxFall: 45, coyote: 0.12, buffer: 0.12, airAccel: 16, airCap: 7, hitstunControl: 0.2,
   dash: 15, dashGravityPause: 0.15, dashCooldown: 0.25, airDashes: 2, groundDash: 16, groundDashCooldown: 0.6,
+  boostDelay: 0.16, boostDrain: 45, boostRegenDelay: 0.5, airJumpMul: 0.92,
   glideFall: 2.2, glideSpeed: 13, glideDive: 12, glideTurn: 1.8, flipPop: 5, maxFlips: 2,
   slideMin: 6, slideBoost: 2.5, slideFriction: 2.5, slideMaxTime: 1.2, slideJumpBonus: 1.5,
   wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 2, wallMaxTime: 2.4, wallCooldown: 0.35,
@@ -15,6 +17,7 @@ export const T = {
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
+const _zeroV = new THREE.Vector3();
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
 export class Player {
@@ -38,6 +41,14 @@ export class Player {
     this.onEvent = () => {}; this.onRespawn = () => {};
     this.contacts = [];
     this.damage = 0; this.ringOuts = 0;
+    this.boost = 100; this.boosting = false; this.dashHeld = 0; this.boostIdle = 0; this.airJumps = 1;
+    this.setCharacter(CHARS[0]);
+  }
+
+  setCharacter(c) {
+    this.char = c; this.weight = c.weight;
+    this.refill();
+    this.onEvent('character');
   }
 
   get pos() { return this.root.position; }
@@ -88,6 +99,7 @@ export class Player {
     if (this.surfing && !this.wasSurfing) this.onEvent('surf');
     this.wasSurfing = this.surfing;
 
+    this.updateBoost(f, wish, head, dt);
     this.move(dt);
     if (this.grounded && !this.jumped) this.snap();
     if (this.pos.y < KILL_Y) this.respawn();
@@ -101,7 +113,7 @@ export class Player {
       vRel.multiplyScalar(Math.max(0, 1 - 20 * dt));
       rideable.onRidden(this, wish, dt);
     } else {
-      const max = (f.sprint ? T.sprint : T.walk) * this.statMul;
+      const max = (f.sprint ? T.sprint : T.walk) * this.statMul * this.char.speed;
       const speed = vRel.length();
       if (speed > max + 0.1 && wish.lengthSq() > 0.01 && vRel.dot(wish) > 0) {
         const ns = Math.max(max, speed - T.overspeedDecay * dt);
@@ -150,7 +162,7 @@ export class Player {
     const control = this.inHitstun ? T.hitstunControl : 1;
     const vh = v1.set(this.vel.x, 0, this.vel.z);
     if (wish.lengthSq() > 1e-4) {
-      const cap = Math.max(vh.length(), T.airCap * this.statMul);
+      const cap = Math.max(vh.length(), T.airCap * this.statMul * this.char.speed);
       vh.addScaledVector(wish, T.airAccel * control * dt);
       if (vh.length() > cap) vh.setLength(cap);
     }
@@ -164,13 +176,13 @@ export class Player {
       if (!wasGliding) this.onEvent('glide');
       this.glide(head, dt);
       if (f.dash.pressed && this.airDashes > 0 && this.now >= this.t.dashReady) this.airDash(wish, head);
-      if (this.wantsJump()) this.doJump(0);
+      if (this.wantsJump()) this.doJump(0); else if (this.now - this.t.jumpPressed <= T.buffer) this.tryAirJump();
       this.probeWallRun(); this.tryStartWallRun();
       return;
     }
     if (f.dash.pressed && !this.inHitstun && this.airDashes > 0 && this.now >= this.t.dashReady) this.airDash(wish, head);
     if (this.wantsJump()) this.doJump(0);
-    else if (this.now - this.t.jumpPressed <= T.buffer) this.tryWallJump();
+    else if (this.now - this.t.jumpPressed <= T.buffer && !this.tryWallJump()) this.tryAirJump();
     this.probeWallRun();
     this.tryStartWallRun();
     this.gravity(dt);
@@ -211,6 +223,36 @@ export class Player {
     this.refill();
   }
 
+  // Boost: keep holding dash. Rockets you along your stick (or where you look) at the character's boost speed,
+  // nearly cancels gravity in the air, drains the BOOST meter; meter refills when you let go.
+  updateBoost(f, wish, head, dt) {
+    this.dashHeld = f.dash.held ? this.dashHeld + dt : 0;
+    const can = (this.state === 'ground' || this.state === 'slide' || this.state === 'air') && !this.inHitstun && !this.surfing;
+    const want = this.dashHeld > T.boostDelay && this.boost > 0 && can;
+    if (want && !this.boosting) this.onEvent('boost');
+    this.boosting = want;
+    if (this.boosting) {
+      this.boost = Math.max(0, this.boost - T.boostDrain * dt);
+      this.boostIdle = 0;
+      const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : this.headFlat(v2);
+      const spd = this.char.boost * this.statMul;
+      const vy = this.vel.y;
+      const base = this.grounded ? this.platformVel : _zeroV;
+      // steer hard toward the boost direction at full speed
+      const vh = v3.set(this.vel.x - base.x, 0, this.vel.z - base.z);
+      const cur = Math.max(vh.length(), spd * 0.6);
+      const d = vh.lengthSq() > 0.01 ? vh.normalize() : dir.clone();
+      rotateTowards(d, dir, 5 * dt);
+      const ns = Math.min(spd, cur + 120 * dt);
+      this.vel.set(d.x * ns + base.x, vy, d.z * ns + base.z);
+      if (this.state === 'air') this.vel.y = vy * Math.max(0, 1 - 6 * dt) + (vy < 0 ? 0 : 0);
+    } else {
+      this.boostIdle += dt;
+      if (this.boostIdle > T.boostRegenDelay) this.boost = Math.min(100, this.boost + this.char.boostRegen * dt);
+    }
+  }
+  addBoost(n) { this.boost = Math.min(100, this.boost + n); }
+
   // Glide: arms out = wings. Steer with your head, look down to dive for speed, look up to trade speed for height.
   glide(head, dt) {
     const fwd = head.getWorldDirection(v3); // camera: already the look direction
@@ -250,12 +292,22 @@ export class Player {
 
   airDash(wish, head) {
     const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : head.getWorldDirection(v2);
-    const spd = Math.max(T.dash * this.statMul, Math.hypot(this.vel.x, this.vel.z));
+    const spd = Math.max(T.dash * this.statMul * this.char.dash, Math.hypot(this.vel.x, this.vel.z));
     this.vel.copy(dir).multiplyScalar(spd);
     if (Math.abs(dir.y) < 0.3) this.vel.y = Math.max(this.vel.y, 1.5);
     this.t.dashGravityUntil = this.now + T.dashGravityPause; this.t.dashReady = this.now + T.dashCooldown;
     this.airDashes--;
     this.onEvent('dash');
+  }
+
+  tryAirJump() {
+    if (this.airJumps <= 0 || this.inHitstun) return false;
+    this.airJumps--;
+    const n = this.char.jumps - 1 - this.airJumps; // which extra jump this is
+    this.vel.y = Math.max(this.vel.y, T.jump * T.airJumpMul * (1 - Math.min(0.25, (n - 1) * 0.05)));
+    this.t.jumpPressed = -99; this.jumped = true; this.gliding = false;
+    this.onEvent('airjump');
+    return true;
   }
 
   tryWallJump() {
@@ -312,11 +364,11 @@ export class Player {
     this.onEvent('trampoline');
   }
 
-  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; this.flips = 0; }
+  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
 
   gravity(dt) {
     if (this.now < this.t.dashGravityUntil) return;
-    const g = GRAVITY * (this.vel.y < 0 ? FALL_MUL : 1);
+    const g = GRAVITY * this.char.grav * (this.vel.y < 0 ? FALL_MUL : 1);
     this.vel.y = Math.max(this.vel.y - g * dt, -T.maxFall);
   }
 
