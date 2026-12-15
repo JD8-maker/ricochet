@@ -1,26 +1,28 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150544';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150544';
-import { loadMap, MAPS } from './maps.js?v=12150544';
-import { Lobby } from './lobby.js?v=12150544';
-import { Player } from './player.js?v=12150544';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150544';
-import { Hand } from './hands.js?v=12150544';
-import { Tricks } from './tricks.js?v=12150544';
-import { Commander } from './command.js?v=12150544';
-import { CHARS } from './characters.js?v=12150544';
-import { updateSky } from './sky.js?v=12150544';
-import { ArmShot } from './armshot.js?v=12150544';
-import { drawLogo } from './logo.js?v=12150544';
-import { Weapons } from './weapons.js?v=12150544';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150544';
-import { Dummy, MODES } from './dummy.js?v=12150544';
-import { Body } from './body.js?v=12150544';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150544';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150544';
-import { initFx, updateFx, impact } from './fx.js?v=12150544';
-import { initAudio, play } from './sfx.js?v=12150544';
-import { GEO, mesh, setColor } from './gfx.js?v=12150544';
+import * as THREE from '../vendor/three.module.min.js?v=12150601';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150601';
+import { loadMap, MAPS } from './maps.js?v=12150601';
+import { Lobby } from './lobby.js?v=12150601';
+import { Player } from './player.js?v=12150601';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150601';
+import { Hand } from './hands.js?v=12150601';
+import { Tricks } from './tricks.js?v=12150601';
+import { Commander } from './command.js?v=12150601';
+import { CHARS } from './characters.js?v=12150601';
+import { updateSky } from './sky.js?v=12150601';
+import { ArmShot } from './armshot.js?v=12150601';
+import { drawLogo } from './logo.js?v=12150601';
+import { Music } from './music.js?v=12150601';
+import { Modes } from './modes.js?v=12150601';
+import { Weapons } from './weapons.js?v=12150601';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150601';
+import { Dummy, MODES } from './dummy.js?v=12150601';
+import { Body } from './body.js?v=12150601';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150601';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150601';
+import { initFx, updateFx, impact } from './fx.js?v=12150601';
+import { initAudio, play } from './sfx.js?v=12150601';
+import { GEO, mesh, setColor } from './gfx.js?v=12150601';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -77,6 +79,11 @@ const weapons = new Weapons(game, scene, right); game.weapons = weapons;
 // dual wield (menu option): the left hand gets its own copy of whatever gun the right hand has out
 const leftWeapons = new Weapons(game, scene, left); leftWeapons.follow = weapons; game.leftWeapons = leftWeapons;
 const leftBlaster = new Blaster(game, left);
+const music = new Music(); game.music = music;
+// BULLET TIME: the world (bullets, props, enemies, platforms) runs at 35% for a moment. You don't.
+let slowUntil = 0;
+game.bulletTime = (secs) => { slowUntil = Math.max(slowUntil, game.now + secs); };
+game.onSettings = () => music.setEnabled(game.settings.music !== false);
 const armShots = { left: new ArmShot(game, scene, left), right: new ArmShot(game, scene, right) }; game.armShots = armShots;
 // always-on boost gauge strapped to the back of the left glove
 const boostBack = mesh(GEO.box, 0x222233, { parent: left.obj, outline: false }); boostBack.scale.set(0.012, 0.012, 0.16); boostBack.position.set(0, 0.055, 0.02);
@@ -105,9 +112,11 @@ game.pickCharacter = pickCharacter;
 // ------------------------------------------------------------ selection screen + matches
 game.inLobby = true;
 const lobby = new Lobby(game, scene); game.lobby = lobby;
+const modes = new Modes(game, scene, camera); game.modes = modes;
 function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
 function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); }
 function enterLobby() {
+  modes.stop(); music.play('menu');
   game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
   lobby.charId = player.char.id; lobby.refresh();
 }
@@ -119,7 +128,7 @@ game.startMatch = (mapId) => {
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
   clearProjectiles(); teleport(player.spawn); player.damage = 0;
   game.inLobby = false;
-  if (game.settings.cpu) dummy.setMode(4); else if (dummy.mode === 4) dummy.setMode(0);
+  modes.start(game.settings.mode || 'free', mapId); music.play(mapId);
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
 game.enterLobby = enterLobby;
@@ -194,7 +203,7 @@ function drawHud(now) {
     `${pl.char.name}  JUMPS ${pl.airJumps + (pl.grounded ? 1 : 0)}/${pl.char.jumps}  DASH ${pl.airDashes}`,
     `L:${left.label()}  R:${right.label()}`,
     `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  PROJ ${projectiles.length}`,
-    `GUN ${weapons.slot + 1}:${weapons.current.toUpperCase()}  DUMMY ${MODES[dummy.mode]}`,
+    `GUN ${weapons.slot + 1}:${weapons.current.toUpperCase()}  ${modes.mode === 'free' ? 'DUMMY ' + MODES[dummy.mode] : modes.name}`,
   ];
   lines.forEach((l, i) => c.fillText(l, 18, 40 + i * 32));
   // overdrive bar
@@ -254,7 +263,7 @@ function applyTurn(degrees) {
 
 // ------------------------------------------------------------ loop
 const clock = new THREE.Clock();
-let elapsed = 0;
+let elapsed = 0, wasOverdrive = false;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt; const now = elapsed;
@@ -307,12 +316,20 @@ function loop() {
   armShots.left.tick(dt, now); armShots.right.tick(dt, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
-  if (frame.dummy.pressed) dummy.cycleMode();
+  if (frame.dummy.pressed && modes.mode === 'free') dummy.cycleMode();
 
-  updateWorld(dt, now);
-  updateBodies(dt, now, fighters);
-  updateProjectiles(dt, now);
-  if (!game.inLobby) dummy.update(dt, now);
+  // bullet time kicks in when Overdrive fires up
+  if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
+  wasOverdrive = overdrive.active;
+  const wdt = now < slowUntil ? dt * 0.35 : dt;
+  updateWorld(wdt, now);
+  updateBodies(wdt, now, fighters);
+  updateProjectiles(wdt, now);
+  if (!game.inLobby && modes.dummyActive) dummy.update(wdt, now);
+  modes.tick(dt, now);
+  music.poke();
+  const close = modes.mode === 'brawl' && (player.damage > 80 || dummy.damage > 80);
+  music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close ? 1 : modes.mode === 'free' ? 0.6 : 0.82);
   body.update(dt);
   updateFx(dt);
 

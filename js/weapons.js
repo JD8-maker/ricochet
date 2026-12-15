@@ -4,23 +4,44 @@
 //   3 SNIPER  - fast round that ricochets off walls 3 times, big damage
 //   4 ROCKET  - splash knockback; shoot your feet to ROCKET JUMP (no self damage)
 //   5 GRAPPLE - hold trigger: hook a wall and get reeled in; hook an enemy and yank them. Unlimited.
+//   6 BOUNCER - bouncy balls that get FASTER and hit HARDER every ricochet (8 bounces)
+//   7 BOOMERANG - spinning disc that curves out, slices through everything, and flies back to you
+//   8 VORTEX  - a black hole grenade: drags enemies/props/bullets in for 2.6 s, then bursts
+// RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
+// replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12150544';
-import * as P from './physics.js?v=12150544';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150544';
-import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150544';
-import { fighters } from './combat.js?v=12150544';
-import { impact } from './fx.js?v=12150544';
-import { play } from './sfx.js?v=12150544';
+import * as THREE from '../vendor/three.module.min.js?v=12150601';
+import * as P from './physics.js?v=12150601';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150601';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX } from './projectiles.js?v=12150601';
+import { fighters } from './combat.js?v=12150601';
+import { impact } from './fx.js?v=12150601';
+import { play } from './sfx.js?v=12150601';
 
+// recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
-  blaster: { name: 'BLASTER', ammo: Infinity, cooldown: 0, color: 0x26ccdf },
-  shotgun: { name: 'SHOTGUN', ammo: 6, regen: 1.1, cooldown: 0.65, color: 0xff8a1a },
-  sniper:  { name: 'SNIPER',  ammo: 5, regen: 1.6, cooldown: 0.9,  color: 0x7dff4d },
-  rocket:  { name: 'ROCKET',  ammo: 4, regen: 2.0, cooldown: 0.85, color: 0xff3b2e },
-  grapple: { name: 'GRAPPLE', ammo: Infinity, cooldown: 0.15, color: 0x33e6ff },
+  blaster:   { name: 'BLASTER',   ammo: Infinity, cooldown: 0, color: 0x26ccdf },
+  shotgun:   { name: 'SHOTGUN',   ammo: 6, regen: 1.1, cooldown: 0.65, color: 0xff8a1a, recoil: [9, 15] },
+  sniper:    { name: 'SNIPER',    ammo: 5, regen: 1.6, cooldown: 0.9,  color: 0x7dff4d, recoil: [6, 10] },
+  rocket:    { name: 'ROCKET',    ammo: 4, regen: 2.0, cooldown: 0.85, color: 0xff3b2e, recoil: [8, 13] },
+  grapple:   { name: 'GRAPPLE',   ammo: Infinity, cooldown: 0.15, color: 0x33e6ff },
+  bouncer:   { name: 'BOUNCER',   ammo: 10, regen: 0.6, cooldown: 0.22, color: 0x4dff9a, recoil: [1.2, 2.5] },
+  boomerang: { name: 'BOOMERANG', ammo: 2, regen: 3.0, cooldown: 0.35, color: 0xffd23a, recoil: [3, 5] },
+  vortex:    { name: 'VORTEX',    ammo: 2, regen: 4.5, cooldown: 1.0,  color: 0xa04dff, recoil: [7, 12] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex'];
+
+/** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
+export function recoil(pl, dir, [ground, air]) {
+  const grounded = pl.state === 'ground' || pl.state === 'slide';
+  const k = grounded ? ground : air;
+  pl.vel.addScaledVector(dir, -k);
+  // aiming down kicks you off the floor (gun jump); in the air it simply adds lift
+  if (dir.y < -0.45) {
+    pl.vel.y = Math.max(pl.vel.y, -dir.y * k * (grounded ? 1.15 : 1));
+    pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true;
+  } else if (grounded && k > 5) { pl.vel.y = Math.max(pl.vel.y, 2.5); pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true; } // big kick lifts you a hair so friction can't eat it
+}
 
 function gunModel(id, parent) {
   const g = new THREE.Group(); parent.add(g);
@@ -40,6 +61,17 @@ function gunModel(id, parent) {
     add(GEO.cyl, 0x6b6b7a, 0.11, 0.5, 0.11, 0, 0.07, -0.12, Math.PI / 2);
     add(GEO.cyl, W.color, 0.12, 0.06, 0.12, 0, 0.07, -0.37, Math.PI / 2);
     add(GEO.box, 0x333344, 0.04, 0.1, 0.06, 0, -0.03, 0.0);
+  } else if (id === 'bouncer') {
+    add(GEO.box, 0x2a6a4a, 0.07, 0.09, 0.18, 0, 0.01, 0.0);
+    add(GEO.sphere, W.color, 0.13, 0.13, 0.13, 0, 0.07, -0.14);
+    add(GEO.cyl, 0x222222, 0.05, 0.1, 0.05, 0, 0.07, -0.24, Math.PI / 2);
+  } else if (id === 'boomerang') {
+    add(GEO.box, 0x6a4a1f, 0.05, 0.09, 0.14, 0, 0.0, 0.02);
+    const d = add(GEO.cyl, W.color, 0.22, 0.03, 0.22, 0, 0.07, -0.1); d.userData.spin = true;
+  } else if (id === 'vortex') {
+    add(GEO.box, 0x2a1a3a, 0.08, 0.1, 0.22, 0, 0.01, -0.02);
+    add(GEO.sphere, 0x14001f, 0.12, 0.12, 0.12, 0, 0.09, -0.16);
+    const rg = add(GEO.ring, W.color, 0.22, 0.22, 0.22, 0, 0.09, -0.16, Math.PI / 2); rg.userData.spin = true;
   } else {
     add(GEO.box, 0x333344, 0.06, 0.08, 0.16, 0, 0.01, -0.02);
     add(GEO.cyl, W.color, 0.06, 0.12, 0.06, 0, 0.04, -0.15, Math.PI / 2);
@@ -109,6 +141,7 @@ export class Weapons {
     }
     if (menuOpen || this.game.menuEatT === now) enabled = false;   // the bullet menu owns the trigger while it's open
     if (now > this.nameUntil) this.nameLabel.visible = false;
+    for (const c of this.models[this.current].children) if (c.userData.spin) c.rotation.y += dt * 12;
     this.updateLabel();
     if (!enabled || this.current === 'blaster') { this.releaseHook(); return; }
     const W = WEAPONS[this.current], h = frame[this.hand.side];
@@ -123,7 +156,7 @@ export class Weapons {
   }
 
   fire(id, now) {
-    const g = this.game, pl = g.player;
+    const g = this.game, pl = g.player, W = WEAPONS[id];
     const pos = this.muzzle.getWorldPosition(new THREE.Vector3());
     const d = this.dir(new THREE.Vector3());
     const inherit = pl.vel.clone().multiplyScalar(0.5);
@@ -133,18 +166,24 @@ export class Weapons {
         const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.24, (Math.random() - 0.5) * 0.24, (Math.random() - 0.5) * 0.24)).normalize();
         shoot(PELLET, s);
       }
-      // recoil: shove the player opposite to the shot (point down + fire = shotgun jump)
-      pl.vel.addScaledVector(d, pl.grounded ? -6 : -9);
-      if (d.y < -0.5) { pl.vel.y = Math.max(pl.vel.y, 9); pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true; }
       play('punch', pos, 1); impact(pos, 0xff8a1a, null, 0.6);
       this.hand.pulse(1, 120);
     } else if (id === 'sniper') {
       shoot(SNIPE, d); play('pew', pos, 1); this.hand.pulse(0.9, 90);
-      pl.vel.addScaledVector(d, -1.5);
     } else if (id === 'rocket') {
       const p = shoot(ROCKET, d); p.pos.addScaledVector(d, 0.2);
       play('whoosh', pos, 1); this.hand.pulse(0.7, 100);
+    } else if (id === 'bouncer') {
+      shoot(BOUNCE, d.clone().add(new THREE.Vector3(0, 0.06, 0)).normalize()); play('boing', pos, 0.6); this.hand.pulse(0.4, 40);
+    } else if (id === 'boomerang') {
+      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+      const p = shoot(BOOMER, d.clone().addScaledVector(side, this.hand.side === 'left' ? -0.25 : 0.25).normalize());
+      p.onReturn = () => { this.ammo.boomerang = Math.min(WEAPONS.boomerang.ammo, this.ammo.boomerang + 1); this.hand.pulse(0.5, 40); };
+      play('whoosh', pos, 0.9); this.hand.pulse(0.6, 60);
+    } else if (id === 'vortex') {
+      shoot(VORTEX, d); play('orb', pos, 0.9); this.hand.pulse(0.9, 120);
     }
+    if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');
   }
 

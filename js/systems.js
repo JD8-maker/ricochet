@@ -1,11 +1,12 @@
 // Overdrive meter, homing lock-on, blaster.
-import * as THREE from '../vendor/three.module.min.js?v=12150544';
-import * as P from './physics.js?v=12150544';
-import { GEO, mesh } from './gfx.js?v=12150544';
-import { homingTargets } from './world.js?v=12150544';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150544';
-import { impact } from './fx.js?v=12150544';
-import { play } from './sfx.js?v=12150544';
+import { recoil } from './weapons.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150601';
+import * as P from './physics.js?v=12150601';
+import { GEO, mesh } from './gfx.js?v=12150601';
+import { homingTargets } from './world.js?v=12150601';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12150601';
+import { impact } from './fx.js?v=12150601';
+import { play } from './sfx.js?v=12150601';
 
 // ---------------------------------------------------------------- Overdrive
 const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3 };
@@ -110,6 +111,7 @@ export class Blaster {
         p.pos.addScaledVector(this.dir(new THREE.Vector3(), null), ORB.radius);
         this.orbReady = now + 1.2;
         this.hand.pulse(0.8, 120); play('orb', p.pos);
+        recoil(this.game.player, this.dir(new THREE.Vector3(), null), [4, 7]); // heavy orb kicks you back
       }
     }
   }

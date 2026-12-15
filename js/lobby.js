@@ -3,14 +3,15 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import * as THREE from '../vendor/three.module.min.js?v=12150544';
-import * as P from './physics.js?v=12150544';
-import { GEO, mesh, hex } from './gfx.js?v=12150544';
-import { CHARS, buildFigure } from './characters.js?v=12150544';
-import { MAPS, loadMap } from './maps.js?v=12150544';
-import { updateSky, SKIES } from './sky.js?v=12150544';
-import { drawLogo } from './logo.js?v=12150544';
-import { play } from './sfx.js?v=12150544';
+import * as THREE from '../vendor/three.module.min.js?v=12150601';
+import * as P from './physics.js?v=12150601';
+import { GEO, mesh, hex } from './gfx.js?v=12150601';
+import { CHARS, buildFigure } from './characters.js?v=12150601';
+import { MAPS, loadMap } from './maps.js?v=12150601';
+import { updateSky, SKIES } from './sky.js?v=12150601';
+import { drawLogo } from './logo.js?v=12150601';
+import { play } from './sfx.js?v=12150601';
+import { GAME_MODES, bestText } from './modes.js?v=12150601';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -171,17 +172,26 @@ export class Lobby {
 
     // options + play
     const ox = 1630, ow = 378;
-    [['opt:dual', 'DUAL WIELD', S.dual, 'a gun in each hand'], ['opt:cpu', 'CPU RIVAL', S.cpu, 'fight a CPU, not a dummy']].forEach(([id, label, on, sub], i) => {
-      const oy = 840 + i * 92, hov = this.hoverId === id;
-      card(x, ox, oy, ow, 80, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
-      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 16, oy + 22, 66, 36, 18); x.fill();
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 64 : ox + 34, oy + 40, 14, 0, Math.PI * 2); x.fill();
-      x.font = '900 28px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 100, oy + 42);
-      x.fillStyle = '#c8b8f0'; x.font = '600 17px system-ui, sans-serif'; x.fillText(sub, ox + 102, oy + 66);
-      R.push({ id, x: ox, y: oy, w: ow, h: 80 });
+    [['opt:dual', 'DUAL WIELD', S.dual, 'a gun in each hand'], ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : '']].forEach(([id, label, on, sub], i) => {
+      const oy = 836 + i * 64, hov = this.hoverId === id;
+      card(x, ox, oy, ow, 56, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
+      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 13, 58, 30, 15); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 57 : ox + 29, oy + 28, 12, 0, Math.PI * 2); x.fill();
+      x.font = '900 25px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 86, oy + 30);
+      x.fillStyle = '#c8b8f0'; x.font = '600 16px system-ui, sans-serif'; x.fillText(sub, ox + 88, oy + 48, ow - 100);
+      R.push({ id, x: ox, y: oy, w: ow, h: 56 });
     });
     {
-      const py = 1028, ph = 92, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
+      const oy = 964, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
+      card(x, ox, oy, ow, 60, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
+      x.fillStyle = '#ffe14d'; x.font = '900 16px system-ui, sans-serif'; x.fillText('MODE ◀ ▶', ox + 16, oy + 22);
+      x.font = '900 26px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 120, oy + 26);
+      const bt = bestText(M.id, this.mapId);
+      x.fillStyle = '#c8b8f0'; x.font = '600 16px system-ui, sans-serif'; x.fillText(M.desc + (bt ? ' · ' + bt : ''), ox + 16, oy + 49, ow - 30);
+      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 60 });
+    }
+    {
+      const py = 1036, ph = 80, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
       x.save(); x.translate(ox + ow / 2, py + ph / 2); x.scale(pulse, pulse);
       x.fillStyle = INK; x.beginPath(); x.roundRect(-ow / 2 + 8, -ph / 2 + 8, ow, ph, 20); x.fill();
       x.fillStyle = hov ? '#7dff8f' : '#2ee65a'; x.beginPath(); x.roundRect(-ow / 2, -ph / 2, ow, ph, 20); x.fill();
@@ -201,7 +211,9 @@ export class Lobby {
     const S = this.game.settings;
     if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
     if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
-    if (kind === 'opt') { S[val] = !S[val]; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
+    if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
+    else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
+    else if (kind === 'opt') { S[val] = !S[val]; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
     if (kind === 'play') { play('overdrive', null, 0.7); this.game.startMatch(this.mapId); }
     this.refresh();
   }

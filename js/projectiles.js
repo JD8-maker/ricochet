@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150544';
-import * as P from './physics.js?v=12150544';
-import { GEO, mesh, setColor } from './gfx.js?v=12150544';
-import { homingTargets, bodies } from './world.js?v=12150544';
-import { fighters } from './combat.js?v=12150544';
-import { impact } from './fx.js?v=12150544';
-import { play } from './sfx.js?v=12150544';
+import * as THREE from '../vendor/three.module.min.js?v=12150601';
+import * as P from './physics.js?v=12150601';
+import { GEO, mesh, setColor } from './gfx.js?v=12150601';
+import { homingTargets, bodies } from './world.js?v=12150601';
+import { fighters } from './combat.js?v=12150601';
+import { impact } from './fx.js?v=12150601';
+import { play } from './sfx.js?v=12150601';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -37,6 +37,26 @@ export const ROCKET = {
 };
 
 // Rockets: splash knockback on everyone in range, INCLUDING the shooter (rocket jump), who takes no damage.
+// BOUNCER: super-bouncy ball that SPEEDS UP and hits harder every time it ricochets (8 bounces)
+export const BOUNCE = {
+  name: 'Bouncer Ball', speed: 24, gravity: 7, radius: 0.12, lifetime: 6, maxBounces: 8, restitution: 1.12, maxSpeed: 64, bounceGain: 0.35, mass: 'light',
+  damage: 3, base: 3, growth: 6, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0.05, maxHold: 4, color: 0x4dff9a, trail: 0.2,
+};
+// BOOMERANG: spinning disc that curves out, flies back to you (refunding itself) and slices everything both ways
+export const BOOMER = {
+  name: 'Boomerang', speed: 30, gravity: 0, radius: 0.24, lifetime: 4, maxBounces: 2, restitution: 0.8, mass: 'medium', boomerang: true, pierce: true, squash: 0.25,
+  damage: 7, base: 6, growth: 9, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.3, catchBonus: 0.2, maxHold: 4, color: 0xffd23a, trail: 0.25,
+};
+// VORTEX: a slow dark orb that collapses into a black hole for 2.6 s, dragging fighters, props and bullets in,
+// then bursts outward
+export const VORTEX = {
+  name: 'Vortex', speed: 15, gravity: 0, radius: 0.32, lifetime: 1.1, maxBounces: 0, restitution: 0, mass: 'heavy', vortex: true,
+  damage: 10, base: 12, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
+  cooldown: 0.3, catchBonus: 0.3, maxHold: 4, color: 0xa04dff, trail: 0.4,
+};
+
 export function explode(p, R = p.cfg.explode || 3.2) {
   const c = p.pos;
   for (const f of fighters) {
@@ -89,7 +109,8 @@ class Projectile {
     this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
     this.team = team; this.owner = owner; this.shooter = owner;
     this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1;
-    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null;
+    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9;
+    if (this.ring) this.ring.visible = false;
     this.mesh.visible = true; this.trail.visible = true;
     for (let i = 0; i < TRAIL_N; i++) this.trailPts.set([pos.x, pos.y, pos.z], i * 3);
     this.trail.material.color.set(cfg.color);
@@ -104,6 +125,8 @@ class Projectile {
   visuals() {
     const r = this.radius;
     this.mesh.scale.setScalar(r * 2);
+    if (this.cfg.squash) this.mesh.scale.y = r * 2 * this.cfg.squash;
+    if (this.ring) this.ring.visible = false;
     this.mesh.position.copy(this.pos);
     setColor(this.mesh, this.cfg.color, 0.35 + this.charge * 0.4);
     this.homing.arriveRadius = r + 0.3;
@@ -126,6 +149,8 @@ class Projectile {
     if (ridden) this.rideTime += dt;
     if ((!ridden && this.age > this.cfg.lifetime) || this.rideTime > (this.cfg.rideMax || 99)) { this.pop(); return; }
     if (this.pos.lengthSq() > 400 * 400) { this.despawn(); return; }
+    if (this.vortex) { this.tickVortex(dt, now); return; }
+    if (this.cfg.boomerang && !this.tagHand && !this.orbit && !this.mine && !this.guide) this.tickBoomerang(dt);
     if (this.orbit) { if (this.tickOrbit(dt, now)) return; }
     else if (this.mine) { this.tickMine(dt, now); return; }
     if (this.tagHand) { // hovering, waiting for orders: never expires, bobs gently
@@ -162,11 +187,15 @@ class Projectile {
     for (const f of fighters) {
       if (f.team === this.team) continue; // never hits its own team (shooter, rider)
       if (P.capsulePointDist(f.feet(), f.radius, f.height, this.pos) < this.radius) {
+        if (this.cfg.vortex) { this.startVortex(); return true; }
         if (this.cfg.explode) { explode(this); this.despawn(); return true; }
+        if (this.cfg.pierce && this.lastHit === f && this.now - this.lastHitT < 0.6) continue;
         const ridden = this.ridden;
-        f.hit({ damage: this.cfg.damage * this.damageMul * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5),
+        const gain = this.cfg.bounceGain ? 1 + this.bounces * this.cfg.bounceGain : 1;
+        f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5) * Math.sqrt(gain),
           growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
         if (ridden) this.rider.vel.y += 9; // surf-ram pops you up
+        if (this.cfg.pierce) { this.lastHit = f; this.lastHitT = this.now; continue; }
         this.despawn();
         return true;
       }
@@ -177,6 +206,7 @@ class Projectile {
   checkWorld() {
     const hit = P.overlapSphere(this.pos, this.radius, (c) => c !== this.deck && !c.tags.projectile);
     if (!hit) return;
+    if (this.cfg.vortex) { this.startVortex(); return; }
     if (this.cfg.explode) { explode(this); this.despawn(); return; }
     const col = hit.col, n = _n.copy(hit.n);
     const body = col.tags.body;
@@ -185,6 +215,8 @@ class Projectile {
     if (tr || this.bounces < this.cfg.maxBounces) {
       this.pos.addScaledVector(n, hit.depth + 0.01);
       if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.cfg.restitution);
+      if (this.cfg.maxSpeed) this.vel.clampLength(0, this.cfg.maxSpeed);
+      if (this.cfg.bounceGain) setColor(this.mesh, this.cfg.color, Math.min(1, 0.35 + this.bounces * 0.1));
       this.bounces++;
       if (tr) tr.squash = 0;
       impact(this.pos, this.cfg.color, null, 0.4);
@@ -307,6 +339,55 @@ class Projectile {
     this.deck.tags.projectile = this; this.deck.tags.rideable = this;
     this.visuals();
   }
+  // ---- BOOMERANG: after a moment it turns around and flies back to whoever threw it
+  tickBoomerang(dt) {
+    const o = this.owner; if (!o || !o.center) return;
+    this.mesh.rotation.y += dt * 25;
+    if (this.age < 0.42) return;
+    const home = o.center(_v), to = _v2.copy(home).sub(this.pos), d = to.length();
+    if (d < 0.9) { if (this.onReturn) this.onReturn(this); impact(this.pos, this.cfg.color, 'CATCH', 0.4); play('catch', this.pos, 0.5); this.despawn(); return; }
+    const spd = Math.max(this.cfg.speed, this.vel.length());
+    this.vel.lerp(to.divideScalar(d).multiplyScalar(spd), Math.min(1, 3.2 * dt));
+    this.age = Math.min(this.age, this.cfg.lifetime - 0.5); // never expires on the way home (unless stuck for ages)
+  }
+  // ---- VORTEX: black hole
+  startVortex() {
+    if (this.vortex) return;
+    this.vortex = { until: this.now + 2.6 }; this.guide = null; this.vel.set(0, 0, 0);
+    if (!this.ring) {
+      this.ring = mesh(GEO.ring, 0xd08aff, { emissive: 1, outline: false }); scene.add(this.ring);
+    }
+    this.ring.visible = true;
+    setColor(this.mesh, 0x14001f, 0);
+    impact(this.pos, this.cfg.color, 'VORTEX!', 1); play('orb', this.pos, 1);
+  }
+  tickVortex(dt, now) {
+    const R = 13, c = this.pos, k = Math.min(1, (this.vortex.until - now) / 0.3);
+    this.age = 0;
+    this.mesh.scale.setScalar(1.6 + Math.sin(now * 20) * 0.1);
+    this.ring.position.copy(c); this.ring.scale.setScalar(3.2 + Math.sin(now * 7) * 0.3); this.ring.rotation.set(Math.PI / 2 + Math.sin(now) * 0.4, now * 3, 0);
+    for (const f of fighters) {
+      if (f.team === this.team) continue;
+      const fc = _v.copy(f.feet()).setY(f.feet().y + f.height * 0.5), to = _v2.copy(c).sub(fc), d = to.length();
+      if (d > R || d < 0.3) continue;
+      f.knockback(to.normalize().multiplyScalar((30 + 30 * (1 - d / R)) * dt), 0.05);
+    }
+    for (const b of bodies) {
+      if (b.anchor || b.heldBy) continue;
+      const to = _v2.copy(c).sub(b.pos), d = to.length(); if (d > R || d < 0.5) continue;
+      b.vel.addScaledVector(to.normalize(), 40 * dt); b.vel.multiplyScalar(1 - 1.5 * dt);
+    }
+    for (const p of active) {
+      if (p === this || p.state !== 'flying' || p.tagHand || p.holder || p.vortex) continue;
+      const to = _v2.copy(c).sub(p.pos), d = to.length(); if (d > R || d < 0.4) continue;
+      p.vel.addScaledVector(to.normalize(), 35 * dt);
+    }
+    if (now >= this.vortex.until) {           // collapse -> burst
+      explode(this, 5.5); this.despawn();
+    }
+    void k;
+  }
+
   detonate() { explode(this, Math.max(this.cfg.explode || 0, 3 + this.radius * 3)); this.despawn(); }
 
   markRidden(player) { this.rider = player; this.riderSeen = this.now; this.team = player.team; this.owner = player; }
@@ -325,6 +406,7 @@ class Projectile {
   }
   pop() {
     if (this.state === 'inactive') return;
+    if (this.cfg.vortex && !this.vortex) { this.startVortex(); return; }
     if (this.cfg.explode) { explode(this); this.despawn(); return; }
     play('pop', this.pos, this.cfg.mass === 'heavy' ? 1 : 0.3);
     impact(this.pos, this.cfg.color, this.cfg.mass === 'heavy' ? 'POP!' : null, this.cfg.mass === 'heavy' ? 1 : 0.4);
@@ -336,6 +418,8 @@ class Projectile {
     this.state = 'inactive'; this.holder = null; this.rider = null; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null;
     this.mesh.visible = false; this.trail.visible = false;
     if (this.deck) { P.removeCollider(this.deck); this.deck = null; }
+    if (this.ring) this.ring.visible = false;
+    this.vortex = null;
     this.homing.dead = true;
     const hi = homingTargets.indexOf(this.homing); if (hi >= 0) homingTargets.splice(hi, 1);
     const i = active.indexOf(this); if (i >= 0) active.splice(i, 1);
