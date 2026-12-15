@@ -4,12 +4,12 @@
 //   - 6 fighters on podiums in an arc in front of you (big stat board shows the highlighted one)
 //   - 3 maps on boards to your left
 //   - the green PLAY button on your right drops you into the chosen map
-import * as THREE from '../vendor/three.module.min.js?v=12150410';
-import * as P from './physics.js?v=12150410';
-import { GEO, mesh, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150410';
-import { CHARS, buildFigure, statLines } from './characters.js?v=12150410';
-import { MAPS } from './maps.js?v=12150410';
-import { play } from './sfx.js?v=12150410';
+import * as THREE from '../vendor/three.module.min.js?v=12150519';
+import * as P from './physics.js?v=12150519';
+import { GEO, mesh, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150519';
+import { CHARS, buildFigure, statLines } from './characters.js?v=12150519';
+import { MAPS } from './maps.js?v=12150519';
+import { play } from './sfx.js?v=12150519';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);

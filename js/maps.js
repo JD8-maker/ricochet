@@ -1,18 +1,18 @@
 // Maps. Each builder fills its own root group + colliders; loadMap() wipes the old one first.
 //   PARK        - the original arena (~60 m)
-//   SKY ISLANDS - ~380 m: a rising spiral of 28 floating islands chained by launch pads, wall-run walls,
-//                 bumper chains, climb towers, ferries and an 80 m spire to glide off
-//   TOWER CITY  - ~260 m: a 9x9 grid of skyscrapers over the sea. Every wall is wall-runnable, rooftops are
+//   SKY ISLANDS - ~620 m: a rising spiral of 48 floating islands chained by launch pads, wall-run walls,
+//                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
+//   TOWER CITY  - ~550 m: a 13x13 grid of skyscrapers over the sea. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12150410';
-import * as P from './physics.js?v=12150410';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150410';
-import { buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150410';
+import * as THREE from '../vendor/three.module.min.js?v=12150519';
+import * as P from './physics.js?v=12150519';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150519';
+import { buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150519';
 
 export const MAPS = [
   { id: 'park', name: 'BOUNCE PARK', blurb: 'the original arena · small', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
-  { id: 'sky', name: 'SKY ISLANDS', blurb: '28 floating islands · huge', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [140, 460] },
-  { id: 'city', name: 'TOWER CITY', blurb: '81 wall-runnable towers · huge', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [130, 420] },
+  { id: 'sky', name: 'SKY ISLANDS', blurb: '48 floating islands · massive', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
+  { id: 'city', name: 'TOWER CITY', blurb: '168 wall-runnable towers · massive', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
 ];
 
 let root = null;
@@ -83,9 +83,11 @@ function buildSky(scene) {
   makeTrampoline(scene, scene, new THREE.Vector3(7, 0, 4), C.tramp, { launchSpeed: 18 });
 
   // rising spiral
-  const N = 28;
+  // angle step shrinks as the spiral widens so neighbouring islands stay ~40 m apart
+  const N = 48;
+  let a = 0;
   for (let i = 1; i <= N; i++) {
-    const a = i * 0.82, rad = 34 + i * 5.6;
+    const rad = 34 + i * 6.4; a += 42 / rad;
     const y = Math.round(i * 1.7 + Math.sin(i * 0.9) * 5);
     const r = 6 + R() * 6;
     isl.push(island(scene, Math.cos(a) * rad, y, Math.sin(a) * rad, r, i % 7 === 0 ? 0xb9e86b : C.grass));
@@ -127,10 +129,10 @@ function buildSky(scene) {
   }
 
   // THE SPIRE: an 80 m column with a spiral of ledges; glide off the top
-  {
-    const S = isl[14], sx = S.x, sz = S.z, top = S.y + 80;
+  for (const [si, extra] of [[14, 0], [40, 30]]) {
+    const S = isl[si], sx = S.x, sz = S.z, top = S.y + 80 + extra;
     wallrunWall(scene, new THREE.Vector3(sx - 3, S.y - 0.5, sz - 3), new THREE.Vector3(sx + 3, top, sz + 3), 0xff7bd5);
-    for (let k = 0; k < 18; k++) {
+    for (let k = 0; k < 18 + extra / 4.2; k++) {
       const a = k * 1.1, ly = S.y + 4 + k * 4.2;
       const lx = sx + Math.cos(a) * 4.6, lz = sz + Math.sin(a) * 4.6;
       const m = mesh(GEO.box, C.plat, { parent: scene }); m.scale.set(2.6, 0.5, 2.6); m.position.set(lx, ly, lz);
@@ -142,21 +144,21 @@ function buildSky(scene) {
   }
   // signpost
   sign(scene, 'FOLLOW THE ORANGE PADS →', new THREE.Vector3(0, 6, -12), '#ffffff', 1.2);
-  seaAndClouds(scene, 2000, 260);
+  seaAndClouds(scene, 2400, 420);
 }
 
 // ------------------------------------------------------------ TOWER CITY
 function buildCity(scene) {
   const R = rng(4242);
-  const G = 9, S = 30, half = (G - 1) / 2;
+  const G = 13, S = 42, half = (G - 1) / 2;
   const PALETTE = [0x9a8cff, 0x6fd3ff, 0xff9d6f, 0x7be3a2, 0xffd35c, 0xd98cff, 0x8fb3ff];
   const tops = [];
   for (let ix = 0; ix < G; ix++) for (let iz = 0; iz < G; iz++) {
     const cx = (ix - half) * S, cz = (iz - half) * S;
     if (ix === half && iz === half) continue; // plaza
-    const w = 9 + R() * 8, d = 9 + R() * 8;
+    const w = 12 + R() * 12, d = 12 + R() * 12;
     const dist = Math.hypot(ix - half, iz - half);
-    const h = Math.round(8 + R() * 28 + dist * 3 + (R() < 0.12 ? 25 : 0));
+    const h = Math.round(8 + R() * 30 + dist * 2.5 + (R() < 0.12 ? 30 : 0));
     const col = PALETTE[(ix * 3 + iz * 5) % PALETTE.length];
     wallrunWall(scene, new THREE.Vector3(cx - w / 2, -40, cz - d / 2), new THREE.Vector3(cx + w / 2, h, cz + d / 2), col);
     const roof = mesh(GEO.box, 0x4a4560, { parent: scene, outline: false }); roof.scale.set(w - 0.6, 0.12, d - 0.6); roof.position.set(cx, h + 0.06, cz);
@@ -200,16 +202,19 @@ function buildCity(scene) {
     }
   }
   // bumper chains up the tallest towers, and floating anchors over the streets
-  const tall = [...tops].sort((a, b) => b.y - a.y).slice(0, 6);
+  const tall = [...tops].sort((a, b) => b.y - a.y).slice(0, 12);
   for (const t of tall) bumperChain(scene, [0, 1, 2].map((k) => [t.x + t.w / 2 + 3, t.y * (0.35 + k * 0.25), t.z]));
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2;
-    makeBody(scene, 'rock', new THREE.Vector3(Math.cos(a) * 45 + 15, 20 + (i % 3) * 8, Math.sin(a) * 45 + 15), new THREE.Vector3(2.4, 1.4, 2.4), C.stone,
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 10) * Math.PI * 2, rr = i < 10 ? 63 : 147;
+    makeBody(scene, 'rock', new THREE.Vector3(Math.cos(a) * rr + 21, 20 + (i % 3) * 8, Math.sin(a) * rr + 21), new THREE.Vector3(2.4, 1.4, 2.4), C.stone,
       { mass: 400, floating: true, anchor: true, pullable: false, homing: true });
   }
   // ferries crossing the avenues
-  ferry(scene, new THREE.Vector3(-S * 2, 18, 15), new THREE.Vector3(S * 2, 18, 15), 14);
-  ferry(scene, new THREE.Vector3(-15, 26, -S * 2), new THREE.Vector3(-15, 26, S * 2), 16);
+  ferry(scene, new THREE.Vector3(-S * 2, 18, 21), new THREE.Vector3(S * 2, 18, 21), 14);
+  ferry(scene, new THREE.Vector3(-21, 26, -S * 2), new THREE.Vector3(-21, 26, S * 2), 16);
+  ferry(scene, new THREE.Vector3(-S * 5, 32, S * 3.5), new THREE.Vector3(S * 5, 32, S * 3.5), 18);
+  ferry(scene, new THREE.Vector3(-S * 3.5, 40, -S * 5), new THREE.Vector3(-S * 3.5, 40, S * 5), 18);
+  ferry(scene, new THREE.Vector3(S * 3.5, 24, -S * 5), new THREE.Vector3(S * 3.5, 24, S * 5), 20);
   sign(scene, 'EVERY WALL IS WALL-RUNNABLE', new THREE.Vector3(0, plazaY + 7, -14), '#ffffff', 1.1);
-  seaAndClouds(scene, 2000, 240);
+  seaAndClouds(scene, 2400, 400);
 }
