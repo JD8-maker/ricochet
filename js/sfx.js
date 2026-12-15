@@ -61,6 +61,7 @@ const recipes = {
   oomph: (v) => { tone('sine', 110, 28, 0.7, 0.9 * v); tone('triangle', 220, 50, 0.35, 0.35 * v); noise(0.45, 0.55 * v, 700, 0.5); noise(0.12, 0.35 * v, 4000, 2); },
   thunk: (v) => { tone('sine', 150, 55, 0.25, 0.5 * v); noise(0.14, 0.3 * v, 900); },
   slam: (v) => { tone('sine', 90, 35, 0.3, 0.6 * v); noise(0.2, 0.35 * v, 500, 0.7); },
+  ui: (v) => { tone('triangle', 880, 1320, 0.06, 0.12 * v); },
   slowin: (v) => { tone('sine', 400, 90, 0.5, 0.18 * v); noise(0.5, 0.12 * v, 300, 0.4); },
 };
 
@@ -74,7 +75,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12150606';
+import * as THREE from '../vendor/three.module.min.js?v=12150607';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }

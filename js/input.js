@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12150606';
+import * as THREE from '../vendor/three.module.min.js?v=12150607';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -76,7 +76,11 @@ export class XRInput {
     let tap = false, long = false;
     if (y) { this.yHeldTime += dt; if (this.yHeldTime > 0.8 && !this.yLong) { this.yLong = true; long = true; } }
     else { if (this.yHeldTime > 0 && !this.yLong) tap = true; this.yHeldTime = 0; this.yLong = false; }
-    f.dummy.set(tap); f.menu.set(long); f.debug.set(false); // Y hold = back to the selection screen
+    // pause: the ≡ menu button if the browser exposes it (not a standard slot, so check the spare ones), or hold Y
+    let spare = false;
+    for (const g of [lg, rg]) if (g) for (let i = 6; i < g.buttons.length; i++) if (g.buttons[i] && g.buttons[i].pressed) spare = true;
+    if (lg && b(lg, 2)) spare = true;
+    f.dummy.set(tap); f.menu.set(long || spare); f.debug.set(false); // Y hold / ≡ = pause menu
   }
 
   pose(entry, h) {

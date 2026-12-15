@@ -1,31 +1,32 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150606';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150606';
-import { Events } from './events.js?v=12150606';
-import { Juice } from './juice.js?v=12150606';
-import { updateBlocks } from './blocks.js?v=12150606';
-import { loadMap, MAPS } from './maps.js?v=12150606';
-import { Lobby } from './lobby.js?v=12150606';
-import { Player } from './player.js?v=12150606';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150606';
-import { Hand } from './hands.js?v=12150606';
-import { Tricks } from './tricks.js?v=12150606';
-import { Commander } from './command.js?v=12150606';
-import { CHARS } from './characters.js?v=12150606';
-import { updateSky } from './sky.js?v=12150606';
-import { ArmShot } from './armshot.js?v=12150606';
-import { drawLogo } from './logo.js?v=12150606';
-import { Music } from './music.js?v=12150606';
-import { Modes, GAME_MODES } from './modes.js?v=12150606';
-import { Weapons } from './weapons.js?v=12150606';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150606';
-import { Dummy, MODES } from './dummy.js?v=12150606';
-import { Body } from './body.js?v=12150606';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150606';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150606';
-import { initFx, updateFx, impact } from './fx.js?v=12150606';
-import { initAudio, play } from './sfx.js?v=12150606';
-import { GEO, mesh, setColor } from './gfx.js?v=12150606';
+import * as THREE from '../vendor/three.module.min.js?v=12150607';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150607';
+import { Events } from './events.js?v=12150607';
+import { Juice } from './juice.js?v=12150607';
+import { updateBlocks } from './blocks.js?v=12150607';
+import { loadMap, MAPS } from './maps.js?v=12150607';
+import { Lobby } from './lobby.js?v=12150607';
+import { Player } from './player.js?v=12150607';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150607';
+import { Hand } from './hands.js?v=12150607';
+import { Tricks } from './tricks.js?v=12150607';
+import { Commander } from './command.js?v=12150607';
+import { Pause } from './pause.js?v=12150607';
+import { CHARS } from './characters.js?v=12150607';
+import { updateSky } from './sky.js?v=12150607';
+import { ArmShot } from './armshot.js?v=12150607';
+import { drawLogo } from './logo.js?v=12150607';
+import { Music } from './music.js?v=12150607';
+import { Modes, GAME_MODES } from './modes.js?v=12150607';
+import { Weapons } from './weapons.js?v=12150607';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150607';
+import { Dummy, MODES } from './dummy.js?v=12150607';
+import { Body } from './body.js?v=12150607';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150607';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150607';
+import { initFx, updateFx, impact } from './fx.js?v=12150607';
+import { initAudio, play } from './sfx.js?v=12150607';
+import { GEO, mesh, setColor } from './gfx.js?v=12150607';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -143,6 +144,11 @@ game.startMatch = (mapId) => {
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
 game.enterLobby = enterLobby;
+const pause = new Pause(game, scene); game.pause = pause;
+game.pauseGame = () => { if (!game.inLobby && !pause.open) pause.show(camera); };
+// leaving mouse-lock (Esc) or the tab / headset menu covering the game = pause
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !renderer.xr.isPresenting) game.pauseGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) game.pauseGame(); });
 enterLobby();
 function lobbyRays(vr) {
   if (!vr) {
@@ -308,11 +314,28 @@ function applyTurn(degrees) {
 }
 
 // ------------------------------------------------------------ loop
+// paused: hands + panel still work, nothing else moves
+function pausedFrame(vr, now, dt) {
+  if (!pause.open) { if (commander.menu) commander.closeMenu(); pause.show(camera); }
+  else if (frame.menu.pressed && performance.now() - pause.openedAt > 300) { pause.hide(); return finishPaused(); }
+  player.rig.updateMatrixWorld(true);
+  const pick = pause.tick(frame, [left, right], vr);
+  if (pick === 'resume') pause.hide();
+  else if (pick === 'restart') { pause.hide(); game.startMatch(loadedMap); }
+  else if (pick === 'quit') { pause.hide(); enterLobby(); }
+  finishPaused();
+}
+function finishPaused() {
+  body.update(0);
+  updateSky(camera, 0, game.now);
+  renderer.render(scene, camera);
+}
 const clock = new THREE.Clock();
 let elapsed = 0, wasOverdrive = false;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  elapsed += dt; const now = elapsed;
+  if (!pause.open) elapsed += dt;   // paused = the game clock stops
+  const now = elapsed;
   fpsFrames++; fpsTime += dt; worst = Math.max(worst, dt);
   if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; }
 
@@ -326,6 +349,8 @@ function loop() {
   left.obj.position.copy(frame.left.pos); left.obj.quaternion.copy(frame.left.quat);
   right.obj.position.copy(frame.right.pos); right.obj.quaternion.copy(frame.right.quat);
   player.rig.updateMatrixWorld(true);
+
+  if (pause.open || (frame.menu.pressed && !game.inLobby)) { pausedFrame(vr, now, dt); return; }
 
   // turning
   let deg = frame.turnDegrees, turnRate = 0;
@@ -349,7 +374,6 @@ function loop() {
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);
   commander.tick(frame, [left, right], camera, vr);
-  if (frame.menu && frame.menu.pressed && !game.inLobby) enterLobby();
   if (game.inLobby) lobby.tick(lobbyRays(vr), now);
   specials(now);
   updateBoostGauge(now);
@@ -434,6 +458,8 @@ async function setupVR() {
       camera.position.set(0, 0, 0); camera.quaternion.identity();
       await renderer.xr.setSession(session);
       document.getElementById('overlay').style.display = 'none';
+      // Quest system menu / Oculus button covering the game = pause
+      session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') game.pauseGame(); });
       session.addEventListener('end', () => { document.getElementById('overlay').style.display = ''; });
     } catch (e) { status.textContent = 'Could not start VR: ' + e.message; }
   };
