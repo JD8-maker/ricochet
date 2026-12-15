@@ -1,5 +1,5 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
 
 const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 165, 165, 165, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -35,7 +35,8 @@ export const outlineMat = new THREE.ShaderMaterial({
     void main() {
       vec4 wp = modelMatrix * vec4(position, 1.0);
       vec3 wn = normalize(mat3(modelMatrix) * normal);
-      float d = clamp(distance(wp.xyz, cameraPosition), 0.5, 40.0);
+      float fd = distance(wp.xyz, cameraPosition);
+      float d = clamp(fd, 0.5, 40.0) * (1.0 - smoothstep(120.0, 170.0, fd)); // fade outlines out in the fog
       wp.xyz += wn * width * d;
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
@@ -112,3 +113,50 @@ export function setSpriteText(s, text, color, height) {
 }
 
 export const hex = (c) => '#' + new THREE.Color(c).getHexString();
+
+// ---- static batching: merge every non-moving mesh under `root` into one mesh per material
+// (+ one merged outline). Cuts a big map from hundreds of draw calls to a few dozen — matters on Quest.
+export function bakeStatic(root, isDynamic) {
+  root.updateMatrixWorld(true);
+  const groups = new Map(); // material -> [geometry in world space]
+  const outlines = [];
+  const kill = [];
+  const visit = (o, dyn) => {
+    dyn = dyn || isDynamic(o);
+    if (!dyn && o.isMesh && o.material !== outlineMat && !o.isSprite) {
+      const g = toWorld(o);
+      if (g) {
+        const mt = o.material;
+        const key = mt.type + ':' + mt.color.getHex() + ':' + (mt.emissive ? mt.emissive.getHex() + '/' + mt.emissiveIntensity : '') + ':' + mt.opacity;
+        if (!groups.has(key)) groups.set(key, { mat: mt, list: [] });
+        groups.get(key).list.push(g);
+        for (const c of o.children) if (c.isMesh && c.material === outlineMat) outlines.push(toWorld(c));
+        kill.push(o);
+      }
+    }
+    for (const c of [...o.children]) if (!(c.isMesh && c.material === outlineMat)) visit(c, dyn);
+  };
+  visit(root, false);
+  for (const o of kill) { o.parent && o.parent.remove(o); }
+  const out = new THREE.Group(); out.name = 'baked';
+  for (const { mat, list } of groups.values()) { const m = new THREE.Mesh(merge(list), mat); m.frustumCulled = false; out.add(m); }
+  if (outlines.length) { const m = new THREE.Mesh(merge(outlines), outlineMat); m.frustumCulled = false; out.add(m); }
+  root.add(out);
+  return out;
+}
+function toWorld(o) {
+  let g = o.geometry; if (!g || !g.attributes.position || !g.attributes.normal) return null;
+  g = g.index ? g.toNonIndexed() : g.clone();
+  g.applyMatrix4(o.matrixWorld);
+  return g;
+}
+function merge(list) {
+  let n = 0; for (const g of list) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  let k = 0;
+  for (const g of list) { pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); k += g.attributes.position.count; g.dispose(); }
+  const m = new THREE.BufferGeometry();
+  m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  m.computeBoundingSphere();
+  return m;
+}

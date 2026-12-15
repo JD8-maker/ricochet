@@ -1,21 +1,23 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
-import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150346';
-import { Player } from './player.js?v=12150346';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150346';
-import { Hand } from './hands.js?v=12150346';
-import { Tricks } from './tricks.js?v=12150346';
-import { Commander } from './command.js?v=12150346';
-import { CHARS, buildStatues } from './characters.js?v=12150346';
-import { Weapons } from './weapons.js?v=12150346';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150346';
-import { Dummy, MODES } from './dummy.js?v=12150346';
-import { Body } from './body.js?v=12150346';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150346';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150346';
-import { initFx, updateFx, impact } from './fx.js?v=12150346';
-import { initAudio, play } from './sfx.js?v=12150346';
-import { GEO, mesh, setColor } from './gfx.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150410';
+import { loadMap, MAPS } from './maps.js?v=12150410';
+import { Lobby } from './lobby.js?v=12150410';
+import { Player } from './player.js?v=12150410';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150410';
+import { Hand } from './hands.js?v=12150410';
+import { Tricks } from './tricks.js?v=12150410';
+import { Commander } from './command.js?v=12150410';
+import { CHARS } from './characters.js?v=12150410';
+import { Weapons } from './weapons.js?v=12150410';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150410';
+import { Dummy, MODES } from './dummy.js?v=12150410';
+import { Body } from './body.js?v=12150410';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150410';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150410';
+import { initFx, updateFx, impact } from './fx.js?v=12150410';
+import { initAudio, play } from './sfx.js?v=12150410';
+import { GEO, mesh, setColor } from './gfx.js?v=12150410';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -30,11 +32,12 @@ renderer.xr.setReferenceSpaceType('local-floor');
 renderer.xr.setFramebufferScaleFactor(1.0);
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 500);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 520);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 game.scene = scene; game.camera = camera; game.renderer = renderer;
 
-buildArena(scene);
+buildLights(scene);
+loadMap('park', scene);
 initFx(scene);
 initProjectiles(scene);
 
@@ -64,10 +67,9 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const SOUND = { stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
-const statues = buildStatues(scene);
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
 // always-on boost gauge strapped to the back of the left glove
 const boostBack = mesh(GEO.box, 0x222233, { parent: left.obj, outline: false }); boostBack.scale.set(0.012, 0.012, 0.16); boostBack.position.set(0, 0.055, 0.02);
@@ -80,27 +82,71 @@ function updateBoostGauge(now) {
   if (c !== boostColor) { setColor(boostFill, c, 0.9); boostColor = c; }
 }
 function pickCharacter(c) {
-  player.setCharacter(c); body.setColors(c.colors);
-  for (const s of statues) s.ring.visible = s.char === c;
+  player.setCharacter(c); body.setCharacter(c);
+  overdrive.gainMul = c.special === 'allround' ? 1.3 : 1;
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), c.colors.body, c.name + '!', 1.1);
   play('overdrive', null, 0.5);
   try { localStorage.setItem('ricochet.char', c.id); } catch (e) {}
-  for (const b of document.querySelectorAll('[data-char]')) b.classList.toggle('on', b.dataset.char === c.id);
 }
 game.pickCharacter = pickCharacter;
 { let saved = null; try { saved = localStorage.getItem('ricochet.char'); } catch (e) {}
   const c = CHARS.find((x) => x.id === saved) || CHARS[0];
-  player.setCharacter(c); body.setColors(c.colors); for (const s of statues) s.ring.visible = s.char === c;
-  for (const b of document.querySelectorAll('[data-char]')) { b.classList.toggle('on', b.dataset.char === c.id); b.onclick = () => pickCharacter(CHARS.find((x) => x.id === b.dataset.char)); } }
-function checkStatues() {
-  for (const h of [left, right]) {
-    if (!h.in || !h.in.grip.pressed) continue;
-    const hp = h.worldPos(new THREE.Vector3());
-    for (const s of statues) if (hp.distanceTo(s.grabPoint) < 0.6 && player.char !== s.char) { pickCharacter(s.char); h.pulse(1, 120); }
-  }
-  for (const s of statues) s.fig.rotation.y += 0.01;
+  player.setCharacter(c); body.setCharacter(c); overdrive.gainMul = c.special === 'allround' ? 1.3 : 1; }
+
+// ------------------------------------------------------------ selection screen + matches
+game.inLobby = true;
+const lobby = new Lobby(game, scene); game.lobby = lobby;
+function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
+function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); }
+function enterLobby() {
+  game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
+  lobby.charId = player.char.id; lobby.refresh();
 }
-player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+let loadedMap = 'park';
+game.startMatch = (mapId) => {
+  if (mapId !== loadedMap) { loadMap(mapId, scene); loadedMap = mapId; }
+  const map = MAPS.find((m) => m.id === mapId);
+  player.spawn.set(...map.spawn); dummy.spawn.set(...map.dummy);
+  dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
+  clearProjectiles(); teleport(player.spawn); player.damage = 0;
+  game.inLobby = false;
+  impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
+};
+game.enterLobby = enterLobby;
+enterLobby();
+function lobbyRays(vr) {
+  if (!vr) {
+    const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3());
+    return [{ origin: o, dir: d, pressed: frame.right.trigger.pressed || frame.left.trigger.pressed, showLaser: false }];
+  }
+  return [left, right].map((h) => ({ origin: h.worldPos(new THREE.Vector3()), dir: h.forward(new THREE.Vector3()), pressed: h.in.trigger.pressed,
+    touchPos: h.worldPos(new THREE.Vector3()), gripPressed: h.in.grip.pressed, hand: h, showLaser: true }));
+}
+
+// ------------------------------------------------------------ character specials that touch the world
+let zipHitT = 0;
+function specials(now) {
+  const sp = player.char.special;
+  if (sp === 'afterimage' && player.boosting) {
+    const c = player.center(new THREE.Vector3());
+    for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 1.4) b.vel.copy(player.vel).multiplyScalar(1.2).setY(6);
+    if (now > zipHitT && dummy.feet().distanceTo(player.pos) < 1.6) {
+      zipHitT = now + 0.6; dummy.hit({ damage: 6, base: 8, growth: 8, dir: player.vel.clone().normalize(), point: c, source: player });
+    }
+  }
+}
+function stompWave() {
+  const c = player.pos.clone();
+  for (const f of fighters) {
+    if (f === player) continue;
+    const d = f.feet().distanceTo(c); if (d > 5.5) continue;
+    const dir = f.feet().clone().sub(c).setY(0); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize().setY(0.8);
+    f.hit({ damage: 10 * (1 - d / 6), base: 10, growth: 10, dir, point: c.clone().setY(c.y + 0.5), source: player });
+  }
+  for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
+  impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', 1.4); play('ringout', c, 0.9);
+}
+player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (e === 'stomp') stompWave(); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
   if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
@@ -138,7 +184,7 @@ function drawHud(now) {
     `${pl.char.name}  JUMPS ${pl.airJumps + (pl.grounded ? 1 : 0)}/${pl.char.jumps}  DASH ${pl.airDashes}`,
     `L:${left.label()}  R:${right.label()}`,
     `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  PROJ ${projectiles.length}`,
-    `DUMMY ${MODES[dummy.mode]}  ${renderer.xr.isPresenting ? '[VR]' : '[DESKTOP]'}`,
+    `GUN ${weapons.slot + 1}:${weapons.current.toUpperCase()}  DUMMY ${MODES[dummy.mode]}`,
   ];
   lines.forEach((l, i) => c.fillText(l, 18, 40 + i * 32));
   // overdrive bar
@@ -236,11 +282,13 @@ function loop() {
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);
   commander.tick(frame, [left, right], camera, vr);
-  checkStatues();
+  if (frame.menu && frame.menu.pressed && !game.inLobby) enterLobby();
+  if (game.inLobby) lobby.tick(lobbyRays(vr), now);
+  specials(now);
   updateBoostGauge(now);
-  if (frame.nextChar && frame.nextChar.pressed) pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]);
-  weapons.tick(frame, dt, now, vr);
-  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active, now);
+  if (frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }
+  weapons.tick(frame, dt, now, vr, !game.inLobby);
+  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
   if (frame.dummy.pressed) dummy.cycleMode();
@@ -248,7 +296,7 @@ function loop() {
   updateWorld(dt, now);
   updateBodies(dt, now, fighters);
   updateProjectiles(dt, now);
-  dummy.update(dt, now);
+  if (!game.inLobby) dummy.update(dt, now);
   body.update(dt);
   updateFx(dt);
 
@@ -305,7 +353,7 @@ async function setupVR() {
   };
 }
 setupVR();
-addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay').classList.add('mini'); });
+addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay')?.classList.add('mini'); });
 const flipBox = document.getElementById('flips'); if (flipBox) flipBox.onchange = (e) => { game.settings.realFlips = e.target.checked; };
 document.getElementById('snap').onchange = (e) => { game.settings.snapTurn = e.target.checked; };
 document.getElementById('vig').oninput = (e) => { game.settings.vignette = +e.target.value; };

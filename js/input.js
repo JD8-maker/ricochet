@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -25,7 +25,8 @@ export class InputFrame {
     this.move = new THREE.Vector2(); this.turnAxis = 0; this.turnDegrees = 0; this.sprint = false;
     this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
     this.debug = new Button(); this.dummy = new Button();
-    this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button(); // filled from arm gestures in VR, keys on desktop
+    this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button();
+    this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
 
@@ -60,6 +61,9 @@ export class XRInput {
     const lx = ax(lg, 2), ly = -ax(lg, 3);
     f.move.set(lx, ly); if (f.move.length() < 0.15) f.move.set(0, 0); if (f.move.length() > 1) f.move.normalize();
     const rx = ax(rg, 2); f.turnAxis = Math.abs(rx) < 0.2 ? 0 : rx; f.turnDegrees = 0;
+    // right stick up/down = next/previous gun (only when the stick is clearly vertical, so turning doesn't trigger it)
+    const ry = ax(rg, 3), vert = Math.abs(ry) > 0.75 && Math.abs(rx) < 0.45;
+    f.weaponNext.set(vert && ry < 0); f.weaponPrev.set(vert && ry > 0); f.weaponSlot = -1;
     const stick = b(lg, 3);
     f.flipBtn = stick && !this.lastStick; // in the air, left-stick click = flip (backup for the arm gesture)
     if (stick && !this.lastStick) this.sprintLatched = !this.sprintLatched;
@@ -72,7 +76,7 @@ export class XRInput {
     let tap = false, long = false;
     if (y) { this.yHeldTime += dt; if (this.yHeldTime > 0.8 && !this.yLong) { this.yLong = true; long = true; } }
     else { if (this.yHeldTime > 0 && !this.yLong) tap = true; this.yHeldTime = 0; this.yLong = false; }
-    f.dummy.set(tap); f.debug.set(long);
+    f.dummy.set(tap); f.menu.set(long); f.debug.set(false); // Y hold = back to the selection screen
   }
 
   pose(entry, h) {
@@ -93,7 +97,8 @@ export class XRInput {
 export class DesktopInput {
   constructor(canvas) {
     this.keys = new Set(); this.mouse = { l: false, r: false, dx: 0, dy: 0 };
-    this.pitch = 0; this.punchT = 1;
+    this.pitch = 0; this.punchT = 1; this.wheel = 0; this.digitHeld = [false, false, false, false, false];
+    addEventListener('wheel', (e) => { this.wheel = Math.sign(e.deltaY); }, { passive: true });
     this.locked = false;
     addEventListener('keydown', (e) => { this.keys.add(e.code); if (e.code === 'Tab') e.preventDefault(); if (e.code === 'KeyF') this.punchT = 0; });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -121,7 +126,10 @@ export class DesktopInput {
     f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
     f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
-    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ')); f.nextChar.set(this.k('KeyK'));
+    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
+    f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;
+    f.weaponSlot = -1; for (let i = 0; i < 5; i++) if (this.k('Digit' + (i + 1)) && !this.digitHeld[i]) f.weaponSlot = i;
+    for (let i = 0; i < 5; i++) this.digitHeld[i] = this.k('Digit' + (i + 1));
 
     this.punchT = Math.min(1, this.punchT + dt / 0.18);
     const ext = Math.sin(this.punchT * Math.PI) * 0.45;

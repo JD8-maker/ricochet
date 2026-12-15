@@ -1,34 +1,32 @@
-// Gun pickups. Floating guns on pedestals around the arena: reach out with your RIGHT hand and squeeze grip
-// to take one (desktop: stand next to it, press R). It replaces your blaster until its ammo runs out.
-//   SHOTGUN - 9-pellet blast, huge knockback up close, recoil shoves YOU backwards (shotgun-jump off the ground)
-//   SNIPER  - instant-feeling round that ricochets off walls 3 times, big damage
-//   ROCKET  - slow rocket, splash knockback; shoot your feet to ROCKET JUMP (no self damage)
-//   GRAPPLE - hold trigger: hook a wall and get reeled in; hook an enemy and yank them to you. Unlimited.
-// Stands respawn their gun 8 s after it's taken.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
-import * as P from './physics.js?v=12150346';
-import { GEO, mesh, textSprite, setSpriteText } from './gfx.js?v=12150346';
-import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150346';
-import { fighters } from './combat.js?v=12150346';
-import { impact } from './fx.js?v=12150346';
-import { play } from './sfx.js?v=12150346';
+// Gun inventory: you carry everything. Switch with the RIGHT stick up/down (desktop: mouse wheel or 1-5).
+//   1 BLASTER - tap = 3-bolt burst, hold = heavy orb (the original)
+//   2 SHOTGUN - 9-pellet blast, recoil shoves you back (aim at the floor = shotgun jump)
+//   3 SNIPER  - fast round that ricochets off walls 3 times, big damage
+//   4 ROCKET  - splash knockback; shoot your feet to ROCKET JUMP (no self damage)
+//   5 GRAPPLE - hold trigger: hook a wall and get reeled in; hook an enemy and yank them. Unlimited.
+// Ammo refills by itself over time; an empty gun just clicks.
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
+import * as P from './physics.js?v=12150410';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150410';
+import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150410';
+import { fighters } from './combat.js?v=12150410';
+import { impact } from './fx.js?v=12150410';
+import { play } from './sfx.js?v=12150410';
 
 export const WEAPONS = {
-  shotgun: { name: 'SHOTGUN', ammo: 6, cooldown: 0.65, color: 0xff8a1a },
-  sniper:  { name: 'SNIPER',  ammo: 5, cooldown: 0.9,  color: 0x7dff4d },
-  rocket:  { name: 'ROCKET',  ammo: 4, cooldown: 0.85, color: 0xff3b2e },
+  blaster: { name: 'BLASTER', ammo: Infinity, cooldown: 0, color: 0x26ccdf },
+  shotgun: { name: 'SHOTGUN', ammo: 6, regen: 1.1, cooldown: 0.65, color: 0xff8a1a },
+  sniper:  { name: 'SNIPER',  ammo: 5, regen: 1.6, cooldown: 0.9,  color: 0x7dff4d },
+  rocket:  { name: 'ROCKET',  ammo: 4, regen: 2.0, cooldown: 0.85, color: 0xff3b2e },
   grapple: { name: 'GRAPPLE', ammo: Infinity, cooldown: 0.15, color: 0x33e6ff },
 };
-
-// Spots: near spawn, east platform, west platform, high south platform, plus the wall-run side.
-const SPOTS = [
-  ['shotgun', -4, 0, 4], ['grapple', 4, 0, 4], ['rocket', 22, 0.5, 2.5], ['sniper', -22, 4, 2.5], ['rocket', 0, 9, -21], ['grapple', -7, 0, -3],
-];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple'];
 
 function gunModel(id, parent) {
   const g = new THREE.Group(); parent.add(g);
   const W = WEAPONS[id];
   const add = (geo, c, sx, sy, sz, x, y, z, rx = 0) => { const m = mesh(geo, c, { parent: g }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.x = rx; return m; };
+  if (id === 'blaster') return g; // the Blaster draws itself
   if (id === 'shotgun') {
     add(GEO.box, 0x6a3b1f, 0.06, 0.08, 0.2, 0, 0.01, 0.02);
     add(GEO.cyl, 0x333344, 0.04, 0.32, 0.04, -0.02, 0.05, -0.2, Math.PI / 2);
@@ -54,76 +52,68 @@ function gunModel(id, parent) {
 export class Weapons {
   constructor(game, scene, hand) {
     this.game = game; this.scene = scene; this.hand = hand;
-    this.current = null; this.ammo = 0; this.nextFire = 0;
+    this.slot = 0; this.current = 'blaster'; this.nextFire = 0;
+    this.ammo = {}; this.regenT = {};
+    for (const id of SLOTS) { this.ammo[id] = WEAPONS[id].ammo; this.regenT[id] = 0; }
     this.held = new THREE.Group(); hand.obj.add(this.held);
     this.models = {};
-    for (const id of Object.keys(WEAPONS)) { this.models[id] = gunModel(id, this.held); this.models[id].visible = false; }
+    for (const id of SLOTS) { this.models[id] = gunModel(id, this.held); this.models[id].visible = false; }
     this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0.05, -0.45); this.held.add(this.muzzle);
     this.ammoLabel = textSprite('', '#ffffff', 0.05); this.ammoLabel.position.set(0, 0.14, 0); this.held.add(this.ammoLabel);
-    this.stands = SPOTS.map(([id, x, y, z]) => this.makeStand(id, x, y, z));
-    // grapple rope
+    this.nameLabel = textSprite('', '#ffffff', 0.07); this.nameLabel.position.set(0, 0.22, -0.05); this.held.add(this.nameLabel); this.nameUntil = 0;
     this.rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x33e6ff }));
     this.rope.frustumCulled = false; this.rope.visible = false; scene.add(this.rope);
-    this.hook = null; // { point, col, localOff, fighter }
+    this.hook = null;
+    this.lastLabel = '';
   }
 
-  makeStand(id, x, y, z) {
-    const root = new THREE.Group(); root.position.set(x, y, z); this.scene.add(root);
-    const ped = mesh(GEO.cyl, 0x2a2f45, { parent: root }); ped.scale.set(0.5, 0.9, 0.5); ped.position.y = 0.45;
-    const top = mesh(GEO.cyl, WEAPONS[id].color, { parent: root, emissive: 0.8, outline: false }); top.scale.set(0.52, 0.04, 0.52); top.position.y = 0.92;
-    const spin = new THREE.Group(); spin.position.y = 1.35; root.add(spin);
-    const model = gunModel(id, spin); model.scale.setScalar(1.6);
-    const label = textSprite(WEAPONS[id].name, '#ffffff', 0.16); label.position.y = 1.85; root.add(label);
-    return { id, root, spin, label, ready: true, respawnAt: 0, point: new THREE.Vector3(x, y + 1.35, z) };
+  /** true when a non-blaster gun is out (the Blaster class handles slot 0). */
+  get active() { return this.current !== 'blaster'; }
+
+  select(i, now) {
+    i = ((i % SLOTS.length) + SLOTS.length) % SLOTS.length;
+    if (i === this.slot) return;
+    this.releaseHook();
+    this.slot = i; this.current = SLOTS[i];
+    for (const k in this.models) this.models[k].visible = k === this.current;
+    const W = WEAPONS[this.current];
+    setSpriteText(this.nameLabel, `${i + 1} ${W.name}`, hex(W.color), 0.07);
+    this.nameLabel.visible = true; this.nameUntil = now + 1.2;
+    play('grab', this.hand.worldPos(new THREE.Vector3()), 0.5);
+    this.hand.pulse(0.4, 40);
+    this.lastLabel = '';
   }
 
-  get active() { return !!this.current; }
-
-  equip(id) {
-    this.current = id; this.ammo = WEAPONS[id].ammo;
-    for (const k in this.models) this.models[k].visible = k === id;
-    this.updateLabel();
-    play('grab', this.hand.worldPos(new THREE.Vector3()), 0.8);
-    impact(this.hand.worldPos(new THREE.Vector3()), WEAPONS[id].color, WEAPONS[id].name + '!', 0.6);
-    this.hand.pulse(0.8, 80);
-  }
-  drop(word = 'EMPTY') {
-    if (!this.current) return;
-    if (word) impact(this.hand.worldPos(new THREE.Vector3()), 0xaaaaaa, word, 0.5);
-    this.current = null; this.releaseHook();
-    for (const k in this.models) this.models[k].visible = false;
-    this.ammoLabel.visible = false;
-  }
   updateLabel() {
-    const a = this.ammo === Infinity ? '∞' : String(this.ammo);
-    setSpriteText(this.ammoLabel, a, '#ffffff', 0.05);
-    this.ammoLabel.visible = true;
+    const id = this.current, a = WEAPONS[id].ammo === Infinity ? '' : `${this.ammo[id]}/${WEAPONS[id].ammo}`;
+    if (a !== this.lastLabel) { setSpriteText(this.ammoLabel, a || ' ', this.ammo[id] === 0 ? '#ff4d4d' : '#ffffff', 0.05); this.lastLabel = a; }
+    this.ammoLabel.visible = !!a;
   }
 
   dir(out) { return out.set(0, 0, -1).applyQuaternion(this.held.getWorldQuaternion(new THREE.Quaternion())).normalize(); }
 
   // ---- per frame
-  tick(frame, dt, now, vr) {
-    const g = this.game, h = frame.right;
-    // stands: spin, respawn, pickup
-    for (const s of this.stands) {
-      s.spin.rotation.y += dt * 1.5; s.spin.position.y = 1.35 + Math.sin(now * 2 + s.point.x) * 0.06;
-      if (!s.ready && now >= s.respawnAt) { s.ready = true; s.spin.visible = true; }
-      if (!s.ready) continue;
-      const hp = this.hand.worldPos(new THREE.Vector3());
-      const close = vr ? hp.distanceTo(s.point) < 0.55 : g.player.pos.distanceTo(s.root.position) < 2.2;
-      if (close && h.grip.pressed && !this.hand.holding) {
-        this.equip(s.id); s.ready = false; s.spin.visible = false; s.respawnAt = now + 8;
-        return;
-      }
+  tick(frame, dt, now, vr, enabled = true) {
+    this.held.visible = enabled;
+    // ammo refills for every gun, even holstered ones
+    for (const id of SLOTS) {
+      const W = WEAPONS[id]; if (!W.regen || this.ammo[id] >= W.ammo) { this.regenT[id] = 0; continue; }
+      this.regenT[id] += dt; if (this.regenT[id] >= W.regen) { this.regenT[id] = 0; this.ammo[id]++; }
     }
-    if (!this.current) return;
-    const W = WEAPONS[this.current];
+    if (frame.weaponNext && frame.weaponNext.pressed) this.select(this.slot + 1, now);
+    if (frame.weaponPrev && frame.weaponPrev.pressed) this.select(this.slot - 1, now);
+    if (frame.weaponSlot >= 0 && !(this.game.commander && this.game.commander.menu)) this.select(frame.weaponSlot, now);
+    if (now > this.nameUntil) this.nameLabel.visible = false;
+    this.updateLabel();
+    if (!enabled || this.current === 'blaster') { this.releaseHook(); return; }
+    const W = WEAPONS[this.current], h = frame.right;
+    if (this.hand.holding || h.grip.held) { this.releaseHook(); return; }
     if (this.current === 'grapple') { this.tickGrapple(h, dt, now); return; }
     if (h.trigger.pressed && now >= this.nextFire) {
+      if (this.ammo[this.current] <= 0) { play('block', this.hand.worldPos(new THREE.Vector3()), 0.3); this.nextFire = now + 0.25; return; }
       this.nextFire = now + W.cooldown;
+      this.ammo[this.current]--; this.regenT[this.current] = 0;
       this.fire(this.current, now);
-      if (--this.ammo <= 0) this.drop('EMPTY'); else this.updateLabel();
     }
   }
 

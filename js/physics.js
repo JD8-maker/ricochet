@@ -1,13 +1,61 @@
 // RICOCHET web: tiny custom collision world.
 // Shapes: axis-aligned boxes, vertical cylinders, spheres. Static or moving (with .vel).
 // Everything is sphere-vs-shape, which is all a capsule player, projectiles and props need.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
 
 export const colliders = [];
 let nextId = 1;
+let building = null; // map id while a map is being built: those colliders get cleared on map change
 
 function base(kind, props) {
-  return Object.assign({ id: nextId++, kind, active: true, vel: new THREE.Vector3(), tags: {} }, props || {});
+  const c = Object.assign({ id: nextId++, kind, active: true, vel: new THREE.Vector3(), tags: {}, map: building }, props || {});
+  if (gridReady) dynamic.push(c); // added after the grid was built (projectile decks, etc.)
+  return c;
+}
+
+// ---------------------------------------------------------------- broadphase
+// Static colliders are bucketed into a 16 m XZ grid once per map; anything that moves (or is added later)
+// lives in a small 'dynamic' list that's always checked. Queries only touch nearby cells.
+const CELL = 16;
+let grid = new Map(), gridReady = false;
+const dynamic = [];
+const cellKey = (ix, iz) => ix * 73856093 ^ iz * 19349663;
+function boundsXZ(c) {
+  if (c.kind === 'box') return [c.min.x, c.min.z, c.max.x, c.max.z];
+  return [c.c.x - c.r, c.c.z - c.r, c.c.x + c.r, c.c.z + c.r];
+}
+export function beginMap(id) { building = id; }
+export function endMap() { building = null; rebuildGrid(); }
+export function clearMap() {
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].map) { colliders[i].removed = true; colliders.splice(i, 1); }
+  for (let i = dynamic.length - 1; i >= 0; i--) if (dynamic[i].removed) dynamic.splice(i, 1);
+  grid = new Map(); gridReady = false;
+}
+export function rebuildGrid() {
+  grid = new Map(); dynamic.length = 0;
+  for (const c of colliders) {
+    if (c.dynamic || c.tags.projectile || c.tags.body) { c.dynamic = true; dynamic.push(c); continue; }
+    const [x0, z0, x1, z1] = boundsXZ(c);
+    for (let ix = Math.floor(x0 / CELL); ix <= Math.floor(x1 / CELL); ix++)
+      for (let iz = Math.floor(z0 / CELL); iz <= Math.floor(z1 / CELL); iz++) {
+        const k = cellKey(ix, iz); let b = grid.get(k); if (!b) { b = []; grid.set(k, b); } b.push(c);
+      }
+  }
+  gridReady = true;
+}
+function markDynamic(c) { if (!c.dynamic) { c.dynamic = true; if (gridReady) dynamic.push(c); } }
+const qOut = []; let qStamp = 1;
+/** Colliders that might touch a sphere at p with radius r. Shared array: use before the next query. */
+export function query(p, r) {
+  if (!gridReady) return colliders;
+  qOut.length = 0; qStamp++;
+  for (const c of dynamic) if (!c.removed) { c._q = qStamp; qOut.push(c); }
+  const x0 = Math.floor((p.x - r) / CELL), x1 = Math.floor((p.x + r) / CELL), z0 = Math.floor((p.z - r) / CELL), z1 = Math.floor((p.z + r) / CELL);
+  for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
+    const b = grid.get(cellKey(ix, iz)); if (!b) continue;
+    for (const c of b) if (c._q !== qStamp && !c.dynamic && !c.removed) { c._q = qStamp; qOut.push(c); }
+  }
+  return qOut;
 }
 
 export function addBox(min, max, props) {
@@ -19,10 +67,15 @@ export function addCyl(cx, cz, r, y0, y1, props) {
 export function addSphere(center, r, props) {
   const c = base('sphere', props); c.c = center.clone(); c.r = r; colliders.push(c); return c;
 }
-export function removeCollider(c) { const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }
+export function removeCollider(c) {
+  c.removed = true;
+  const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1);
+  const j = dynamic.indexOf(c); if (j >= 0) dynamic.splice(j, 1);
+}
 
 /** Move any collider by a world delta (keeps .vel up to date if dt given). */
 export function translateCollider(c, d, dt) {
+  markDynamic(c);
   if (c.kind === 'box') { c.min.add(d); c.max.add(d); }
   else if (c.kind === 'cyl') { c.c.x += d.x; c.c.z += d.z; c.y0 += d.y; c.y1 += d.y; }
   else c.c.add(d);
@@ -84,8 +137,9 @@ const tmpC = { n: new THREE.Vector3(), depth: 0 };
  * filter(col) -> false to ignore a collider.
  */
 export function resolveSphere(p, r, filter, onContact) {
-  for (let i = 0; i < colliders.length; i++) {
-    const col = colliders[i];
+  const list = query(p, r + 0.5).slice();
+  for (let i = 0; i < list.length; i++) {
+    const col = list[i];
     if (filter && !filter(col)) continue;
     if (sphereContact(col, p, r, tmpC)) {
       p.addScaledVector(tmpC.n, tmpC.depth);
@@ -98,8 +152,9 @@ export function resolveSphere(p, r, filter, onContact) {
 const probeOut = { col: null, n: new THREE.Vector3(), depth: 0 };
 export function overlapSphere(p, r, filter) {
   let best = null, bestDepth = -1;
-  for (let i = 0; i < colliders.length; i++) {
-    const col = colliders[i];
+  const list = query(p, r + 0.5);
+  for (let i = 0; i < list.length; i++) {
+    const col = list[i];
     if (filter && !filter(col)) continue;
     if (sphereContact(col, p, r, tmpC) && tmpC.depth > bestDepth) {
       bestDepth = tmpC.depth; best = col; probeOut.n.copy(tmpC.n);
@@ -114,8 +169,9 @@ const rayP = new THREE.Vector3();
 export function raycast(origin, dir, maxDist, filter, step = 0.35) {
   for (let t = step; t <= maxDist; t += step) {
     rayP.copy(origin).addScaledVector(dir, t);
-    for (let i = 0; i < colliders.length; i++) {
-      const col = colliders[i];
+    const list = query(rayP, 0.1);
+    for (let i = 0; i < list.length; i++) {
+      const col = list[i];
       if (filter && !filter(col)) continue;
       if (sphereContact(col, rayP, 0.05, tmpC)) return { col, dist: t, point: rayP.clone() };
     }

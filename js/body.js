@@ -1,6 +1,7 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12150410';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12150410';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -41,6 +42,19 @@ export class Body {
     this.v = Array.from({ length: 12 }, () => new THREE.Vector3());
   }
 
+  setCharacter(ch) {
+    const st = BODY_STYLE[ch.style] || BODY_STYLE.hero;
+    this.style = st;
+    const tg = st.torso === 'box' ? GEO.box : st.torso === 'ball' ? GEO.sphere : GEO.capsule;
+    this.torso.geometry = tg; if (this.torso.children[0]) this.torso.children[0].geometry = tg;
+    const gg = st.glove === 'box' ? GEO.box : GEO.sphere;
+    for (const gl of [this.gloveL, this.gloveR]) { gl.geometry = gg; if (gl.children[0]) gl.children[0].geometry = gg; gl.scale.setScalar(st.gloveSize); }
+    if (this.extras) this.torso.parent.remove(this.extras);
+    this.extras = buildTorsoExtras(ch); this.torso.parent.add(this.extras);
+    this.gloveColor = ch.colors.glove;
+    this.setColors(ch.colors);
+  }
+
   setColors(c) {
     for (const m of [this.torso, this.upL, this.loL, this.upR, this.loR]) setColor(m, c.body);
     for (const m of [this.thL, this.shL, this.thR, this.shR]) setColor(m, c.accent);
@@ -61,8 +75,11 @@ export class Body {
 
     neck.copy(hp).addScaledVector(UP, -0.2).addScaledVector(fwd, -0.08);
     pelvis.copy(neck).addScaledVector(UP, -0.55); pelvis.y = Math.max(pelvis.y, pl.pos.y + 0.45);
-    span(this.torso, pelvis, neck, 0.17); this.torso.scale.set(0.34, 0.3, 0.34);
+    const st = this.style || { torso: 'capsule', tScale: [0.34, 0.3, 0.34], armThick: 0.05, legThick: 0.07 };
+    if (st.torso === 'capsule') { span(this.torso, pelvis, neck, 0.17); this.torso.scale.set(st.tScale[0], st.tScale[1], st.tScale[2]); }
+    else { this.torso.rotation.set(0, this.yaw, 0); this.torso.scale.set(st.tScale[0], st.tScale[1], st.tScale[2]); }
     this.torso.position.addVectors(pelvis, neck).multiplyScalar(0.5);
+    if (this.extras) { this.extras.position.copy(this.torso.position); this.extras.rotation.set(0, this.yaw, 0); }
 
     // arms
     const L = g.hands.left.worldPos(new THREE.Vector3()), R = g.hands.right.worldPos(new THREE.Vector3());
@@ -72,8 +89,9 @@ export class Body {
     this.arm(sR, R, right, 1, fwd, this.upR, this.loR, elbow, tmp);
     this.gloveL.position.copy(L); this.gloveR.position.copy(R);
     const od = g.overdrive.active;
-    setColor(this.gloveL, g.hands.left.punchCharged ? 0xfff24d : od ? 0xff661a : 0xffffff, g.hands.left.punchCharged || od ? 0.7 : 0);
-    setColor(this.gloveR, od ? 0xff661a : 0xffffff, od ? 0.7 : 0);
+    const gc = this.gloveColor ?? 0xffffff;
+    setColor(this.gloveL, g.hands.left.punchCharged ? 0xfff24d : od ? 0xff661a : gc, g.hands.left.punchCharged || od ? 0.7 : 0);
+    setColor(this.gloveR, od ? 0xff661a : gc, od ? 0.7 : 0);
 
     // legs
     hipL.copy(pelvis).addScaledVector(right, -0.1); hipR.copy(pelvis).addScaledVector(right, 0.1);
@@ -115,13 +133,15 @@ export class Body {
   arm(shoulder, hand, right, side, fwd, up, lo, elbow, tmp) {
     const hint = tmp.copy(shoulder).addScaledVector(right, side * 0.3).addScaledVector(UP, -0.3).addScaledVector(fwd, -0.2);
     solveTwoBone(shoulder, hand, hint, 0.28, 0.28, elbow);
-    span(up, shoulder, elbow, 0.05); span(lo, elbow, hand, 0.045);
+    const t = this.style ? this.style.armThick : 0.05;
+    span(up, shoulder, elbow, t); span(lo, elbow, hand, t * 0.9);
   }
   leg(hip, foot, fwd, th, sh, shoe, knee) {
     const hint = hip.clone().addScaledVector(fwd, 0.5).addScaledVector(UP, -0.3);
     const l = this.legLen || 0.45;
     solveTwoBone(hip, foot, hint, l, l, knee, false); // clamps foot to reach: no spaghetti legs
-    span(th, hip, knee, 0.07); span(sh, knee, foot, 0.06);
+    const lt = this.style ? this.style.legThick : 0.07;
+    span(th, hip, knee, lt); span(sh, knee, foot, lt * 0.85);
     shoe.position.copy(foot).addScaledVector(UP, 0.05).addScaledVector(fwd, 0.05);
     shoe.rotation.set(0, this.yaw, 0);
   }

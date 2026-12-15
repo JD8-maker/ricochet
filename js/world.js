@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
-import * as P from './physics.js?v=12150346';
-import { GEO, mesh } from './gfx.js?v=12150346';
-import { impact } from './fx.js?v=12150346';
-import { play } from './sfx.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
+import * as P from './physics.js?v=12150410';
+import { GEO, mesh } from './gfx.js?v=12150410';
+import { impact } from './fx.js?v=12150410';
+import { play } from './sfx.js?v=12150410';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 export const homingTargets = [];   // { kind, point(out), range, bounceUp, arriveRadius, ref, owner }
@@ -38,7 +38,7 @@ export function trampolineLaunch(t, vIn, jumpHeld, out = new THREE.Vector3()) {
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _zero = new THREE.Vector3();
 
-function makeTrampoline(scene, parent, pos, color, opts = {}) {
+export function makeTrampoline(scene, parent, pos, color, opts = {}) {
   const vis = mesh(GEO.cyl, color, { parent });
   vis.scale.set(2.4, 0.3, 2.4); vis.position.copy(pos).add(new THREE.Vector3(0, 0.15, 0));
   const rim = mesh(GEO.ring, 0xffffff, { parent, outline: false });
@@ -63,7 +63,7 @@ export function ballistic(from, to, apexY) {
 }
 
 // ------------------------------------------------------------ bodies (props)
-function makeBody(scene, kind, pos, size, color, opts = {}) {
+export function makeBody(scene, kind, pos, size, color, opts = {}) {
   const geo = kind === 'ball' ? GEO.sphere : GEO.box;
   const m = mesh(geo, color, { parent: scene });
   const sz = typeof size === 'number' ? new THREE.Vector3(size, size, size) : size;
@@ -142,11 +142,44 @@ export function updateBodies(dt, now, damageables) {
 function bodyImpact(b, n) { play('punch', b.pos, 0.3); }
 
 // ------------------------------------------------------------ build
-export function buildArena(scene) {
+export { C as COLORS };
+export function buildLights(scene) {
   scene.background = new THREE.Color(0x73c7ff);
   scene.add(new THREE.HemisphereLight(0xdfefff, 0x6a6080, 1.2));
   const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(-20, 40, 15); scene.add(sun);
+}
 
+/** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
+export function resetWorldLists() {
+  bodies.length = 0; movers.length = 0; trampolines.length = 0;
+  for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile') homingTargets.splice(i, 1);
+}
+
+export function bumperChain(scene, pts) {
+  pts.forEach(([x, y, z]) => {
+    const m = mesh(GEO.sphere, C.bumper, { parent: scene, emissive: 0.25 }); m.position.set(x, y, z);
+    const col = P.addSphere(m.position, 0.5);
+    homingTargets.push({ kind: 'bounce', ref: m, range: 30, bounceUp: 13, arriveRadius: 0.7, point: (o) => o.copy(m.position), col });
+  });
+}
+
+export function seaAndClouds(scene, size = 800, cloudR = 70) {
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: C.sea }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -60; scene.add(sea);
+  const n = Math.round(14 * cloudR / 70);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, r = cloudR + (i % 3) * cloudR * 0.35;
+    const cl = new THREE.Group();
+    for (let k = 0; k < 4; k++) {
+      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      s.scale.setScalar((8 + k * 2) * cloudR / 70); s.position.set((k * 6 - 9) * cloudR / 70, Math.sin(k) * 2, 0); cl.add(s);
+    }
+    cl.position.set(Math.cos(a) * r, -10 + (i % 4) * 12 * cloudR / 70, Math.sin(a) * r); cl.lookAt(0, cl.position.y, 0);
+    scene.add(cl);
+  }
+}
+
+export function buildPark(scene) {
   // center island
   const top = mesh(GEO.cyl, C.grass, { parent: scene }); top.scale.set(24, 0.5, 24); top.position.set(0, -0.25, 0);
   const skirt = mesh(GEO.cyl, C.rock, { parent: scene, outline: false }); skirt.scale.set(20, 4, 20); skirt.position.set(0, -2.5, 0);
@@ -218,20 +251,7 @@ export function buildArena(scene) {
   chain([[-11, 5, 0], [-15, 8, 3]]);
   chain([[6, 11, 6], [3, 13, 15]]);
 
-  // far-below sea: stable horizon while falling
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: C.sea }));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = -60; scene.add(sea);
-  // a few cartoon clouds for depth
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2, r = 70 + (i % 3) * 25;
-    const cl = new THREE.Group();
-    for (let k = 0; k < 4; k++) {
-      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      s.scale.setScalar(8 + k * 2); s.position.set(k * 6 - 9, Math.sin(k) * 2, 0); cl.add(s);
-    }
-    cl.position.set(Math.cos(a) * r, -10 + (i % 4) * 12, Math.sin(a) * r); cl.lookAt(0, cl.position.y, 0);
-    scene.add(cl);
-  }
+  seaAndClouds(scene);
 }
 
 const _m = new THREE.Vector3(), _prev = new THREE.Vector3();

@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150346';
-import * as P from './physics.js?v=12150346';
-import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150346';
-import { CHARS } from './characters.js?v=12150346';
+import * as THREE from '../vendor/three.module.min.js?v=12150410';
+import * as P from './physics.js?v=12150410';
+import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150410';
+import { CHARS } from './characters.js?v=12150410';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -85,7 +85,10 @@ export class Player {
       }
     }
     const rising = this.vel.y - this.platformVel.y > 1;
-    if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) this.state = 'ground';
+    if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) {
+      this.state = 'ground';
+      if (this.stomping) { this.stomping = false; this.onEvent('stomp'); }
+    }
     else if (this.grounded && !groundOk) this.state = 'air';
 
     switch (this.state) {
@@ -167,6 +170,17 @@ export class Player {
       if (vh.length() > cap) vh.setLength(cap);
     }
     this.vel.x = vh.x; this.vel.z = vh.z;
+    const sp = this.char.special;
+    if (sp === 'stomp' && f.slide.pressed && !this.stomping && !this.inHitstun) { this.stomping = true; this.vel.set(0, -38, 0); this.onEvent('stompstart'); }
+    if (this.stomping) { this.vel.set(0, Math.min(this.vel.y, -38), 0); return; }
+    const falling = this.vel.y < 0 && f.jump.held && this.now - this.t.jumpPressed > 0.15;
+    if (sp === 'float' && falling && !this.inHitstun) { this.vel.y += (-2.2 - this.vel.y) * Math.min(1, 8 * dt); this.floating = true; }
+    else this.floating = false;
+    if (sp === 'hover' && falling && this.boost > 0 && !this.inHitstun) {
+      if (!this.hovering) this.onEvent('hover');
+      this.hovering = true; this.boost = Math.max(0, this.boost - 22 * dt); this.boostIdle = 0;
+      this.vel.y += (0.6 - this.vel.y) * Math.min(1, 6 * dt);
+    } else this.hovering = false;
     if (this.now - this.t.flipPressed <= 0.3 && this.flips < T.maxFlips && !this.inHitstun) {
       this.flips++; this.t.flipPressed = -99; this.vel.y = Math.max(this.vel.y, 0) + T.flipPop; this.onEvent('flip');
     }
@@ -185,7 +199,7 @@ export class Player {
     else if (this.now - this.t.jumpPressed <= T.buffer && !this.tryWallJump()) this.tryAirJump();
     this.probeWallRun();
     this.tryStartWallRun();
-    this.gravity(dt);
+    if (!this.floating && !this.hovering) this.gravity(dt);
   }
 
   updateWall(dt) {
@@ -199,10 +213,11 @@ export class Player {
     if (along.lengthSq() < 0.01) { this.endWall(); return; }
     let spd = along.length();
     spd += Math.sign(T.wallFloor * this.statMul - spd) * Math.min(Math.abs(T.wallFloor * this.statMul - spd), 1.5 * dt);
-    const vy = Math.max(this.vel.y - T.wallGravity * dt, -T.wallMaxSlip);
+    const wm = this.char.special === 'wallmaster';
+    const vy = wm ? this.vel.y * Math.max(0, 1 - 3 * dt) : Math.max(this.vel.y - T.wallGravity * dt, -T.wallMaxSlip);
     this.vel.copy(along.normalize().multiplyScalar(spd)).setY(vy).addScaledVector(this.wallNormal, -2);
     if (this.now - this.t.jumpPressed <= T.buffer) { this.wallRunJump(); return; }
-    if (this.wallRunTime > T.wallMaxTime) this.endWall();
+    if (this.wallRunTime > T.wallMaxTime && !wm) this.endWall();
   }
 
   updateHoming(dt) {
@@ -311,7 +326,7 @@ export class Player {
   }
 
   tryWallJump() {
-    if (this.now - this.t.wallContact > 0.15 || this.wallJumps >= T.maxWallJumps) return false;
+    if (this.now - this.t.wallContact > 0.15 || (this.wallJumps >= T.maxWallJumps && this.char.special !== 'wallmaster')) return false;
     const n = this.wallContactNormal;
     const vh = v1.set(this.vel.x, 0, this.vel.z).reflect(n);
     if (vh.dot(n) < 0) vh.projectOnPlane(n);
@@ -364,7 +379,7 @@ export class Player {
     this.onEvent('trampoline');
   }
 
-  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
+  refill() { this.airDashes = (this.char ? this.char.airDashes : T.airDashes) + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
 
   gravity(dt) {
     if (this.now < this.t.dashGravityUntil) return;
@@ -420,11 +435,12 @@ export class Player {
 
   // ------------------------------------------------------------ external
   knockback(dv, hitstun) {
+    this.stomping = false;
     this.anchorCount = 0; this.homingTarget = null;
     this.vel.add(dv); this.state = 'air'; this.t.grounded = -99; this.t.hitstunUntil = this.now + hitstun; this.jumped = true;
   }
   respawn() {
-    this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.homingTarget = null; this.anchorCount = 0;
+    this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.stomping = false; this.homingTarget = null; this.anchorCount = 0;
     this.onRespawn();
   }
 
