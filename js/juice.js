@@ -5,14 +5,14 @@
 //     when one is about to hit an enemy the world drops into slow motion; the hit is a full OOMPH
 //   - ricochets spark; hard ricochets / blasts SHOVE moving platforms, floaters, loose asteroids
 //   - explosions: flash + double shockwave + debris; hard landings: dust ring; going fast: speed lines
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import { GEO } from './gfx.js?v=12150607';
-import { hooks, active as projectiles } from './projectiles.js?v=12150607';
-import { fighters, hitHooks } from './combat.js?v=12150607';
-import { movers, moverOf, pushMover } from './world.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import { GEO } from './gfx.js?v=12150608';
+import { hooks, active as projectiles } from './projectiles.js?v=12150608';
+import { fighters, hitHooks } from './combat.js?v=12150608';
+import { movers, moverOf, pushMover } from './world.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
 
 const N = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
@@ -137,7 +137,7 @@ export class Juice {
       this.burst(pl.pos.clone().setY(pl.pos.y + 0.1), 0xd8c8a8, 14 + k * 16, 5 + k * 6, { size: 0.12, life: 0.5, grav: 6, up: 1, colors: [0xd8c8a8, 0xffffff] });
       play('slam', pl.pos, 0.5 + 0.5 * k); this.rumble(0.4 + 0.5 * k, 90); this.shake(0.03 + 0.05 * k);
     } else if (e === 'stomp') this.oomph(pl.pos.clone().setY(pl.pos.y + 0.2), 0xffd16b, 1.1);
-    else if (e === 'gate' || e === 'railjump' || e === 'boostpad') {
+    else if (e === 'gate' || e === 'railjump' || e === 'boostpad' || e === 'surfstrike') {
       const c = pl.center(new THREE.Vector3());
       this.burst(c, 0x3ff2ff, 18, 10, { size: 0.05, dir: pl.vel.clone().normalize().negate(), spread: 0.4, life: 0.35, grav: 0, colors: [0x3ff2ff, 0xffffff, 0xff3fa4] });
       if (e === 'gate') { this.ring(c, pl.vel.clone().normalize(), 0x3ff2ff, 5, 0.3); this.rumble(0.5, 60); }

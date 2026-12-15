@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GEO, mesh } from './gfx.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GEO, mesh } from './gfx.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -160,7 +160,7 @@ export function buildLights(scene) {
 /** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
 export function resetWorldLists() {
   bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; gates.length = 0;
-  for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile') homingTargets.splice(i, 1);
+  for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile' && !homingTargets[i].persist) homingTargets.splice(i, 1);
 }
 
 export function bumperChain(scene, pts) {

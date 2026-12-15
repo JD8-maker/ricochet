@@ -3,15 +3,16 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GEO, mesh, hex } from './gfx.js?v=12150607';
-import { CHARS, buildFigure } from './characters.js?v=12150607';
-import { MAPS, loadMap } from './maps.js?v=12150607';
-import { updateSky, SKIES } from './sky.js?v=12150607';
-import { drawLogo } from './logo.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
-import { GAME_MODES, bestText } from './modes.js?v=12150607';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GEO, mesh, hex } from './gfx.js?v=12150608';
+import { CHARS, buildFigure } from './characters.js?v=12150608';
+import { MAPS, loadMap } from './maps.js?v=12150608';
+import { updateSky, SKIES } from './sky.js?v=12150608';
+import { drawLogo } from './logo.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
+import { GAME_MODES, bestText } from './modes.js?v=12150608';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -176,22 +177,34 @@ export class Lobby {
     const ox = 1630, ow = 378;
     [['opt:dual', 'DUAL WIELD', S.dual, 'option: a gun in each hand'], ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : ''],
       ['opt:events', 'EVENTS', S.events !== false, 'random chaos mid-match']].forEach(([id, label, on, sub], i) => {
-      const oy = 832 + i * 54, hov = this.hoverId === id;
-      card(x, ox, oy, ow, 48, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
-      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 10, 54, 28, 14); x.fill();
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 54 : ox + 28, oy + 24, 11, 0, Math.PI * 2); x.fill();
-      x.font = '900 23px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 82, oy + 25);
-      x.fillStyle = '#c8b8f0'; x.font = '600 15px system-ui, sans-serif'; x.fillText(sub, ox + 84, oy + 42, ow - 96);
-      R.push({ id, x: ox, y: oy, w: ow, h: 48 });
+      const oy = 818 + i * 45, hov = this.hoverId === id;
+      card(x, ox, oy, ow, 41, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
+      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 7, 54, 26, 13); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 54 : ox + 28, oy + 20, 10, 0, Math.PI * 2); x.fill();
+      x.font = '900 21px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 82, oy + 19);
+      x.fillStyle = '#c8b8f0'; x.font = '600 14px system-ui, sans-serif'; x.fillText(sub, ox + 84, oy + 35, ow - 96);
+      R.push({ id, x: ox, y: oy, w: ow, h: 41 });
     });
     {
-      const oy = 996, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
-      card(x, ox, oy, ow, 60, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
+      // CPU LEVEL: tap to cycle EASY -> HARD -> BRUTAL
+      const oy = 818 + 3 * 45, hov = this.hoverId === 'opt:cpu', lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
+      card(x, ox, oy, ow, 41, hov ? '#ffffff' : col, '#241a44', true);
+      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 14, oy + 7, 54, 26, 13); x.fill();
+      x.fillStyle = '#14081e'; x.font = '900 13px system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 41, oy + 21); x.textAlign = 'left';
+      x.fillStyle = '#ffffff'; x.font = '900 21px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 82, oy + 19);
+      x.fillStyle = '#c8b8f0'; x.font = '600 14px system-ui, sans-serif';
+      x.fillText({ easy: 'sparring partner', hard: 'strafes, dodges, leads shots', brutal: 'swats your shots back. good luck' }[lv], ox + 84, oy + 35, ow - 96);
+      R.push({ id: 'opt:cpu', x: ox, y: oy, w: ow, h: 41 });
+    }
+    {
+      const oy = 1000, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
+      card(x, ox, oy, ow, 58, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
       x.fillStyle = '#ffe14d'; x.font = '900 16px system-ui, sans-serif'; x.fillText('MODE ◀ ▶', ox + 16, oy + 22);
       x.font = '900 26px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 120, oy + 26);
       const bt = bestText(M.id, M.map || this.mapId);
       x.fillStyle = '#c8b8f0'; x.font = '600 16px system-ui, sans-serif'; x.fillText(M.desc + (bt ? ' · ' + bt : ''), ox + 16, oy + 49, ow - 30);
-      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 60 });
+      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 58 });
     }
     {
       const py = 1066, ph = 78, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
@@ -216,6 +229,7 @@ export class Lobby {
     if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
     if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
+    else if (kind === 'opt' && val === 'cpu') { setCpuLevel(CPU_ORDER[(CPU_ORDER.indexOf(getCpuLevel()) + 1) % CPU_ORDER.length]); play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'events') { S.events = S.events === false; play('catch', null, 0.6); }
     else if (kind === 'opt') { S[val] = !S[val]; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
     if (kind === 'play') { play('overdrive', null, 0.7); this.game.startMatch(this.mapId); }

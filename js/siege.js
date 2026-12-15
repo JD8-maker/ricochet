@@ -3,16 +3,16 @@
 //   - Cores take damage from anything (bombs hurt them most). They also die if you blast the floor out from under them.
 //   - Destroy every enemy core to win. Lose your core and then get KO'd = you're out.
 // CPU teams: 1-2 bots each. They brawl whoever's near, and lob bombs at enemy towers the rest of the time.
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import { GEO, mesh, setColor, hex } from './gfx.js?v=12150607';
-import { fighters, ringOut } from './combat.js?v=12150607';
-import { homingTargets, ENV } from './world.js?v=12150607';
-import { spires } from './maps.js?v=12150607';
-import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12150607';
-import { Dummy } from './dummy.js?v=12150607';
-import { spawn, BOMB } from './projectiles.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import { GEO, mesh, setColor, hex } from './gfx.js?v=12150608';
+import { fighters, ringOut } from './combat.js?v=12150608';
+import { homingTargets, ENV } from './world.js?v=12150608';
+import { spires } from './maps.js?v=12150608';
+import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12150608';
+import { Dummy } from './dummy.js?v=12150608';
+import { spawn, BOMB } from './projectiles.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
 
 const CORE_HP = 200, KO_DAMAGE = 150;
 const BOT_BOMB = { ...BOMB, lifetime: 2.8, damage: 10 };

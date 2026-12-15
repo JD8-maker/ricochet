@@ -1,15 +1,15 @@
 // Overdrive meter, homing lock-on, blaster.
-import { recoil } from './weapons.js?v=12150607';
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GEO, mesh } from './gfx.js?v=12150607';
-import { homingTargets } from './world.js?v=12150607';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
+import { recoil } from './weapons.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GEO, mesh } from './gfx.js?v=12150608';
+import { homingTargets } from './world.js?v=12150608';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
 
 // ---------------------------------------------------------------- Overdrive
-const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3, grind: 6, railjump: 6, railend: 3, boostpad: 4, gate: 8, hop: 5 };
+const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3, grind: 6, railjump: 6, railend: 3, boostpad: 4, gate: 8, hop: 5, surfstrike: 10 };
 export class Overdrive {
   constructor() { this.meter = 0; this.chain = 0; this.recent = []; this.last = null; this.until = 0; this.groundedTime = 0; this.now = 0; this.onChange = () => {}; this.wasActive = false; }
   get active() { return this.now < this.until; }
@@ -55,6 +55,12 @@ export class Homing {
       this.reticle.scale.setScalar(Math.min(3, Math.max(0.5, hp.distanceTo(pt) * 0.08)));
       this.reticle.lookAt(hp); this.reticle.rotateZ(now * 1.6);
     }
+    // riding a bullet? homing sends the BOARD at the target instead of you (SURF STRIKE)
+    const board = player.surfing && player.board;
+    if (pressed && board && this.candidate && now >= this.ready && this.candidate.ref !== board) {
+      board.seekTarget(this.candidate, now); this.last = this.candidate; this.lastTime = now; this.ready = now + 0.35;
+      player.onEvent('surfstrike'); return;
+    }
     if (pressed && this.candidate && now >= this.ready && player.beginHoming(this.candidate)) {
       this.last = this.candidate; this.lastTime = now; this.ready = now + 0.15;
     }
@@ -65,7 +71,7 @@ export class Homing {
     let best = null, bestScore = Infinity;
     const pt = new THREE.Vector3(), to = new THREE.Vector3();
     for (const t of homingTargets) {
-      if (t.dead || t.owner === player) continue;
+      if (t.dead || t.owner === player || (player.board && t.ref === player.board && player.surfing)) continue;
       if (t === this.last && now - this.lastTime < 0.6) continue;
       t.point(pt); to.subVectors(pt, hp);
       const d = to.length();

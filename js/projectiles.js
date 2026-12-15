@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GEO, mesh, setColor } from './gfx.js?v=12150607';
-import { homingTargets, bodies } from './world.js?v=12150607';
-import { fighters } from './combat.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GEO, mesh, setColor } from './gfx.js?v=12150608';
+import { homingTargets, bodies } from './world.js?v=12150608';
+import { fighters } from './combat.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -125,7 +125,7 @@ class Projectile {
     this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
     this.team = team; this.owner = owner; this.shooter = owner;
     this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false;
-    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9;
+    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9; this.seek = null;
     if (this.ring) this.ring.visible = false;
     this.mesh.visible = true; this.trail.visible = true;
     for (let i = 0; i < TRAIL_N; i++) this.trailPts.set([pos.x, pos.y, pos.z], i * 3);
@@ -176,7 +176,8 @@ class Projectile {
     }
     if (this.guide) this.steer(dt); // only cleaned up once it's way off in space
     if (this.orbit) { this.prev.copy(this.pos); this.pos.addScaledVector(this.vel, dt); this.mesh.position.copy(this.pos); if (this.checkFighters()) return; if (this.deck) this.syncDeck(); this.trailTick(); return; }
-    if (!ridden) this.vel.y -= this.cfg.gravity * dt;
+    if (this.seek) this.tickSeek(dt);
+    else if (!ridden) this.vel.y -= this.cfg.gravity * dt;
     else this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
     this.prev.copy(this.pos);
     const dist = this.vel.length() * dt;
@@ -407,12 +408,35 @@ class Projectile {
     void k;
   }
 
+  /** SURF STRIKE: while you ride it, homing (B / Q) sends the board (and you) screaming at the target. */
+  seekTarget(t, now) {
+    this.seek = t; this.seekEnd = now + 2.6; this.seekSpeed = Math.max(28, this.vel.length() * 1.35);
+    this.rideTime = Math.max(0, this.rideTime - 2);   // a free couple of seconds of board life
+  }
+  tickSeek(dt) {
+    const s = this.seek, pt = s.point(_v3), ridden = this.ridden;
+    const aimY = ridden && s.kind !== 'trampoline' ? pt.y - 0.9 : pt.y;   // put the RIDER's body into them
+    const to = _v4.set(pt.x - this.pos.x, aimY - this.pos.y, pt.z - this.pos.z), d = to.length();
+    if (s.dead || this.now > this.seekEnd || d < 0.9) { this.seek = null; if (this.vel.y < 0) this.vel.y *= 0.3; return; }
+    to.multiplyScalar(this.seekSpeed / d);
+    if (ridden) to.y = Math.max(-14, Math.min(16, to.y));   // don't dive faster than you can fall with it
+    this.vel.lerp(to, Math.min(1, 7 * dt));
+    // keep the rider glued on for the strike; they keep the board's speed when it ends (momentum!)
+    const r = this.rider;
+    if (r && r.surfing && r.board === this) {
+      this.riderSeen = this.now;
+      r.pos.set(this.pos.x, this.pos.y + this.radius + 0.02, this.pos.z).addScaledVector(this.vel, dt);
+      r.vel.copy(this.vel);
+    }
+  }
+
   detonate() { explode(this, Math.max(this.cfg.explode || 0, 3 + this.radius * 3)); this.despawn(); }
 
   markRidden(player) { this.rider = player; this.riderSeen = this.now; this.team = player.team; this.owner = player; }
   onRidden(player, wish, dt) {
     if (this.rider !== player) this.markRidden(player);
     this.riderSeen = this.now;
+    if (this.seek) return;   // surf-homing: the board flies itself
     const vh = _v.set(this.vel.x, 0, this.vel.z);
     const spd = Math.max(vh.length(), this.cfg.rideSpeed);
     let dir = vh.lengthSq() > 0.01 ? vh.normalize() : player.headObj.getWorldDirection(_v2).setY(0).normalize();
@@ -446,7 +470,7 @@ class Projectile {
   }
 }
 const RIDE_CFG = new Map();
-const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3();
+const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 export function initProjectiles(sc) { scene = sc; for (let i = 0; i < 20; i++) pool.push(new Projectile()); }
 

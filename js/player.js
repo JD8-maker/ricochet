@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12150607';
-import { CHARS } from './characters.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12150608';
+import { CHARS } from './characters.js?v=12150608';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -88,11 +88,12 @@ export class Player {
         this.groundNormal.copy(g.n);
         this.platformVel.copy(g.col.vel);
         rideable = g.col.tags.rideable || null;
+        this.board = rideable;
         this.onIce = !!g.col.tags.ice || ENV.slick;
         if (g.col.tags.boostpad) this.hitPad(g.col.tags.boostpad);
       }
     }
-    if (this.state !== 'grind') this.tryGrind(groundOk);
+    if (this.state !== 'grind' && !(rideable && rideable.seek)) this.tryGrind(groundOk);
     const rising = this.vel.y - this.platformVel.y > 1;
     if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) {
       if (ENV.bouncy && this.preVy < -5 && !this.stomping) {

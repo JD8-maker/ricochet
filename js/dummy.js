@@ -1,16 +1,28 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12150607';
-import * as P from './physics.js?v=12150607';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150607';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150607';
-import { makeHittable, ringOut } from './combat.js?v=12150607';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150607';
-import { impact } from './fx.js?v=12150607';
-import { play } from './sfx.js?v=12150607';
-import { CHARS, buildFigure } from './characters.js?v=12150607';
+import * as THREE from '../vendor/three.module.min.js?v=12150608';
+import * as P from './physics.js?v=12150608';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150608';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150608';
+import { makeHittable, ringOut } from './combat.js?v=12150608';
+import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12150608';
+import { impact } from './fx.js?v=12150608';
+import { play } from './sfx.js?v=12150608';
+import { CHARS, buildFigure } from './characters.js?v=12150608';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
+// CPU brain levels (lobby option CPU LEVEL). EASY is the old sparring partner.
+export const CPU_LEVELS = {
+  easy:   { name: 'EASY',   spd: 6.5, air: 5,  fire: 2.4, wind: 0.28, cool: 0.9,  dmg: 1,    reach: 1.9, lead: 0,    dodge: 0,    swat: 0,    lunge: 0,   strafe: 0,   stun: 1,    rockets: false },
+  hard:   { name: 'HARD',   spd: 8.6, air: 8,  fire: 1.25, wind: 0.17, cool: 0.55, dmg: 1.25, reach: 2.2, lead: 0.85, dodge: 0.55, swat: 0.3,  lunge: 0.9, strafe: 0.8, stun: 0.75, rockets: false },
+  brutal: { name: 'BRUTAL', spd: 10,  air: 11, fire: 0.75, wind: 0.11, cool: 0.38, dmg: 1.5,  reach: 2.5, lead: 1,    dodge: 0.9,  swat: 0.65, lunge: 1.6, strafe: 1,   stun: 0.55, rockets: true },
+};
+export const CPU_ORDER = ['easy', 'hard', 'brutal'];
+let cpuLevel = 'hard';
+try { cpuLevel = localStorage.getItem('ricochet.cpuLevel') || 'hard'; } catch (e) {}
+if (!CPU_LEVELS[cpuLevel]) cpuLevel = 'hard';
+export function getCpuLevel() { return cpuLevel; }
+export function setCpuLevel(l) { if (CPU_LEVELS[l]) cpuLevel = l; try { localStorage.setItem('ricochet.cpuLevel', cpuLevel); } catch (e) {} }
 const _v = new THREE.Vector3(), _down = new THREE.Vector3(0, -1, 0);
 const solid = (col) => !col.tags.projectile;
 
@@ -28,13 +40,14 @@ export class Dummy {
     this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = '';
     this.team = 1; this.damage = 0; this.ringOuts = 0; this.radius = 0.35; this.height = 1.8; this.weight = 1;
     makeHittable(this);
-    homingTargets.push({ kind: 'opponent', ref: this, range: 30, bounceUp: 10, arriveRadius: 0.6, owner: this,
+    const self = this;
+    homingTargets.push({ kind: 'opponent', ref: this, range: 30, bounceUp: 10, arriveRadius: 0.6, owner: this, persist: true, get dead() { return self.active === false; },
       point: (o) => o.copy(this.root.position).setY(this.root.position.y + 1) });
   }
   feet() { return this.root.position; }
   get pos() { return this.root.position; }
   center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
-  knockback(dv, stun = 0) { this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
+  knockback(dv, stun = 0) { if (this.mode === CPU && this.char) stun *= CPU_LEVELS[cpuLevel].stun; this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
   cycleMode() {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;
     if (this.mode === CPU) this.becomeCPU(); else this.becomeDummy();
@@ -64,55 +77,115 @@ export class Dummy {
   }
 
   think(dt, now) {
-    const pos = this.root.position, ch = this.char, tp = this.target.pos;
+    const pos = this.root.position, ch = this.char, tp = this.target.pos, L = CPU_LEVELS[cpuLevel];
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
     const to = _v.set(tp.x - pos.x, 0, tp.z - pos.z); const flat = to.length();
     const dir = flat > 1e-3 ? to.clone().divideScalar(flat) : new THREE.Vector3(0, 0, -1);
-    // probes (throttled): is there floor ahead? is there anything at all below us?
+    // where we actually want to go: straight at you up close, circle-strafing at range (harder to hit, harder to run from)
+    const mdir = dir.clone();
+    if (L.strafe && !this.siegeTeam && flat > 5 && flat < 20) {
+      if (now > (this.strafeFlip || 0)) { this.strafeSide = Math.random() < 0.5 ? -1 : 1; this.strafeFlip = now + 1.2 + Math.random() * 1.8; }
+      mdir.multiplyScalar(0.55).addScaledVector(new THREE.Vector3(-dir.z, 0, dir.x), (this.strafeSide || 1) * L.strafe).normalize();
+    }
+    // probes (throttled): floor ahead? anything below us? is the player hanging over the void (edge-guard time)?
     if (now > this.edgeT) {
       this.edgeT = now + 0.12;
-      const ahead = pos.clone().addScaledVector(dir, 1.6).setY(pos.y + 0.6);
+      const ahead = pos.clone().addScaledVector(mdir, 1.6).setY(pos.y + 0.6);
       this.edgeAhead = !P.raycast(ahead, _down, 5, solid, 0.4);
+      if (this.edgeAhead && mdir !== dir) { mdir.copy(dir); this.strafeSide = -(this.strafeSide || 1); }
       this.voidBelow = !this.grounded && !P.raycast(pos.clone().setY(pos.y + 0.2), _down, 40, solid, 0.8);
+      this.targetOff = L.lead > 0 && !P.raycast(tp.clone().setY(tp.y + 0.3), _down, 30, solid, 0.6);
     }
+    if (L.dodge || L.swat) this.react(now, L);
     if (this.grounded) {
       this.jumpsLeft = ch.jumps; this.lastGround.copy(pos);
       let want = flat > 1.3 ? 1 : 0;
+      if (this.targetOff && flat < 9) want = 0;                // you're off the edge: hold the ledge and shoot you down
       if (want && this.edgeAhead) {
         // gap ahead: jump it if the player is across and reachable, else hold the edge
-        if (flat < 14 && tp.y > pos.y - 3) this.jump(dir); else want = 0;
-      } else if (tp.y > pos.y + 2.5 && flat < 6 && Math.random() < dt * 2) this.jump(dir);  // chase upward
-      const sp = 6.5 * ch.speed;
-      this.vel.x += (dir.x * sp * want - this.vel.x) * Math.min(1, 10 * dt);
-      this.vel.z += (dir.z * sp * want - this.vel.z) * Math.min(1, 10 * dt);
+        if (flat < 14 && tp.y > pos.y - 3 && !this.targetOff) this.jump(dir); else want = 0;
+      } else if (tp.y > pos.y + 2.5 && flat < 6 && Math.random() < dt * (2 + L.lunge * 2)) this.jump(dir);  // chase upward
+      // LUNGE: a burst dash straight into punch range
+      if (L.lunge && want && !this.edgeAhead && flat > 2.6 && flat < 7.5 && now > (this.lungeT || 0) && Math.random() < dt * L.lunge * 1.5) {
+        this.lungeT = now + 1.4;
+        this.vel.x = dir.x * 17 * ch.speed; this.vel.z = dir.z * 17 * ch.speed; this.vel.y = 3.5;
+        play('whoosh', pos, 0.5);
+        if (!this.windup) this.windup = now + L.wind + 0.12;
+        return;
+      }
+      const sp = L.spd * ch.speed;
+      this.vel.x += (mdir.x * sp * want - this.vel.x) * Math.min(1, 10 * dt);
+      this.vel.z += (mdir.z * sp * want - this.vel.z) * Math.min(1, 10 * dt);
     } else {
       // recovery: falling over nothing -> burn jumps heading back to the last floor we stood on
       if (this.voidBelow && this.vel.y < 0) {
         const back = this.lastGround.clone().sub(pos).setY(0);
         if (back.lengthSq() > 0.01) back.normalize();
         if (this.jumpsLeft > 0) this.jump(back);
-        else { this.vel.x += back.x * 8 * dt; this.vel.z += back.z * 8 * dt; }
-      } else {
-        this.vel.x += dir.x * 5 * ch.speed * dt; this.vel.z += dir.z * 5 * ch.speed * dt;
+        else { this.vel.x += back.x * (8 + L.air * 0.5) * dt; this.vel.z += back.z * (8 + L.air * 0.5) * dt; }
+      } else if (!this.lungeT || now > this.lungeT - 1.1) {
+        this.vel.x += dir.x * L.air * ch.speed * dt; this.vel.z += dir.z * L.air * ch.speed * dt;
         if (tp.y > pos.y + 1.5 && this.vel.y < 1 && this.jumpsLeft > 0 && flat < 8) this.jump(null);
       }
       if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
     }
     // melee: short flashy wind-up so you can see it coming, then a punch
     const d3 = pos.distanceTo(tp);
-    if (!this.windup && d3 < 1.9 && now > this.nextPunch) { this.windup = now + 0.28; }
+    if (!this.windup && d3 < L.reach && now > this.nextPunch) { this.windup = now + L.wind; }
     if (this.windup && now >= this.windup) {
-      this.windup = 0; this.nextPunch = now + 0.9;
-      if (pos.distanceTo(tp) < 2.3) {
+      this.windup = 0; this.nextPunch = now + L.cool;
+      if (pos.distanceTo(tp) < L.reach + 0.4) {
         const k = dir.clone().setY(0.45);
-        this.target.hit({ damage: 7 * ch.punch, base: 7, growth: 9, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
+        this.target.hit({ damage: 7 * ch.punch * L.dmg, base: 7 * (0.85 + L.dmg * 0.15), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
       }
     }
     if (this.fig) this.fig.scale.setScalar(this.windup ? 1.12 : 1.05);
-    // ranged: keep peppering you when you run
-    if (flat > 6) {
-      if (!this.nextFire) this.nextFire = now + 1.5;
-      if (now >= this.nextFire) { this.fire(now, this.shot % 3 === 2); this.nextFire = now + 2.4; }
+    // ranged: keep peppering you when you run (and twice as hard while you're trying to recover)
+    if (flat > (L.lead ? 4 : 6)) {
+      if (!this.nextFire) this.nextFire = now + Math.min(1.5, L.fire);
+      if (now >= this.nextFire) {
+        const n = this.shot;
+        const cfg = L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
+        this.fire(now, cfg === ORB, L.lead, cfg);
+        this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
+      }
+    }
+  }
+
+  // reflexes: sidestep / hop over shots coming at us, and swat close ones straight back
+  react(now, L) {
+    const c = this.center(new THREE.Vector3());
+    for (const p of projectiles) {
+      if (p.state !== 'flying' || p.team === this.team || p.rider || p.tagHand || (p.cpuSeen === this && p.cpuPlan !== 'swat')) continue;
+      const rel = c.clone().sub(p.pos), d = rel.length();
+      if (d > 8) continue;
+      const sp = p.vel.length(); if (sp < 3) continue;
+      const closing = rel.dot(p.vel) / sp;                    // metres it travels toward us
+      if (closing <= 0) continue;
+      const miss = Math.sqrt(Math.max(0, d * d - closing * closing));
+      if (miss > 1.4 || closing / sp > 0.6) continue;
+      if (p.cpuSeen !== this) {                               // decide once per bullet: swat it, dodge it, or eat it
+        p.cpuSeen = this; const r = Math.random();
+        p.cpuPlan = p.cfg.mass !== 'heavy' && r < L.swat ? 'swat' : r < L.swat + L.dodge * (1 - L.swat) ? 'dodge' : 'none';
+      }
+      if (p.cpuPlan === 'swat' && d > 1.8 + sp * 0.05) continue;           // let it come to us
+      if (p.cpuPlan === 'swat') {
+        const back = this.target.pos.clone().setY(this.target.pos.y + 1.1).sub(p.pos).normalize().multiplyScalar(Math.max(sp * 1.1, 22));
+        p.redirect(back, this.team, this, now);
+        impact(p.pos.clone(), 0xff5fa8, 'SWAT!', 0.7); play('swat', p.pos, 0.8);
+        this.windup = 0; this.nextPunch = now + 0.3;
+        return;
+      }
+      if (p.cpuPlan === 'dodge') {
+        const side = new THREE.Vector3(-p.vel.z, 0, p.vel.x).normalize();
+        if (side.dot(rel) < 0) side.negate();                // step the way that gets us further off its line
+        if (this.grounded || this.jumpsLeft > 0) {
+          this.vel.x += side.x * 9; this.vel.z += side.z * 9;
+          if (Math.random() < 0.5 || p.pos.y < c.y - 0.2) { this.vel.y = Math.max(this.vel.y, 7.5); if (!this.grounded) this.jumpsLeft--; }
+          this.lungeT = now + 0.5;
+        }
+      }
+      return;
     }
   }
 
@@ -158,16 +231,19 @@ export class Dummy {
     if (now >= this.nextFire) this.fire(now);
   }
 
-  fire(now, forceOrb) {
+  fire(now, forceOrb, lead = 0, forceCfg = null) {
     this.nextFire = now + 3.5;
     const orb = forceOrb ?? (this.mode === 2 || (this.mode === 3 && this.shot % 2 === 1));
     this.shot++;
-    const cfg = orb ? ORB : BOLT;
+    const cfg = forceCfg || (orb ? ORB : BOLT);
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.root.quaternion);
     const muzzle = this.root.position.clone().setY(this.root.position.y + 1.4).addScaledVector(fwd, 0.5 + cfg.radius);
     const aim = this.target.pos.clone().setY(this.target.pos.y + 1.2);
+    const speed = cfg === BOLT ? (lead ? 22 : 14) : cfg.speed;
+    // lead the shot: aim where you'll BE, not where you are
+    if (lead && this.target.vel) aim.addScaledVector(this.target.vel, lead * Math.min(1.2, aim.distanceTo(muzzle) / speed));
     const dir = aim.sub(muzzle).normalize();
-    spawn(cfg, muzzle, dir.multiplyScalar(orb ? cfg.speed : 14), this.team, this, now);
-    play(orb ? 'orb' : 'pew', muzzle, 0.8);
+    spawn(cfg, muzzle, dir.multiplyScalar(speed), this.team, this, now);
+    play(cfg === ROCKET ? 'whoosh' : cfg === ORB ? 'orb' : 'pew', muzzle, 0.8);
   }
 }
