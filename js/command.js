@@ -15,16 +15,23 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150608';
-import * as P from './physics.js?v=12150608';
-import { active as projectiles, spawn } from './projectiles.js?v=12150608';
-import { fighters } from './combat.js?v=12150608';
-import { GEO, mesh, hex } from './gfx.js?v=12150608';
-import { impact } from './fx.js?v=12150608';
-import { play } from './sfx.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150609';
+import * as P from './physics.js?v=12150609';
+import { active as projectiles, spawn } from './projectiles.js?v=12150609';
+import { fighters } from './combat.js?v=12150609';
+import { GEO, mesh, hex } from './gfx.js?v=12150609';
+import { impact } from './fx.js?v=12150609';
+import { play } from './sfx.js?v=12150609';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
+const MENU_MAX = 5;   // seconds the freeze-frame menu waits before parking the bullet in AIM
+const _s1 = new THREE.Vector3(), _s2 = new THREE.Vector3();
+function segPointDist(a, b, p) {
+  const ab = _s1.copy(b).sub(a), l2 = ab.lengthSq();
+  const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, _s2.copy(p).sub(a).dot(ab) / l2));
+  return _s2.copy(a).addScaledVector(ab, t).distanceTo(p);
+}
 
 export const OPTIONS = [
   { id: 'aim', name: 'AIM', desc: 'laser + grip to send', color: 0xff66ff },
@@ -63,8 +70,15 @@ export class Commander {
   // ---------------------------------------------------------------- dropdown panel
   openMenu(p, hand) {
     if (this.menu && this.menu.p !== p) this.choose('aim'); // park the previous one
-    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '' };
+    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '', dmg: this.game.player.damage, armed: new Set() };
+    // FREEZE-FRAME: the panel pops up right in front of your face (you're frozen in place while it's open)
+    const cam = this.game.camera, head = cam.getWorldPosition(new THREE.Vector3()), q = cam.getWorldQuaternion(new THREE.Quaternion());
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
+    this.panel.quaternion.copy(q); this.panel.scale.setScalar(1);
+    this.panel.position.copy(head).addScaledVector(fwd, 0.55).addScaledVector(up, -0.08);
+    this.panel.updateMatrixWorld(true); this.inv.copy(this.panel.matrixWorld).invert();
     this.panel.visible = this.tether.visible = true;
+    play('slowin', null, 0.5);
   }
   closeMenu() { if (this.menu) this.game.menuEatT = this.game.now; this.menu = null; this.panel.visible = this.tether.visible = false; }
 
@@ -97,17 +111,10 @@ export class Commander {
 
   layoutMenu(camera) {
     const m = this.menu, p = m.p;
-    const cam = camera.getWorldPosition(_a), q = camera.getWorldQuaternion(_q);
-    const k = Math.max(1, cam.distanceTo(p.pos) / 1.6); // stays readable when the bullet is far away
-    const right = _b.set(1, 0, 0).applyQuaternion(q), toCam = _c.copy(cam).sub(p.pos).normalize();
-    this.panel.quaternion.copy(q);
-    this.panel.scale.setScalar(k);
-    this.panel.position.copy(p.pos).addScaledVector(toCam, p.radius + 0.05).addScaledVector(right, (p.radius + 0.04 + PW / 2) * k);
-    this.panel.updateMatrixWorld(true);
-    this.inv.copy(this.panel.matrixWorld).invert();
+    const q = this.panel.quaternion, right = _b.set(1, 0, 0).applyQuaternion(q);
     const pos = this.tether.geometry.attributes.position;
     pos.setXYZ(0, p.pos.x, p.pos.y, p.pos.z);
-    const edge = this.panel.position.clone().addScaledVector(right, -PW / 2 * k);
+    const edge = this.panel.position.clone().addScaledVector(right, -PW / 2);
     pos.setXYZ(1, edge.x, edge.y, edge.z); pos.needsUpdate = true;
     this.tether.material.color.set(p.cfg.color);
   }
@@ -127,6 +134,7 @@ export class Commander {
     if (m.p.state !== 'flying' || m.p.tagHand !== m.hand) { this.closeMenu(); return; }
     this.layoutMenu(camera);
     const g = this.game, dk = g.deskInput, ready = g.now - m.opened > 0.3;
+    if (g.now - m.opened > MENU_MAX || g.player.damage > m.dmg + 0.5) { this.choose('aim'); return; }   // took too long / got smacked
     // keys 1-9 pick directly (desktop)
     for (let i = 0; i < OPTIONS.length; i++) {
       const down = !vr && !!(dk && dk.k('Digit' + (i + 1)));
@@ -143,9 +151,10 @@ export class Commander {
         if (h.in.grip.held) continue;
         // poke with the hand, or point at it
         const hp = h.worldPos(_a), poke = this.rowAt(hp);
+        if (poke.row < 0 || poke.z > 0.06) m.armed.add(h);   // a hand must start in front of the panel to poke it
         if (poke.row >= 0 && poke.z < 0.05 && poke.z > -0.12) {
           if (m.hi !== poke.row) { m.hi = poke.row; h.pulse(0.25, 15); }
-          if (ready && (poke.z < 0 || h.in.trigger.pressed)) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
+          if (ready && ((poke.z < 0 && m.armed.has(h)) || h.in.trigger.pressed)) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
           continue;
         }
         const hit = this.rayRow(hp, h.forward(_b));
@@ -252,8 +261,9 @@ export class Commander {
     const hp = hand.worldPos(_a);
     for (const p of projectiles) {
       if (!this.canTag(p)) continue;
-      if (p.owner === this.game.player && p.age < 0.3) continue; // don't instantly tag your own fresh shot
-      if (hp.distanceTo(p.pos) > p.radius + 0.12) continue;
+      // your own fresh shot can't tag the hand that fired it, but shoot it INTO your other hand and you catch it
+      if (p.owner === this.game.player && p.age < 0.3 && hp.distanceTo(p.origin) < 0.4) continue;
+      if (segPointDist(p.prev, p.pos, hp) > p.radius + 0.14) continue;   // swept: fast bullets can't skip past the hand
       this.tag(p, hand);
       return true;
     }
@@ -319,6 +329,20 @@ export class Commander {
     const hadMenu = !!this.menu;
     this.updateMenu(frame, hands, camera, vr);
     if (!vr && !hadMenu && frame.command && frame.command.pressed) this.desktop(hands[0], camera);
+  }
+
+  /** B (homing) while reaching your LEFT hand out: grab the bullet you're looking at into the menu instead of homing. */
+  grabLook(hand, camera) {
+    const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3());
+    let best = null, bestAng = THREE.MathUtils.degToRad(16);
+    for (const p of projectiles) {
+      if (!this.canTag(p)) continue;
+      const to = _c.copy(p.pos).sub(o); if (to.length() > 30) continue;
+      const a = d.angleTo(to); if (a < bestAng) { bestAng = a; best = p; }
+    }
+    if (!best) return false;
+    this.tag(best, hand, 'GRABBED!');
+    return true;
   }
 
   desktop(hand, camera) {

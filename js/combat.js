@@ -1,7 +1,7 @@
 // Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12150608';
-import { impact } from './fx.js?v=12150608';
-import { play } from './sfx.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150609';
+import { impact } from './fx.js?v=12150609';
+import { play } from './sfx.js?v=12150609';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
@@ -12,12 +12,13 @@ export function makeHittable(f) {
   return f;
 }
 
+export const KB_BONUS = 8;   // flat extra launch on every hit (m/s): hits SEND people
 const _dir = new THREE.Vector3();
 export function applyHit(f, h) {
   const guard = f.guard ? f.guard(h) : 1;
   let dmg = h.damage * guard, base = h.base * guard, growth = h.growth * guard;
   f.damage = Math.min(999, f.damage + dmg);
-  const kb = (base + growth * f.damage * 0.025) / (f.weight || 1);
+  const kb = (base + KB_BONUS * guard + growth * f.damage * 0.025) / (f.weight || 1);
   _dir.copy(h.dir || _dir.set(0, 1, 0));
   if (_dir.lengthSq() < 1e-6) _dir.set(0, 1, 0);
   _dir.normalize(); _dir.y = Math.max(_dir.y, 0.25); _dir.normalize();

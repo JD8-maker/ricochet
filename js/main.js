@@ -1,32 +1,32 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150608';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150608';
-import { Events } from './events.js?v=12150608';
-import { Juice } from './juice.js?v=12150608';
-import { updateBlocks } from './blocks.js?v=12150608';
-import { loadMap, MAPS } from './maps.js?v=12150608';
-import { Lobby } from './lobby.js?v=12150608';
-import { Player } from './player.js?v=12150608';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150608';
-import { Hand } from './hands.js?v=12150608';
-import { Tricks } from './tricks.js?v=12150608';
-import { Commander } from './command.js?v=12150608';
-import { Pause } from './pause.js?v=12150608';
-import { CHARS } from './characters.js?v=12150608';
-import { updateSky } from './sky.js?v=12150608';
-import { ArmShot } from './armshot.js?v=12150608';
-import { drawLogo } from './logo.js?v=12150608';
-import { Music } from './music.js?v=12150608';
-import { Modes, GAME_MODES } from './modes.js?v=12150608';
-import { Weapons } from './weapons.js?v=12150608';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150608';
-import { Dummy, MODES } from './dummy.js?v=12150608';
-import { Body } from './body.js?v=12150608';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150608';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150608';
-import { initFx, updateFx, impact } from './fx.js?v=12150608';
-import { initAudio, play } from './sfx.js?v=12150608';
-import { GEO, mesh, setColor } from './gfx.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150609';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150609';
+import { Events } from './events.js?v=12150609';
+import { Juice } from './juice.js?v=12150609';
+import { updateBlocks } from './blocks.js?v=12150609';
+import { loadMap, MAPS } from './maps.js?v=12150609';
+import { Lobby } from './lobby.js?v=12150609';
+import { Player } from './player.js?v=12150609';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150609';
+import { Hand } from './hands.js?v=12150609';
+import { Tricks } from './tricks.js?v=12150609';
+import { Commander } from './command.js?v=12150609';
+import { Pause } from './pause.js?v=12150609';
+import { CHARS } from './characters.js?v=12150609';
+import { updateSky } from './sky.js?v=12150609';
+import { ArmShot } from './armshot.js?v=12150609';
+import { drawLogo } from './logo.js?v=12150609';
+import { Music } from './music.js?v=12150609';
+import { Modes, GAME_MODES } from './modes.js?v=12150609';
+import { Weapons } from './weapons.js?v=12150609';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150609';
+import { Dummy, MODES } from './dummy.js?v=12150609';
+import { Body } from './body.js?v=12150609';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150609';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150609';
+import { initFx, updateFx, impact } from './fx.js?v=12150609';
+import { initAudio, play } from './sfx.js?v=12150609';
+import { GEO, mesh, setColor } from './gfx.js?v=12150609';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -198,7 +198,7 @@ overdrive.onChange = (on) => {
 // RAM: hit anyone at 17+ m/s and you plough through them. Damage + knockback scale with your speed.
 const ramReady = new Map();
 function ram(now) {
-  if (game.inLobby) return;
+  if (game.inLobby || commander.menu) return;
   const spd = player.vel.length(); if (spd < 17) return;
   const c = player.center(new THREE.Vector3());
   for (const f of fighters) {
@@ -314,6 +314,11 @@ function applyTurn(degrees) {
 }
 
 // ------------------------------------------------------------ loop
+function leftReaching(vr) {
+  if (!vr) return deskInput.mouse.r;   // desktop: right mouse = left hand reaching out
+  const hp = left.worldPos(new THREE.Vector3()), head = camera.getWorldPosition(new THREE.Vector3());
+  return hp.sub(head).dot(camera.getWorldDirection(new THREE.Vector3())) > 0.38;
+}
 // paused: hands + panel still work, nothing else moves
 function pausedFrame(vr, now, dt) {
   if (!pause.open) { if (commander.menu) commander.closeMenu(); pause.show(camera); }
@@ -363,11 +368,16 @@ function loop() {
   if (flipT < 0) applyTurn(deg);
   player.rig.updateMatrixWorld(true);
 
-  homing.tick(camera, player, frame.homing.pressed, now);
+  // B while reaching your LEFT hand out = grab the bullet you're looking at into the menu (instead of homing)
+  let homingPress = frame.homing.pressed;
+  if (homingPress && !game.inLobby && !commander.menu && leftReaching(vr) && commander.grabLook(left, camera)) homingPress = false;
+  homing.tick(camera, player, homingPress, now);
   tricks.gestures(frame, dt, vr);
   frame.confirm = frame.jump.pressed;
   if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open
-  player.simulate(frame, camera, dt, now);
+  // FREEZE-FRAME: while the bullet menu is up you hang right where you are (even mid-air).
+  // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
+  if (!commander.menu) player.simulate(frame, camera, dt, now);
   tricks.tick(dt, camera);
   updateFlip(dt);
   player.root.updateMatrixWorld(true);
@@ -393,7 +403,7 @@ function loop() {
   // bullet time kicks in when Overdrive fires up
   if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
   wasOverdrive = overdrive.active;
-  const wdt = now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
+  const wdt = (now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt) * (commander.menu ? 0.3 : 1);   // world crawls while the bullet menu is up
   updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);

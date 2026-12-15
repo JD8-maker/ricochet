@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: guard (open hand + trigger, left) | catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12150608';
-import * as P from './physics.js?v=12150608';
-import { GEO, mesh, basic } from './gfx.js?v=12150608';
-import { active as projectiles, pushback } from './projectiles.js?v=12150608';
-import { bodies } from './world.js?v=12150608';
-import { fighters } from './combat.js?v=12150608';
-import { impact } from './fx.js?v=12150608';
-import { play } from './sfx.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150609';
+import * as P from './physics.js?v=12150609';
+import { GEO, mesh, basic } from './gfx.js?v=12150609';
+import { active as projectiles, pushback } from './projectiles.js?v=12150609';
+import { bodies } from './world.js?v=12150609';
+import { fighters } from './combat.js?v=12150609';
+import { impact } from './fx.js?v=12150609';
+import { play } from './sfx.js?v=12150609';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -333,13 +333,37 @@ export class Hand {
     if (a.fire(dir, this.now)) { this.punchReady = this.now + 0.4; this.punchCharged = false; this.chargeT = 0; }
   }
 
+  // PUNCH MAGNET: swing at someone within ~4 m roughly in front of you and you lunge into them, so close
+  // combat actually connects at this game's speeds. Your speed is matched to theirs + a shove toward them.
+  magnet(hs, hp) {
+    if (hs < 3 || this.now < (this.magnetReady || 0)) return;
+    const pl = this.game.player, swing = _b.copy(this.vel).divideScalar(hs);
+    const me = pl.center(new THREE.Vector3());
+    let best = null, bestA = THREE.MathUtils.degToRad(50);
+    for (const f of fighters) {
+      if (f.team === this.team || f.dead) continue;
+      const c = f.feet().clone(); c.y += (f.height || 1.6) * 0.55;
+      const to = c.sub(me), d = to.length();
+      if (d > 4.2 || d < 0.6) continue;
+      const a = swing.angleTo(to); if (a < bestA) { bestA = a; best = { f, to, d }; }
+    }
+    if (!best) return;
+    this.magnetReady = this.now + 0.5;
+    const fv = best.f.vel || new THREE.Vector3();
+    const lunge = best.to.normalize().multiplyScalar(Math.min(14, 6 + best.d * 2.5));
+    pl.vel.copy(fv).add(lunge); pl.vel.y = Math.max(pl.vel.y, lunge.y + 1.5);
+    if (pl.state === 'ground') pl.state = 'air';
+    this.pulse(0.4, 30);
+  }
+
   tryPunch() {
     const hs = this.vel.length();
     if (hs < 2 || this.now < this.punchReady) return;
     const hp = this.worldPos(_a);
+    this.magnet(hs, hp);
     for (const f of fighters) {
       if (f.team === this.team) continue;
-      if (P.capsulePointDist(f.feet(), f.radius, f.height, hp) > 0.12) continue;
+      if (P.capsulePointDist(f.feet(), f.radius, f.height, hp) > 0.3) continue;   // generous fist
       const mult = this.punchCharged ? 2.5 : 1;
       const dir = _b.copy(this.vel).divideScalar(hs).add(_c.set(0, 0.35, 0)).normalize();
       f.hit({ damage: Math.min(3 + hs * 1.2, 12) * mult, base: 4 * mult, growth: 8, dir: dir.clone(), point: hp.clone(), source: this.game.player });

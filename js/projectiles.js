@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150608';
-import * as P from './physics.js?v=12150608';
-import { GEO, mesh, setColor } from './gfx.js?v=12150608';
-import { homingTargets, bodies } from './world.js?v=12150608';
-import { fighters } from './combat.js?v=12150608';
-import { impact } from './fx.js?v=12150608';
-import { play } from './sfx.js?v=12150608';
+import * as THREE from '../vendor/three.module.min.js?v=12150609';
+import * as P from './physics.js?v=12150609';
+import { GEO, mesh, setColor } from './gfx.js?v=12150609';
+import { homingTargets, bodies } from './world.js?v=12150609';
+import { fighters } from './combat.js?v=12150609';
+import { impact } from './fx.js?v=12150609';
+import { play } from './sfx.js?v=12150609';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -123,6 +123,7 @@ class Projectile {
   launch(cfg, pos, vel, team, owner, now) {
     this.cfg = cfg; this.now = now;
     this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
+    this.origin = (this.origin || new THREE.Vector3()).copy(pos);
     this.team = team; this.owner = owner; this.shooter = owner;
     this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false;
     this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9; this.seek = null;
@@ -175,6 +176,7 @@ class Projectile {
       return;
     }
     if (this.guide) this.steer(dt); // only cleaned up once it's way off in space
+    else if (!ridden && !this.seek && !this.cfg.fuse && this.age > 0.06) this.assist(dt);
     if (this.orbit) { this.prev.copy(this.pos); this.pos.addScaledVector(this.vel, dt); this.mesh.position.copy(this.pos); if (this.checkFighters()) return; if (this.deck) this.syncDeck(); this.trailTick(); return; }
     if (this.seek) this.tickSeek(dt);
     else if (!ridden) this.vel.y -= this.cfg.gravity * dt;
@@ -408,6 +410,24 @@ class Projectile {
     void k;
   }
 
+  /** Every bullet gently curves toward the enemy it's already roughly flying at (yours AND theirs).
+   *  Only inside a 22 degree cone, max ~1.6 rad/s of turn, speed unchanged: a near-miss becomes a hit, a bad shot stays bad. */
+  assist(dt) {
+    const sp = this.vel.length(); if (sp < 4) return;
+    let best = null, bestA = ASSIST_ANG;
+    for (const f of fighters) {
+      if (f.team === this.team || f === this.owner || f.dead) continue;
+      const c = _v3.copy(f.feet()); c.y += (f.height || 1.6) * 0.55;
+      const to = c.sub(this.pos), d = to.length();
+      if (d > 28 || d < 0.25) continue;
+      const a = this.vel.angleTo(to); if (a < bestA) { bestA = a; best = f; }
+    }
+    if (!best) return;
+    const want = _v3.copy(best.feet()); want.y += (best.height || 1.6) * 0.55;
+    want.sub(this.pos).setLength(sp);
+    this.vel.lerp(want, Math.min(1, (ASSIST_RATE * dt) / Math.max(bestA, 1e-3))).setLength(sp);
+  }
+
   /** SURF STRIKE: while you ride it, homing (B / Q) sends the board (and you) screaming at the target. */
   seekTarget(t, now) {
     this.seek = t; this.seekEnd = now + 2.6; this.seekSpeed = Math.max(28, this.vel.length() * 1.35);
@@ -470,6 +490,7 @@ class Projectile {
   }
 }
 const RIDE_CFG = new Map();
+const ASSIST_ANG = THREE.MathUtils.degToRad(22), ASSIST_RATE = 1.6;
 const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 export function initProjectiles(sc) { scene = sc; for (let i = 0; i < 20; i++) pool.push(new Projectile()); }
