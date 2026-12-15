@@ -11,8 +11,8 @@
 //              'float'      SPROING:hold jump while falling = drift down like a cloud
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import { GEO, mesh } from './gfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import { GEO, mesh } from './gfx.js?v=12150605';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [

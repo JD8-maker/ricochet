@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import * as P from './physics.js?v=12150604';
-import { GEO, mesh, setColor } from './gfx.js?v=12150604';
-import { homingTargets, bodies } from './world.js?v=12150604';
-import { fighters } from './combat.js?v=12150604';
-import { impact } from './fx.js?v=12150604';
-import { play } from './sfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import * as P from './physics.js?v=12150605';
+import { GEO, mesh, setColor } from './gfx.js?v=12150605';
+import { homingTargets, bodies } from './world.js?v=12150605';
+import { fighters } from './combat.js?v=12150605';
+import { impact } from './fx.js?v=12150605';
+import { play } from './sfx.js?v=12150605';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -65,7 +65,7 @@ export const BOMB = {
   cooldown: 0.4, catchBonus: 0.2, maxHold: 4, color: 0x2a2236, trail: 0.15, explode: 4.8, selfKick: 27,
 };
 // world hooks (destructible blocks listen here): explode(center, radius, projectile), hitBlock(block, damage, projectile)
-export const hooks = { explode: [], hitBlock: null };
+export const hooks = { explode: [], hitBlock: null, hitFighter: null, bounce: null };
 
 export function explode(p, R = p.cfg.explode || 3.2) {
   const c = p.pos;
@@ -115,12 +115,16 @@ class Projectile {
   get canInteract() { return this.now - this.lastInteract >= this.cfg.cooldown; }
   get ridden() { return !!this.rider && this.now - this.riderSeen < 0.15; }
   get damageMul() { return (1 + this.charge) * this.bonus; }
+  /** How hard this thing hits stuff: speed x heft x ricochets x charge. ~10 = a pea, 60+ = moves platforms. */
+  get power() { return this.vel.length() * (this.cfg.mass === 'heavy' ? 2.2 : this.cfg.mass === 'medium' ? 1.3 : 0.6) * (1 + this.bounces * 0.35) * this.damageMul * (this.thrown ? 1.4 : 1); }
+  /** "Epic" shots get the slow-mo + OOMPH treatment: thrown/swatted back, or long-flying, or a ricochet chain, and fast. */
+  get epic() { return this.vel.length() > 12 && (this.thrown || this.air > 1.3 || this.bounces >= 2 || this.charge > 0.3); }
 
   launch(cfg, pos, vel, team, owner, now) {
     this.cfg = cfg; this.now = now;
     this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
     this.team = team; this.owner = owner; this.shooter = owner;
-    this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1;
+    this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false;
     this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9;
     if (this.ring) this.ring.visible = false;
     this.mesh.visible = true; this.trail.visible = true;
@@ -156,7 +160,7 @@ class Projectile {
   tick(dt, now) {
     this.now = now;
     if (this.state !== 'flying') return;
-    this.age += dt;
+    this.age += dt; this.air += dt;
     const ridden = this.ridden;
     if (ridden) this.rideTime += dt;
     if ((!ridden && this.age > this.cfg.lifetime) || this.rideTime > (this.cfg.rideMax || 99)) { this.pop(); return; }
@@ -203,6 +207,7 @@ class Projectile {
         if (this.cfg.explode) { explode(this); this.despawn(); return true; }
         if (this.cfg.pierce && this.lastHit === f && this.now - this.lastHitT < 0.6) continue;
         const ridden = this.ridden;
+        if (hooks.hitFighter) hooks.hitFighter(this, f);
         const gain = this.cfg.bounceGain ? 1 + this.bounces * this.cfg.bounceGain : 1;
         f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5) * Math.sqrt(gain),
           growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
@@ -227,6 +232,7 @@ class Projectile {
     const tr = col.tags.trampoline;
     if (tr || this.bounces < this.cfg.maxBounces) {
       this.pos.addScaledVector(n, hit.depth + 0.01);
+      if (hooks.bounce) hooks.bounce(this, col, n);
       if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.cfg.restitution);
       if (this.cfg.maxSpeed) this.vel.clampLength(0, this.cfg.maxSpeed);
       if (this.cfg.bounceGain) setColor(this.mesh, this.cfg.color, Math.min(1, 0.35 + this.bounces * 0.1));
@@ -257,7 +263,7 @@ class Projectile {
     this.redirect(vel, team, owner, now, false);
   }
   redirect(vel, team, owner, now, addCharge = true) {
-    this.vel.copy(vel); this.team = team; this.owner = owner; this.age = 0; this.bounces = 0; this.lastInteract = now;
+    this.vel.copy(vel); this.team = team; this.owner = owner; this.age = 0; this.bounces = 0; this.lastInteract = now; this.thrown = true; this.slowDone = false;
     this.tagHand = null; this.guide = null;
     if (addCharge) this.charge = Math.min((this.cfg.maxCharge || 0) + 0.5, this.charge + 0.25);
     this.visuals();

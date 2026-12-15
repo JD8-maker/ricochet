@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import * as P from './physics.js?v=12150604';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150604';
-import { applySky } from './sky.js?v=12150604';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import * as P from './physics.js?v=12150605';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150605';
+import { applySky } from './sky.js?v=12150605';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12150605';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates } from './world.js?v=12150604';
+  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12150605';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -508,13 +508,16 @@ function buildSpace(scene) {
     const p = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
     if (roids.some((q) => q.p.distanceTo(p) < q.r + r + 7)) continue;
     if (Math.abs(p.y) < r + 6 && Math.hypot(p.x, p.z) < 60 + r) continue;   // keep the hub + wings clear
-    const m = mesh(GEO.lowSphere, ROCK[roids.length % ROCK.length], { parent: scene }); m.scale.setScalar(r * 2); m.position.copy(p); m.rotation.set(R() * 3, R() * 3, R() * 3);
+    // small rocks are loose: shoot them hard enough and they drift off (zero-G, so they take ages to come back)
+    const loose = r < 5.5, grp = new THREE.Group(); grp.position.copy(p); scene.add(grp);
+    const m = mesh(GEO.lowSphere, ROCK[roids.length % ROCK.length], { parent: grp }); m.scale.setScalar(r * 2); m.rotation.set(R() * 3, R() * 3, R() * 3);
     for (let k = 0; k < 3; k++) { // craters
       const d = new THREE.Vector3(R() - 0.5, R() * 0.6, R() - 0.5).normalize();
-      const c = mesh(GEO.lowSphere, 0x4a4256, { parent: scene, outline: false }); c.scale.set(r * 0.5, r * 0.12, r * 0.5);
-      c.position.copy(p).addScaledVector(d, r * 0.97); c.lookAt(p); c.rotateX(Math.PI / 2);
+      const c = mesh(GEO.lowSphere, 0x4a4256, { parent: grp, outline: false }); c.scale.set(r * 0.5, r * 0.12, r * 0.5);
+      c.position.copy(d).multiplyScalar(r * 0.97); c.lookAt(0, 0, 0); c.rotateX(Math.PI / 2);
     }
-    P.addSphere(p, r);
+    const rc = P.addSphere(p, r);
+    if (loose) movers.push({ obj: grp, cols: [rc], origin: p.clone(), travel: new THREE.Vector3(), period: 1, t: 0, vel: rc.vel, mass: r * r * r * 0.6, spring: 0.08, damp: 0.15 });
     roids.push({ p, r, x: p.x, z: p.z, y: p.y + r, top: p.clone().setY(p.y + r) });
   }
   // pads from the hub edge to the nearest big low rocks, and rock-to-rock outward hops

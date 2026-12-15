@@ -1,30 +1,31 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150604';
-import { Events } from './events.js?v=12150604';
-import { updateBlocks } from './blocks.js?v=12150604';
-import { loadMap, MAPS } from './maps.js?v=12150604';
-import { Lobby } from './lobby.js?v=12150604';
-import { Player } from './player.js?v=12150604';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150604';
-import { Hand } from './hands.js?v=12150604';
-import { Tricks } from './tricks.js?v=12150604';
-import { Commander } from './command.js?v=12150604';
-import { CHARS } from './characters.js?v=12150604';
-import { updateSky } from './sky.js?v=12150604';
-import { ArmShot } from './armshot.js?v=12150604';
-import { drawLogo } from './logo.js?v=12150604';
-import { Music } from './music.js?v=12150604';
-import { Modes, GAME_MODES } from './modes.js?v=12150604';
-import { Weapons } from './weapons.js?v=12150604';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150604';
-import { Dummy, MODES } from './dummy.js?v=12150604';
-import { Body } from './body.js?v=12150604';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150604';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150604';
-import { initFx, updateFx, impact } from './fx.js?v=12150604';
-import { initAudio, play } from './sfx.js?v=12150604';
-import { GEO, mesh, setColor } from './gfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150605';
+import { Events } from './events.js?v=12150605';
+import { Juice } from './juice.js?v=12150605';
+import { updateBlocks } from './blocks.js?v=12150605';
+import { loadMap, MAPS } from './maps.js?v=12150605';
+import { Lobby } from './lobby.js?v=12150605';
+import { Player } from './player.js?v=12150605';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150605';
+import { Hand } from './hands.js?v=12150605';
+import { Tricks } from './tricks.js?v=12150605';
+import { Commander } from './command.js?v=12150605';
+import { CHARS } from './characters.js?v=12150605';
+import { updateSky } from './sky.js?v=12150605';
+import { ArmShot } from './armshot.js?v=12150605';
+import { drawLogo } from './logo.js?v=12150605';
+import { Music } from './music.js?v=12150605';
+import { Modes, GAME_MODES } from './modes.js?v=12150605';
+import { Weapons } from './weapons.js?v=12150605';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150605';
+import { Dummy, MODES } from './dummy.js?v=12150605';
+import { Body } from './body.js?v=12150605';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150605';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150605';
+import { initFx, updateFx, impact } from './fx.js?v=12150605';
+import { initAudio, play } from './sfx.js?v=12150605';
+import { GEO, mesh, setColor } from './gfx.js?v=12150605';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -74,7 +75,7 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
@@ -83,8 +84,11 @@ const leftWeapons = new Weapons(game, scene, left); leftWeapons.follow = weapons
 const leftBlaster = new Blaster(game, left);
 const music = new Music(); game.music = music;
 // BULLET TIME: the world (bullets, props, enemies, platforms) runs at 35% for a moment. You don't.
-let slowUntil = 0;
+let slowUntil = 0, stopUntil = 0;
 game.bulletTime = (secs) => { slowUntil = Math.max(slowUntil, game.now + secs); };
+// HIT-STOP: on a heavy hit the world freezes for a few frames (you and your head never do)
+game.hitStop = (secs) => { stopUntil = Math.max(stopUntil, game.now + Math.min(0.14, secs)); };
+const juice = new Juice(game, scene); game.juice = juice;
 game.onSettings = () => music.setEnabled(game.settings.music !== false);
 const armShots = { left: new ArmShot(game, scene, left), right: new ArmShot(game, scene, right) }; game.armShots = armShots;
 // always-on boost gauge strapped to the back of the left glove
@@ -174,6 +178,7 @@ function stompWave() {
 }
 const MOMENTUM_WORDS = { gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff] };
 player.onEvent = (e) => {
+  juice.onPlayerEvent(e);
   if (MOMENTUM_WORDS[e]) { const [w, c] = MOMENTUM_WORDS[e]; impact(player.center(new THREE.Vector3()).add(player.vel.clone().setLength(2)), c, w, 0.9); }
   if (e === 'hop' && player.hopChain >= 3) impact(player.pos.clone(), 0xffe14d, `HOP x${player.hopChain}`, 0.7);
   if (e === 'grind') { left.pulse && left.pulse(0.4, 60); right.pulse && right.pulse(0.4, 60); }
@@ -362,7 +367,7 @@ function loop() {
   // bullet time kicks in when Overdrive fires up
   if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
   wasOverdrive = overdrive.active;
-  const wdt = now < slowUntil ? dt * 0.35 : dt;
+  const wdt = now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
   updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);
@@ -371,6 +376,7 @@ function loop() {
   modes.tick(dt, now);
   events.tick(dt, now);
   ram(now); grindFx(dt, now);
+  juice.tick(dt, wdt, now);
   music.poke();
   const close = modes.mode === 'brawl' && (player.damage > 80 || dummy.damage > 80);
   music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close || events.active ? 1 : modes.mode === 'free' ? 0.6 : 0.82);

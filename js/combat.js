@@ -1,9 +1,10 @@
 // Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import { impact } from './fx.js?v=12150604';
-import { play } from './sfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import { impact } from './fx.js?v=12150605';
+import { play } from './sfx.js?v=12150605';
 
-export const fighters = []; // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
+export const fighters = [];
+export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
 
 export function makeHittable(f) {
   f.hit = (info) => applyHit(f, info);
@@ -25,6 +26,7 @@ export function applyHit(f, h) {
   if (guard < 1) { impact(h.point, 0x80e6ff, 'BLOCK', 0.7); play('block', h.point); return; }
   impact(h.point, 0xffe633, kb > 18 ? 'KA-POW!' : kb > 9 ? 'WHAM!' : 'POW', Math.min(1.6, Math.max(0.6, kb / 12)));
   if (f.onHit) f.onHit(h, kb);
+  for (const fn of hitHooks) fn(f, h, kb);
 }
 
 export function ringOut(f) { f.ringOuts++; f.damage = 0; }

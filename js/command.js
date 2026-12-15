@@ -15,13 +15,13 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import * as P from './physics.js?v=12150604';
-import { active as projectiles, spawn } from './projectiles.js?v=12150604';
-import { fighters } from './combat.js?v=12150604';
-import { GEO, mesh, hex } from './gfx.js?v=12150604';
-import { impact } from './fx.js?v=12150604';
-import { play } from './sfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import * as P from './physics.js?v=12150605';
+import { active as projectiles, spawn } from './projectiles.js?v=12150605';
+import { fighters } from './combat.js?v=12150605';
+import { GEO, mesh, hex } from './gfx.js?v=12150605';
+import { impact } from './fx.js?v=12150605';
+import { play } from './sfx.js?v=12150605';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;

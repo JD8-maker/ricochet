@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150604';
-import * as P from './physics.js?v=12150604';
-import { GEO, mesh } from './gfx.js?v=12150604';
-import { impact } from './fx.js?v=12150604';
-import { play } from './sfx.js?v=12150604';
+import * as THREE from '../vendor/three.module.min.js?v=12150605';
+import * as P from './physics.js?v=12150605';
+import { GEO, mesh } from './gfx.js?v=12150605';
+import { impact } from './fx.js?v=12150605';
+import { play } from './sfx.js?v=12150605';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -264,6 +264,10 @@ export function buildPark(scene) {
   { const ring = []; for (let i = 0; i <= 28; i++) { const a = (i / 28) * Math.PI * 2 * 0.8 + 2.2; ring.push([Math.cos(a) * 13.5, 1.1 + Math.sin(i * 0.45) * 0.9, Math.sin(a) * 13.5]); }
     makeRail(scene, ring, 0x3ff2ff, { posts: false }); }
   boostPad(scene, new THREE.Vector3(2, 0, 4), new THREE.Vector3(1, 0, -0.6), { speed: 24 });
+  // loose floating slabs: stand on them, or blast them across the arena
+  floater(scene, new THREE.Vector3(-8, 6, -14), new THREE.Vector3(3, 0.5, 3), 0xffb340, { mass: 20 });
+  floater(scene, new THREE.Vector3(10, 7.5, 14), new THREE.Vector3(3, 0.5, 3), 0xffb340, { mass: 20 });
+  floater(scene, new THREE.Vector3(-18, 9, 12), new THREE.Vector3(4, 0.5, 4), 0xffb340, { mass: 30 });
   speedGate(scene, new THREE.Vector3(16, 4.2, -12), new THREE.Vector3(0.4, -0.3, 1));
 
   seaAndClouds(scene);
@@ -272,9 +276,16 @@ export function buildPark(scene) {
 const _m = new THREE.Vector3(), _prev = new THREE.Vector3();
 export function updateWorld(dt, now) {
   for (const mv of movers) {
+    if (!mv.off && mv.travel.lengthSq() === 0) continue;  // still-sitting floaters cost nothing until something hits them
     mv.t += dt;
     _prev.copy(mv.obj.position);
+    if (mv.off) { // knocked around by big hits: drifts, then a soft spring eases it home
+      mv.offVel.addScaledVector(mv.off, -(mv.spring ?? 1.2) * dt).multiplyScalar(Math.max(0, 1 - (mv.damp ?? 0.9) * dt));
+      mv.off.addScaledVector(mv.offVel, dt);
+      if (mv.spin) { mv.obj.rotation.x += mv.spin.x * dt; mv.obj.rotation.z += mv.spin.z * dt; mv.spin.multiplyScalar(Math.max(0, 1 - 1.5 * dt)); mv.obj.rotation.x *= 1 - 0.8 * dt; mv.obj.rotation.z *= 1 - 0.8 * dt; }
+    }
     mv.obj.position.copy(mv.origin).addScaledVector(mv.travel, Math.sin((mv.t * Math.PI * 2) / mv.period));
+    if (mv.off) mv.obj.position.add(mv.off);
     _m.copy(mv.obj.position).sub(_prev);
     for (const c of mv.cols) P.translateCollider(c, _m, dt);
   }
@@ -368,4 +379,25 @@ export function speedGate(scene, pos, dir, r = 3.2) {
   const inner = mesh(GEO.ring, 0xff3fa4, { parent: scene, emissive: 0.9, outline: false });
   inner.scale.setScalar(r * 1.6); inner.position.copy(pos); inner.lookAt(pos.clone().add(n));
   gates.push({ pos: pos.clone(), n, r, ring, inner, readyAt: 0 });
+}
+
+// ------------------------------------------------------------ PUSHABLE STAGE PIECES
+// Every moving platform (and the floaters below) can be SHOVED by a big enough hit: a charged orb, a bouncer ball that
+// has ricocheted a few times, a rocket, a thrown bomb. It drifts off, wobbles, and a soft spring brings it home.
+export function moverOf(col) { for (const m of movers) if (m.cols.includes(col)) return m; return null; }
+export function pushMover(mv, impulse, at = null) {
+  if (!mv.off) { mv.off = new THREE.Vector3(); mv.offVel = new THREE.Vector3(); mv.spin = new THREE.Vector3(); }
+  const mass = mv.mass || 40;
+  mv.offVel.addScaledVector(impulse, 1 / mass);
+  if (mv.offVel.length() > 30) mv.offVel.setLength(30);
+  mv.spin.x += (Math.random() - 0.5) * impulse.length() / mass * 0.3; mv.spin.z += (Math.random() - 0.5) * impulse.length() / mass * 0.3;
+}
+/** A floating platform (box) nothing holds up: pushable, comes home slowly. */
+export function floater(scene, center, size, color, { mass = 30, spring = 0.5, damp = 0.6 } = {}) {
+  const m = mesh(GEO.box, color, { parent: scene }); m.scale.copy(size); m.position.copy(center);
+  const h = size.clone().multiplyScalar(0.5);
+  const col = P.addBox(center.clone().sub(h), center.clone().add(h));
+  const mv = { obj: m, cols: [col], origin: center.clone(), travel: new THREE.Vector3(), period: 1, t: 0, vel: col.vel, mass, spring, damp };
+  movers.push(mv);
+  return mv;
 }
