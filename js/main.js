@@ -1,17 +1,18 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js';
-import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js';
-import { Player } from './player.js';
-import { InputFrame, XRInput, DesktopInput } from './input.js';
-import { Hand } from './hands.js';
-import { Tricks } from './tricks.js';
-import { Overdrive, Homing, Blaster } from './systems.js';
-import { Dummy, MODES } from './dummy.js';
-import { Body } from './body.js';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js';
-import { fighters, makeHittable, ringOut } from './combat.js';
-import { initFx, updateFx, impact } from './fx.js';
-import { initAudio, play } from './sfx.js';
+import * as THREE from '../vendor/three.module.min.js?v=12150314';
+import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150314';
+import { Player } from './player.js?v=12150314';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150314';
+import { Hand } from './hands.js?v=12150314';
+import { Tricks } from './tricks.js?v=12150314';
+import { Commander } from './command.js?v=12150314';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150314';
+import { Dummy, MODES } from './dummy.js?v=12150314';
+import { Body } from './body.js?v=12150314';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150314';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150314';
+import { initFx, updateFx, impact } from './fx.js?v=12150314';
+import { initAudio, play } from './sfx.js?v=12150314';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6 } };
@@ -62,6 +63,7 @@ player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.world
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
 const SOUND = { glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
+const commander = new Commander(game, scene); game.commander = commander;
 player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
@@ -148,6 +150,7 @@ function loop() {
   if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; }
 
   const vr = renderer.xr.isPresenting;
+  game.vr = vr; game.now = now;
   if (vr) xrInput.poll(frame, camera, dt);
   else {
     deskInput.poll(frame, dt);
@@ -175,6 +178,7 @@ function loop() {
   player.root.updateMatrixWorld(true);
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);
+  commander.tick(frame, [left, right], camera, vr);
   blaster.tick(frame.right, !right.holding && !frame.right.grip.held, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
