@@ -25,6 +25,7 @@ export class InputFrame {
     this.move = new THREE.Vector2(); this.turnAxis = 0; this.turnDegrees = 0; this.sprint = false;
     this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
     this.debug = new Button(); this.dummy = new Button();
+    this.glide = false; this.flip = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
 
@@ -119,6 +120,7 @@ export class DesktopInput {
     f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
     f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
+    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX'));
 
     this.punchT = Math.min(1, this.punchT + dt / 0.18);
     const ext = Math.sin(this.punchT * Math.PI) * 0.45;

@@ -8,7 +8,7 @@ import { impact } from './fx.js';
 import { play } from './sfx.js';
 
 // ---------------------------------------------------------------- Overdrive
-const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6 };
+const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3 };
 export class Overdrive {
   constructor() { this.meter = 0; this.chain = 0; this.recent = []; this.last = null; this.until = 0; this.groundedTime = 0; this.now = 0; this.onChange = () => {}; this.wasActive = false; }
   get active() { return this.now < this.until; }

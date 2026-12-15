@@ -6,7 +6,8 @@ import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js';
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
   jump: 7.5, maxFall: 45, coyote: 0.12, buffer: 0.12, airAccel: 16, airCap: 7, hitstunControl: 0.2,
-  dash: 15, dashGravityPause: 0.15, dashCooldown: 0.25, airDashes: 1,
+  dash: 15, dashGravityPause: 0.15, dashCooldown: 0.25, airDashes: 2, groundDash: 16, groundDashCooldown: 0.6,
+  glideFall: 2.2, glideSpeed: 13, glideDive: 12, glideTurn: 1.8, flipPop: 5, maxFlips: 2,
   slideMin: 6, slideBoost: 2.5, slideFriction: 2.5, slideMaxTime: 1.2, slideJumpBonus: 1.5,
   wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 2, wallMaxTime: 2.4, wallCooldown: 0.35,
   wallJumpOut: 7, wallJumpUp: 8, maxWallJumps: 3,
@@ -32,7 +33,7 @@ export class Player {
     this.t = { grounded: -99, jumpPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99 };
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
-    this.homingTarget = null; this.surfing = false; this.wasSurfing = false;
+    this.homingTarget = null; this.surfing = false; this.wasSurfing = false; this.gliding = false; this.flips = 0;
     this.anchorCount = 0; this.anchorSum = new THREE.Vector3(); this.anchorSamples = 0;
     this.onEvent = () => {}; this.onRespawn = () => {};
     this.contacts = [];
@@ -115,6 +116,13 @@ export class Player {
         this.onEvent('slide');
       }
     }
+    if (!rideable && f.dash.pressed && this.now >= this.t.dashReady) {
+      // ground dash: a burst along your stick (or where you look); overspeed decay bleeds it back off
+      const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : this.headFlat(v2);
+      vRel.copy(dir).multiplyScalar(Math.max(T.groundDash * this.statMul, vRel.length()));
+      this.t.dashReady = this.now + T.groundDashCooldown;
+      this.onEvent('dash');
+    }
     this.alongGround(vRel);
     this.vel.copy(vRel).add(this.platformVel);
     if (this.wantsJump()) this.doJump(0);
@@ -146,6 +154,19 @@ export class Player {
       if (vh.length() > cap) vh.setLength(cap);
     }
     this.vel.x = vh.x; this.vel.z = vh.z;
+    if (f.flip.pressed && this.flips < T.maxFlips && !this.inHitstun) {
+      this.flips++; this.vel.y = Math.max(this.vel.y, 0) + T.flipPop; this.onEvent('flip');
+    }
+    const wasGliding = this.gliding;
+    this.gliding = f.glide && this.vel.y < 1 && !this.inHitstun && this.now >= this.t.dashGravityUntil;
+    if (this.gliding) {
+      if (!wasGliding) this.onEvent('glide');
+      this.glide(head, dt);
+      if (f.dash.pressed && this.airDashes > 0 && this.now >= this.t.dashReady) this.airDash(wish, head);
+      if (this.wantsJump()) this.doJump(0);
+      this.probeWallRun(); this.tryStartWallRun();
+      return;
+    }
     if (f.dash.pressed && !this.inHitstun && this.airDashes > 0 && this.now >= this.t.dashReady) this.airDash(wish, head);
     if (this.wantsJump()) this.doJump(0);
     else if (this.now - this.t.jumpPressed <= T.buffer) this.tryWallJump();
@@ -187,6 +208,31 @@ export class Player {
     else this.vel.multiplyScalar(Math.max(0, 1 - 10 * dt));
     this.anchorSum.set(0, 0, 0); this.anchorSamples = 0;
     this.refill();
+  }
+
+  // Glide: arms out = wings. Steer with your head, look down to dive for speed, look up to trade speed for height.
+  glide(head, dt) {
+    const fwd = head.getWorldDirection(v3); // camera: already the look direction
+    const pitch = fwd.y; // -1 straight down .. +1 straight up
+    const flat = v4.set(fwd.x, 0, fwd.z); if (flat.lengthSq() < 1e-4) flat.set(0, 0, -1); flat.normalize();
+    const vh = v1.set(this.vel.x, 0, this.vel.z);
+    let spd = vh.length();
+    const dir = spd > 0.5 ? vh.divideScalar(spd) : flat.clone();
+    rotateTowards(dir, flat, T.glideTurn * dt);
+    const dive = Math.max(0, -pitch), climb = Math.max(0, pitch);
+    const target = (T.glideSpeed + dive * T.glideDive) * this.statMul;
+    if (spd < target) spd = Math.min(target, spd + (6 + dive * 14) * dt);
+    else spd = Math.max(target, spd - (climb > 0.2 ? 6 : 1.5) * dt);
+    let vyTarget = -T.glideFall - dive * 9;
+    if (climb > 0.2 && spd > T.glideSpeed * 0.8) { vyTarget = climb * 6; spd -= climb * 5 * dt; } // pull up: bleed speed into lift
+    this.vel.y += (vyTarget - this.vel.y) * Math.min(1, 4 * dt);
+    this.vel.x = dir.x * spd; this.vel.z = dir.z * spd;
+  }
+
+  headFlat(out) {
+    // direction the player faces on the ground plane, robust to the camera's -Z convention
+    const q = this.rig.getWorldQuaternion(new THREE.Quaternion());
+    return out.set(0, 0, -1).applyQuaternion(q).setY(0).normalize();
   }
 
   // ------------------------------------------------------------ actions
@@ -265,7 +311,7 @@ export class Player {
     this.onEvent('trampoline');
   }
 
-  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; }
+  refill() { this.airDashes = T.airDashes + this.bonusDashes; this.wallJumps = 0; this.flips = 0; }
 
   gravity(dt) {
     if (this.now < this.t.dashGravityUntil) return;

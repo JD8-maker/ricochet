@@ -4,6 +4,7 @@ import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from
 import { Player } from './player.js';
 import { InputFrame, XRInput, DesktopInput } from './input.js';
 import { Hand } from './hands.js';
+import { Tricks } from './tricks.js';
 import { Overdrive, Homing, Blaster } from './systems.js';
 import { Dummy, MODES } from './dummy.js';
 import { Body } from './body.js';
@@ -59,8 +60,9 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
-player.onEvent = (e) => { overdrive.register(e); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+const SOUND = { glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const tricks = new Tricks(game); game.tricks = tricks;
+player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
   if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
@@ -167,7 +169,9 @@ function loop() {
   player.rig.updateMatrixWorld(true);
 
   homing.tick(camera, player, frame.homing.pressed, now);
+  tricks.gestures(frame, dt, vr);
   player.simulate(frame, camera, dt, now);
+  tricks.tick(dt, camera);
   player.root.updateMatrixWorld(true);
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);

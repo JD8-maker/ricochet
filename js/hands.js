@@ -21,7 +21,7 @@ export class Hand {
     this.vel = new THREE.Vector3(); this.angVel = new THREE.Vector3();
     this.hist = Array.from({ length: HIST }, () => ({ p: new THREE.Vector3(), t: 0 })); this.hi = 0;
     this.lastQuat = new THREE.Quaternion();
-    this.heldProj = null; this.heldBody = null; this.anchored = false; this.pulling = null;
+    this.heldProj = null; this.heldBody = null; this.anchored = false; this.pulling = null; this.climbCol = null; this.climbLocal = new THREE.Vector3();
     this.anchorLocal = new THREE.Vector3(); this.objLocalPos = new THREE.Vector3(); this.objLocalQuat = new THREE.Quaternion();
     this.gripTime = -99; this.punchReady = 0; this.chargeT = 0; this.punchCharged = false;
     // trajectory preview
@@ -38,7 +38,7 @@ export class Hand {
   }
 
   get team() { return this.game.player.team; }
-  get holding() { return !!(this.heldProj || this.heldBody); }
+  get holding() { return !!(this.heldProj || this.heldBody || this.climbCol); }
   get guarding() { return this.isLeft && !this.in.grip.held && this.in.trigger.held && !this.holding; }
   forward(out) { return out.set(0, 0, -1).applyQuaternion(this.obj.getWorldQuaternion(_q)); }
   worldPos(out) { return this.obj.getWorldPosition(out); }
@@ -46,6 +46,7 @@ export class Hand {
   label() {
     if (this.heldProj) return `HOLD ${this.heldProj.cfg.name} c${this.heldProj.charge.toFixed(1)}`;
     if (this.heldBody) return this.anchored ? 'ANCHOR' : 'CARRY';
+    if (this.climbCol) return 'CLIMB';
     if (this.pulling) return 'PULL';
     if (this.guarding) return 'GUARD';
     return this.in.grip.held ? (this.punchCharged ? 'FIST*' : 'FIST') : 'open';
@@ -61,6 +62,7 @@ export class Hand {
 
     if (this.heldProj) return this.updateHeldProj(dt);
     if (this.heldBody) return this.updateHeldBody();
+    if (this.climbCol) return this.updateClimb();
     if (this.guarding) return this.block();
     // Holding grip = ready to catch. A fast swing swats instead (handled below).
     if (input.grip.held && this.vel.length() < 2.2 && this.tryCatch()) return;
@@ -220,10 +222,32 @@ export class Hand {
       const tmp = { n: new THREE.Vector3(), depth: 0 };
       if (P.sphereContact(b.col, hp, 0.15, tmp) && 0.15 - tmp.depth < bestD) { best = b; bestD = 0.15 - tmp.depth; }
     }
-    if (!best) return false;
+    if (!best) return this.tryClimb(hp);
     this.grab(best);
     return true;
   }
+
+  // ---------------------------------------------------- climbing
+  // Grip any solid wall/ledge/platform (not trampolines, props or bullets) and your hand sticks to it:
+  // pull down to climb up, push off to launch. Both hands = hand-over-hand.
+  tryClimb(hp) {
+    const hit = P.overlapSphere(hp, 0.13, (c) => !c.tags.trampoline && !c.tags.projectile && !c.tags.body && !c.tags.rideable);
+    if (!hit) return false;
+    this.climbCol = hit.col;
+    this.climbLocal.copy(hp).sub(P.colliderCenter(hit.col, _c));
+    this.game.player.beginAnchor();
+    this.game.player.onEvent('climb');
+    this.pulse(0.6, 40);
+    return true;
+  }
+
+  updateClimb() {
+    const anchorWorld = P.colliderCenter(this.climbCol, _a).add(this.climbLocal);
+    this.game.player.addAnchorDelta(anchorWorld.sub(this.worldPos(_b)));
+    if (!this.in.grip.held) this.endClimb();
+  }
+
+  endClimb() { if (!this.climbCol) return; this.climbCol = null; this.game.player.endAnchor(); }
 
   grab(b) {
     this.pulling = null;
