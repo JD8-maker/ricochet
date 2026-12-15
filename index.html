@@ -35,7 +35,7 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12150601</span></div>
+    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12150602</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
@@ -45,15 +45,19 @@
         <tr><td>Right stick</td><td>Turn (snap) · click = slide</td></tr>
         <tr><td>A / X</td><td>Jump (again in the air = multi-jump, 1–6 per character) / Dash. HOLD dash = BOOST (meter on your left glove)</td></tr>
         <tr><td>B</td><td>Homing attack (look at the green reticle)</td></tr>
-        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex). Big guns have RECOIL that adds to your speed: shoot the floor to launch, shoot behind you to rocket forward</td></tr>
+        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb). Big guns have RECOIL that adds to your speed: shoot the floor to launch, shoot behind you to rocket forward</td></tr>
         <tr><td>Grips</td><td>Catch projectiles · grab stuff · make a fist (swing = punch)</td></tr>
         <tr><td>Swing open hand</td><td>Swat projectiles back</td></tr>
         <tr><td>Left trigger</td><td>Open hand = BLOCK · with fist = charge punch · (DUAL WIELD on: fires your left gun)</td></tr>
         <tr><td>ARM SHOT</td><td>Full fist (grip + trigger) and punch HARD: your fist rockets off on a stretchy arm. Any bullet it touches is STOPPED and the bullet menu opens. Hits enemies too.</td></tr>
         <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
-        <tr><td>GUNS</td><td>All 5 always in your inventory, ammo refills itself. SHOTGUN (aim at the floor = shotgun jump) · SNIPER (ricochets) · ROCKET (shoot your feet = rocket jump) · GRAPPLE (hold trigger: hook walls, yank enemies)</td></tr>
+        <tr><td>GUNS</td><td>All 9 always in your inventory, ammo refills itself. SHOTGUN (aim at the floor = shotgun jump) · SNIPER (ricochets) · ROCKET (shoot your feet = rocket jump) · GRAPPLE (hold trigger: hook walls, yank enemies)</td></tr>
         <tr><td>SELECTION SCREEN</td><td>You start in the lobby: point a hand + trigger to pick a fighter (6, each with a special) and a map, then hit PLAY. Hold Y in game to come back</td></tr>
-        <tr><td>MODES</td><td>Pick on the menu screen: FREE PLAY · STOCK BRAWL (3 lives vs a CPU) · TARGET SMASH (break them all, timed) · RING RUSH (fly the ring course, timed). Best times are saved per map</td></tr>
+        <tr><td>MODES</td><td>Pick on the menu screen: FREE PLAY · STOCK BRAWL (3 lives vs a CPU) · TARGET SMASH (break them all, timed) · RING RUSH (fly the ring course, timed) · GRAND PRIX (3 laps vs 3 rivals + the ghost of your best run) · SPIRE SIEGE (2 / 4 / 8 teams). Best times are saved per map</td></tr>
+        <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Every block can be blown up: blast out a level and everything above it falls. Smash every enemy core to win. If your core is gone, your next KO (void, or 150%+ damage) knocks you out. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
+        <tr><td>GRIND RAILS</td><td>Land on any glowing rail and you lock on and grind. Downhill = free speed, you keep all your momentum, hold dash to rail-boost, fire a big gun backwards to rail-rocket, jump to launch off with a bonus, click slide to drop off</td></tr>
+        <tr><td>MOMENTUM</td><td>BOOST PADS (glowing arrows on the floor) · SPEED GATES (floating hoops, x1.3 speed) · CHAIN HOPS (jump the instant you land and you keep all your speed, plus a bit more each hop) · RAMMING (hit someone at 17+ m/s and you plough through them)</td></tr>
+        <tr><td>EVENTS</td><td>In Free Play, Brawl and Siege, every 30-45 s something hits the whole map for 15 s: MOON BOUNCE · HYPERSPEED · GREASE FIRE · BOUNCE HOUSE · INFINITE NITRO · RECOIL x3 · METEOR SHOWER. Toggle on the menu screen</td></tr>
         <tr><td>NEW GUNS</td><td>BOUNCER (balls get faster + harder every bounce) · BOOMERANG (curves out, slices through, comes back) · VORTEX (black hole: sucks everything in, then bursts)</td></tr>
         <tr><td>BULLET TIME</td><td>When Overdrive fills up, the world slows to 35% for a second. You don't.</td></tr>
         <tr><td>MUSIC</td><td>Every map has its own song (made live in code). Toggle it on the menu screen</td></tr>
@@ -72,7 +76,7 @@
         <tr><td>Space Shift C</td><td>Jump, sprint, slide</td></tr>
         <tr><td>E / Q</td><td>Dash / homing</td></tr>
         <tr><td>V / X</td><td>Glide (hold) / flip</td></tr>
-        <tr><td>K</td><td>Next character · hold E = boost · mouse wheel / 1-8 = switch gun · Esc or M = selection screen</td></tr>
+        <tr><td>K</td><td>Next character · hold E = boost · mouse wheel / 1-9 = switch gun · Esc or M = selection screen</td></tr>
         <tr><td>Z / H</td><td>Tag bullet under crosshair / ARM SHOT. Bullet menu: keys 1-9, or wheel + click</td></tr>
         <tr><td>LMB</td><td>Fire / pick in the selection screen</td></tr>
         <tr><td>RMB hold</td><td>Left hand reach + grip (catch/grab)</td></tr>
@@ -87,6 +91,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12150601"></script>
+<script type="module" src="js/main.js?v=12150602"></script>
 </body>
 </html>

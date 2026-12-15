@@ -6,11 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150601';
-import { applySky } from './sky.js?v=12150601';
-import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150602';
+import { applySky } from './sky.js?v=12150602';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12150602';
+import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
+  makeRail, boostPad, speedGate, gates } from './world.js?v=12150602';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -18,11 +20,17 @@ export const MAPS = [
   { id: 'city', name: 'INSOMNIA HEIGHTS', blurb: '168 wall-run towers · midnight', sky: 'night', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
   { id: 'volcano', name: 'MAGMA MOSH PIT', blurb: 'lava yeets you · basalt forest', sky: 'inferno', spawn: [0, 6.1, 122], dummy: [0, 6.1, 136], fog: [120, 560] },
   { id: 'ice', name: 'BRAINFREEZE BAY', blurb: 'no brakes on ice · aurora', sky: 'aurora', spawn: [0, 0.25, 14], dummy: [0, 0.25, 3], fog: [150, 600], killY: -11 },
+  { id: 'rail', name: 'SPAGHETTI JUNCTION', blurb: 'grind-rail highway · race loop', sky: 'synth', spawn: [0, 0.1, 12], dummy: [0, 0.1, 2], fog: [180, 620], killY: -40 },
+  { id: 'spires', name: 'TOPPLE TOWERS', blurb: '8 breakable towers · siege', sky: 'sunset', spawn: [0, 2.5, 6], dummy: [0, 2.5, -4], fog: [160, 600] },
   { id: 'space', name: 'ZERO-G JUNKYARD', blurb: '35% gravity · asteroid field', sky: 'cosmos', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: null, grav: 0.35, killY: -140 },
 ];
 
 let root = null;
 export let currentMap = MAPS[0];
+// Maps with a hand-built race loop set this (array of Vector3 checkpoints, in order). Others get one generated.
+export let raceCourse = null;
+// TOPPLE TOWERS: per team { tower, color, spawn (Vector3 on the spawn floor), door (Vector3 outside the doorway) }
+export let spires = [];
 
 export function loadMap(id, scene) {
   const map = MAPS.find((m) => m.id === id) || MAPS[0];
@@ -32,18 +40,20 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists();
+  P.clearMap(); resetWorldLists(); resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
-  ENV.grav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
+  ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
   for (const b of bodies) dyn.add(b.mesh);
   for (const m of movers) dyn.add(m.obj);
   for (const t of trampolines) dyn.add(t.vis);
+  for (const g of gates) { dyn.add(g.ring); dyn.add(g.inner); }
+  for (const m of blockMeshes) dyn.add(m);
   for (const h of homingTargets) if (h.kind === 'bounce' && h.ref) dyn.add(h.ref);
   bakeStatic(root, (o) => dyn.has(o));
   scene.fog = map.fog ? new THREE.Fog(sky.horizon, map.fog[0], map.fog[1]) : null;
@@ -116,6 +126,13 @@ function buildSky(scene) {
     const back = new THREE.Vector3(B.x - dir.x * (B.r - 2.2), B.y, B.z - dir.z * (B.r - 2.2));
     if (i % 2 === 1) launchPad(scene, back, A.top.clone().addScaledVector(dir, A.r * 0.3), 6 + gap * 0.08);
 
+    if (i % 4 === 3) { // grind rail alongside the pad: drops under, swoops up
+      const side = new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(3);
+      const ra = new THREE.Vector3(A.x + dir.x * (A.r - 0.6), A.y + 0.7, A.z + dir.z * (A.r - 0.6)).add(side);
+      const rb = new THREE.Vector3(B.x - dir.x * (B.r - 0.6), B.y + 0.7, B.z - dir.z * (B.r - 0.6)).add(side);
+      const rm = ra.clone().lerp(rb, 0.5).setY(Math.min(ra.y, rb.y) - 7);
+      makeRail(scene, [ra, ra.clone().lerp(rm, 0.5).setY(ra.y - 3), rm, rb.clone().lerp(rm, 0.5).setY(rb.y - 2), rb]);
+    }
     const mid = new THREE.Vector3((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2);
     if (i % 3 === 1) {
       // axis-aligned wall-run wall alongside the gap, offset to one side
@@ -220,6 +237,17 @@ function buildCity(scene) {
       P.addBox(min, max);
     }
   }
+  // grind rails strung between the tallest towers: sag in the middle, so you drop in fast and climb out
+  { const tt = [...tops].sort((a, b) => b.y - a.y).slice(0, 26);
+    let made = 0;
+    for (let i = 0; i < tt.length && made < 14; i++) for (let j = i + 1; j < tt.length && made < 14; j++) {
+      const A = tt[i], B = tt[j], d = Math.hypot(A.x - B.x, A.z - B.z);
+      if (d < 40 || d > 95 || R() < 0.6) continue;
+      const a = new THREE.Vector3(A.x, A.y + 0.7, A.z), b = new THREE.Vector3(B.x, B.y + 0.7, B.z);
+      const m = a.clone().lerp(b, 0.5); m.y = Math.min(a.y, b.y) - d * 0.12;
+      makeRail(scene, [a, a.clone().lerp(m, 0.5).setY((a.y + m.y) / 2 - 1), m, b.clone().lerp(m, 0.5).setY((b.y + m.y) / 2 - 1), b]); made++;
+      if (made % 3 === 0) speedGate(scene, m.clone().setY(m.y + 1.2), b.clone().sub(a));
+    } }
   // bumper chains up the tallest towers, and floating anchors over the streets
   const tall = [...tops].sort((a, b) => b.y - a.y).slice(0, 12);
   for (const t of tall) bumperChain(scene, [0, 1, 2].map((k) => [t.x + t.w / 2 + 3, t.y * (0.35 + k * 0.25), t.z]));
@@ -540,4 +568,109 @@ function buildSpace(scene) {
     launchPad(scene, new THREE.Vector3(fx, fy, fz), new THREE.Vector3(tx, 47, tz), 14);
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; bumperChain(scene, [0.25, 0.5, 0.75].map((t) => [Math.cos(a) * (30 + t * 130), 10 + t * 30 + Math.sin(t * Math.PI) * 10, Math.sin(a) * (30 + t * 130)])); }
   for (let i = 0; i < 22; i++) { const a = i * 0.29, r = 70 + (i % 5) * 35; anchorRock(scene, new THREE.Vector3(Math.cos(a) * r, -10 + (i % 6) * 18, Math.sin(a) * r)); }
+}
+
+// ------------------------------------------------------------ SPAGHETTI JUNCTION
+// A ~300 m highway interchange at synthwave dusk, built for speed. Ten stations on stilts ring a central hub; the
+// "roads" between them are GRIND RAILS that dip and climb (downhill = free speed). Every station has a boost pad
+// aimed at the next one, speed gates hang over the rails, launch pads give you a shortcut over the odd gaps, and a
+// 60 m corkscrew rail spirals down the hub tower. The stations are the GRAND PRIX checkpoints.
+function buildRail(scene) {
+  const R = rng(4242);
+  const CONC = 0x463a66, TOP = 0x8a5cff, HUB = 0x2ee6c8;
+  // hub + tower
+  island(scene, 0, 0, 0, 18, HUB);
+  column(scene, 0, -6, 3.2, 0, 52, 0xff3fa4, { cap: 0xffe14d, wallrun: true });
+  P.addCyl(0, -6, 5, 51.4, 52); { const m = mesh(GEO.cyl, 0xffe14d, { parent: scene }); m.scale.set(10, 0.6, 10); m.position.set(0, 51.7, -6); }
+  launchPad(scene, new THREE.Vector3(6, 0, 4), new THREE.Vector3(0, 52, -6), 6);
+  // corkscrew: from the tower top, 3.2 turns down to the hub edge
+  const helix = [];
+  for (let i = 0; i <= 40; i++) { const u = i / 40, a = u * Math.PI * 2 * 3.2, rr = 7 + u * 6; helix.push([Math.cos(a) * rr, 52.6 - u * 51.6, -6 + Math.sin(a) * rr]); }
+  makeRail(scene, helix, 0xffe14d, { posts: false });
+  for (let i = 0; i < 6; i++) makeBody(scene, 'crate', new THREE.Vector3(-8 + i * 1.2, 0.36, 8), 0.7, C.crate, { mass: 6 });
+
+  // stations around the loop
+  const N = 10, st = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2 + Math.PI / 2;
+    const rad = 125 + Math.sin(i * 1.9) * 22, y = Math.round(14 + Math.sin(i * 2.1 + 0.6) * 13);
+    const x = Math.cos(a) * rad, z = Math.sin(a) * rad;
+    const isl = island(scene, x, y, z, 7.5, TOP);
+    column(scene, x, z, 2, -45, y - 1.2, CONC, { wallrun: true });
+    st.push(isl);
+  }
+  // reverse so the loop runs counter-clockwise when you look down from the hub (purely aesthetic)
+  for (let i = 0; i < N; i++) {
+    const A = st[i], B = st[(i + 1) % N];
+    const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z); const gap = dir.length(); dir.normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const from = new THREE.Vector3(A.x + dir.x * (A.r - 0.4), A.y + 0.7, A.z + dir.z * (A.r - 0.4));
+    const to = new THREE.Vector3(B.x - dir.x * (B.r - 0.4), B.y + 0.7, B.z - dir.z * (B.r - 0.4));
+    // main rail: dips (or humps) between stations, with a lazy S-bend
+    const dip = i % 3 === 0 ? 10 : -14, wig = (R() - 0.5) * 18;
+    const p1 = from.clone().lerp(to, 0.3).addScaledVector(side, wig).setY(from.y * 0.7 + to.y * 0.3 + dip * 0.8);
+    const p2 = from.clone().lerp(to, 0.7).addScaledVector(side, -wig).setY(from.y * 0.3 + to.y * 0.7 + dip * 0.8);
+    makeRail(scene, [from, p1, p2, to]);
+    // a second, twistier parallel rail on every other gap (overtake lane)
+    if (i % 2 === 1) {
+      const f2 = from.clone().addScaledVector(side, 3.2), t2 = to.clone().addScaledVector(side, 3.2);
+      makeRail(scene, [f2, f2.clone().lerp(t2, 0.25).addScaledVector(side, 9).setY(f2.y + 8), f2.clone().lerp(t2, 0.5).setY(Math.min(f2.y, t2.y) - 6),
+        f2.clone().lerp(t2, 0.75).addScaledVector(side, -6).setY(t2.y + 7), t2]);
+    }
+    // speed gate hanging over the rail's middle
+    if (i % 2 === 0) speedGate(scene, p1.clone().lerp(p2, 0.5).setY((p1.y + p2.y) / 2 + 1.2), p2.clone().sub(p1));
+    // boost pad on the station, aimed down the rail
+    boostPad(scene, new THREE.Vector3(A.x - dir.x * 2.5, A.y, A.z - dir.z * 2.5), dir, { speed: 26 });
+    // launch-pad shortcut on some gaps
+    if (i % 3 === 2) launchPad(scene, new THREE.Vector3(A.x - side.x * 4, A.y, A.z - side.z * 4), B.top.clone().addScaledVector(dir, -2), 10 + gap * 0.06);
+  }
+  // spokes: rails from the hub out to every other station (and a pad back from the rest)
+  for (let i = 0; i < N; i++) {
+    const S = st[i], d = new THREE.Vector3(S.x, 0, S.z).normalize();
+    if (i % 2 === 0) {
+      const a = d.clone().multiplyScalar(16.5).setY(0.7), b = new THREE.Vector3(S.x - d.x * 7, S.y + 0.7, S.z - d.z * 7);
+      const mid = a.clone().lerp(b, 0.5).setY(Math.max(a.y, b.y) + 12);
+      makeRail(scene, [a, a.clone().lerp(mid, 0.5).setY(a.y + 5), mid, b]);
+    } else launchPad(scene, new THREE.Vector3(S.x - d.x * 4, S.y, S.z - d.z * 4), new THREE.Vector3(d.x * 9, 0, d.z * 9), 14);
+  }
+  // hub boost ring: pads pointing out to the spokes
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.4; boostPad(scene, new THREE.Vector3(Math.cos(a) * 11, 0, Math.sin(a) * 11), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), { speed: 24 }); }
+  // floating anchors + bumpers between stations, for homing tech
+  for (let i = 0; i < N; i += 2) { const A = st[i], B = st[(i + 1) % N];
+    bumperChain(scene, [[(A.x + B.x) / 2, Math.max(A.y, B.y) + 16, (A.z + B.z) / 2]]); }
+  sign(scene, 'GRIND = LAND ON A RAIL · JUMP OFF FOR A BOOST', new THREE.Vector3(0, 4.5, -2), '#ffe14d', 1.0);
+  raceCourse = st.map((s) => s.top.clone().setY(s.y + 2.2));
+  seaAndClouds(scene, 2000, 300, { sea: 0x2a0a4e, cloud: 0x7a3aa8 });
+}
+
+// ------------------------------------------------------------ TOPPLE TOWERS
+// Eight team-coloured towers hanging over the void in a ring round a central island, each joined to it by a
+// block bridge. EVERYTHING you can see that's made of blocks can be blown apart: blast out a level's walls and the
+// top of the tower comes crashing down. Each tower has its team's spawn core on the first floor (SPIRE SIEGE).
+function buildSpires(scene) {
+  const SIZE = 2.4, CELLS = 4, W = SIZE * CELLS, RAD = 62;
+  island(scene, 0, 2.4, 0, 14, 0xd8c8a8);
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 2.4, 0), C.tramp, { launchSpeed: 26 });
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-4 + i * 1.2, 2.8, 6), 0.7, C.crate, { mass: 6 });
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8, cx = Math.cos(a) * RAD, cz = Math.sin(a) * RAD;
+    const face = Math.abs(cx) > Math.abs(cz) ? (cx > 0 ? 'x-' : 'x+') : (cz > 0 ? 'z-' : 'z+');
+    const nrm = new THREE.Vector3(face === 'x+' ? 1 : face === 'x-' ? -1 : 0, 0, face === 'z+' ? 1 : face === 'z-' ? -1 : 0);
+    const origin = new THREE.Vector3(cx - W / 2, 0, cz - W / 2);
+    const t = buildTower(scene, i, origin, TEAM_COLORS[i], { cells: CELLS, levels: 12, size: SIZE, doorFace: face, floors: [4, 8] });
+    const door = new THREE.Vector3(cx, SIZE, cz).addScaledVector(nrm, W / 2 + 1);
+    const hubEdge = new THREE.Vector3(-cx, 0, -cz).normalize().multiplyScalar(-12.5).setY(2.4);
+    buildBridge(scene, 100 + i, 0xcfc4b0, door.clone().addScaledVector(nrm, -1.2).setY(2.4), hubEdge, { width: 2, size: 2 });
+    // jump pad on the hub up onto each roof (the roof is a great place to bomb from... and to get bombed)
+    const roof = new THREE.Vector3(cx, (12 + 1) * SIZE, cz);
+    launchPad(scene, new THREE.Vector3(-cx, 0, -cz).normalize().multiplyScalar(-9).setY(2.4), roof, 8);
+    spires.push({ tower: t, color: TEAM_COLORS[i], spawn: blockTop(t, 2, 4, 2), door, hubEnd: hubEdge.clone(), center: new THREE.Vector3(cx, 2.4, cz), angle: a });
+  }
+  // stepping stones between neighbouring towers
+  for (let i = 0; i < 8; i++) {
+    const a = ((i + 0.5) / 8) * Math.PI * 2 + Math.PI / 8;
+    island(scene, Math.cos(a) * 52, 9 + (i % 2) * 6, Math.sin(a) * 52, 3, 0xb9a888);
+  }
+  bumperChain(scene, [[0, 14, 0], [0, 22, 0]]);
+  seaAndClouds(scene, 2000, 260, { sea: 0x1b0f2e, cloud: 0xffa9c6, seaY: -70 });
 }

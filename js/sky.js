@@ -2,8 +2,8 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import { LIGHTS } from './world.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import { LIGHTS } from './world.js?v=12150602';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -30,6 +30,11 @@ export const SKIES = {
   aurora: {
     top: 0x020616, horizon: 0x1b5a74, bottom: 0x06202c, sun: { dir: [0.6, 0.18, 0.75], color: 0xdff6ff, size: 0.03, glow: 0.3, moon: true },
     stars: 1200, fx: 2, aurora: true, hemi: [0xcdf3ff, 0x3a4a6a, 1.25], light: [0xd2ecff, 1.7], cloud: 0x9fb8c8, sea: 0x0d3b52,
+  },
+  // synthwave dusk: magenta horizon, violet dome, a huge low sun, stars over a purple sea
+  synth: {
+    top: 0x12002e, horizon: 0xff3fa4, bottom: 0x2a0640, sun: { dir: [0, 0.12, -1], color: 0xffcf4d, size: 0.13, glow: 1.0 },
+    stars: 900, fx: 0, hemi: [0xffb8f0, 0x3a1060, 1.15], light: [0xffb0d8, 2.0], cloud: 0x7a3aa8, sea: 0x2a0a4e,
   },
   // deep space: black, purple nebula, a giant ringed planet, dust floating past
   cosmos: {

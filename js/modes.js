@@ -5,21 +5,34 @@
 //                  explosions all count). Clock's running. Best time per map is saved.
 //   RING RUSH    - fly through a chain of rings as fast as you can. A beam of light marks the next ring and an
 //                  arrow by your face points at it. Best time per map is saved.
+//   GRAND PRIX   - 3 laps of a checkpoint loop against 3 rival racers + the ghost of your best run (saved per map).
+//                  Rivals skate the course line at their own pace (and rubber-band a bit). Shoot or ram a rival to
+//                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
+//   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh, hex } from './gfx.js?v=12150601';
-import { fighters } from './combat.js?v=12150601';
-import { homingTargets, movers, ENV } from './world.js?v=12150601';
-import { impact } from './fx.js?v=12150601';
-import { play } from './sfx.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh, hex } from './gfx.js?v=12150602';
+import { fighters } from './combat.js?v=12150602';
+import { homingTargets, movers, ENV } from './world.js?v=12150602';
+import { impact } from './fx.js?v=12150602';
+import { play } from './sfx.js?v=12150602';
+import { raceCourse } from './maps.js?v=12150602';
+import { CHARS, buildFigure } from './characters.js?v=12150602';
+import { Siege } from './siege.js?v=12150602';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
   { id: 'targets', name: 'TARGET SMASH', desc: 'break every target, fast' },
   { id: 'rings', name: 'RING RUSH', desc: 'fly the ring course, fast' },
+  { id: 'race', name: 'GRAND PRIX', desc: '3 laps vs 3 rivals + your ghost' },
+  { id: 'siege', name: 'SPIRE SIEGE', desc: '4 teams · blow up enemy cores', teams: 4, map: 'spires' },
+  { id: 'siege8', name: 'SIEGE: 8 TEAMS', desc: 'every tower, total chaos', teams: 8, map: 'spires' },
+  { id: 'siege2', name: 'SIEGE: DUEL', desc: 'you vs one tower', teams: 2, map: 'spires' },
 ];
+const LAPS = 3;
+const ghostKey = (map) => `ricochet.ghost.race.${map}`;
 const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 const bestKey = (mode, map) => `ricochet.best.${mode}.${map}`;
 const getBest = (mode, map) => { try { const v = parseFloat(localStorage.getItem(bestKey(mode, map))); return isFinite(v) ? v : null; } catch (e) { return null; } };
@@ -48,9 +61,11 @@ export class Modes {
     this.arrow = new THREE.Group(); scene.add(this.arrow); this.arrow.visible = false;
     const cone = mesh(GEO.cone, 0xffe14d, { parent: this.arrow, emissive: 0.8 }); cone.scale.set(0.05, 0.12, 0.05); cone.rotation.x = Math.PI / 2;
     this.lastStatus = '';
+    this.siege = new Siege(game, scene, this);
   }
 
   get dummyActive() { return this.mode === 'free' || this.mode === 'brawl'; }
+  get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
 
   // ---------------------------------------------------------------- lifecycle
@@ -64,6 +79,8 @@ export class Modes {
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
     if (mode === 'targets') this.spawnTargets();
     if (mode === 'rings') this.spawnRings();
+    if (mode === 'race') this.spawnRace();
+    if (this.isSiege) this.siege.start((GAME_MODES.find((m) => m.id === mode) || {}).teams || 4);
     this.status.visible = mode !== 'free';
     if (mode !== 'free') this.say('3', '#ffe14d', 0.8);
   }
@@ -71,7 +88,10 @@ export class Modes {
   stop() {
     for (const o of this.objs) this.scene.remove(o);
     for (const t of this.targets) { const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1); const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1); }
-    this.objs = []; this.targets = []; this.rings = [];
+    this.siege.stop();
+    for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
+    if (this.game.player) { this.game.player.team = 0; }
+    this.objs = []; this.targets = []; this.rings = []; this.rivals = []; this.course = null; this.ghost = null;
     this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d && !d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); }
@@ -162,6 +182,138 @@ export class Modes {
     });
   }
 
+  // ---------------------------------------------------------------- GRAND PRIX
+  spawnRace() {
+    const g = this.game, sp = g.player.spawn.clone();
+    let pts = raceCourse ? raceCourse.map((p) => p.clone()) : null;
+    if (!pts) {
+      // generated loop: spread spots, chained nearest-neighbour from the spawn, which closes back home
+      const raw = this.spots(this.bigMap() ? 9 : 6, this.bigMap() ? 30 : 9, this.bigMap() ? 160 : 28, 2.2);
+      pts = []; let cur = sp.clone(); const left = [...raw];
+      while (left.length) { left.sort((a, b) => a.distanceTo(cur) - b.distanceTo(cur)); cur = left.shift(); pts.push(cur); }
+      pts.push(sp.clone().setY(sp.y + 2.2));
+    } else {
+      // start at the station nearest your spawn
+      let k = 0, bd = Infinity; pts.forEach((p, i) => { const d = p.distanceTo(sp); if (d < bd) { bd = d; k = i; } });
+      pts = [...pts.slice(k + 1), ...pts.slice(0, k + 1)];
+    }
+    this.course = pts; this.gateIdx = 0; this.total = pts.length * LAPS;
+    pts.forEach((p, i) => {
+      const gr = new THREE.Group(); gr.position.copy(p); this.scene.add(gr); this.objs.push(gr);
+      const fin = i === pts.length - 1;
+      const r = mesh(GEO.ring, fin ? 0xffffff : 0x3ff2ff, { parent: gr, emissive: 0.9, outline: false }); r.scale.setScalar(9);
+      const beam = mesh(GEO.cyl, 0x3ff2ff, { parent: gr, outline: false }); beam.material = beam.material.clone(); beam.material.transparent = true; beam.material.opacity = 0.2; beam.material.depthWrite = false;
+      beam.scale.set(1, 90, 1); beam.position.y = 45;
+      const nx = pts[(i + 1) % pts.length]; gr.lookAt(nx.x, p.y, nx.z);
+      this.rings.push({ g: gr, r, beam, p, fin });
+    });
+    this.styleGates();
+    // path the rivals skate: spawn -> every gate, LAPS times
+    const path = [sp.clone().setY(sp.y + 1)]; for (let l = 0; l < LAPS; l++) for (const p of pts) path.push(p.clone());
+    const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + path[i].distanceTo(path[i - 1]));
+    this.rpath = { path, cum, len: cum[cum.length - 1] };
+    const lapLen = this.rpath.len / LAPS;
+    const pool = CHARS.filter((c) => c.id !== g.player.char.id).sort(() => Math.random() - 0.5);
+    this.rivals = [0, 1, 2].map((i) => {
+      const fig = buildFigure(pool[i % pool.length]); this.scene.add(fig); this.objs.push(fig);
+      // pace: a lap in ~ lapLen / speed seconds; the three are slow / medium / fast
+      const r = { fig, s: 0, base: [15, 18.5, 22][i] * Math.min(1.25, Math.max(0.8, lapLen / 600)), stunT: 0, done: false, finishT: 0, name: pool[i % pool.length].name,
+        team: 3, damage: 0, ringOuts: 0, radius: 0.4, height: 1.8, weight: 1, pos: new THREE.Vector3().copy(sp) };
+      r.feet = () => r.pos; r.knockback = () => {}; r.center = (o) => o.copy(r.pos).setY(r.pos.y + 0.9);
+      r.hit = () => { if (this.game.now > r.stunT) { r.stunT = this.game.now + 1.1; impact(r.pos.clone().setY(r.pos.y + 1.5), 0xffe14d, 'SPUN OUT!', 1); play('punch', r.pos, 0.8); } };
+      fighters.push(r);
+      return r;
+    });
+    // your ghost
+    this.ghostRec = []; this.ghostT = 0;
+    try { const raw = localStorage.getItem(ghostKey(this.map)); if (raw) { const o = JSON.parse(raw); if (o && o.pts && o.pts.length > 6) this.ghost = o; } } catch (e) {}
+    if (this.ghost) {
+      const gm = buildFigure(g.player.char); gm.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.35; o.material.depthWrite = false; } });
+      this.scene.add(gm); this.objs.push(gm); this.ghostFig = gm;
+    }
+  }
+  styleGates() {
+    const n = this.course.length, cur = this.gateIdx % n;
+    this.rings.forEach((R, i) => {
+      const isCur = i === cur, next = i === (cur + 1) % n;
+      R.beam.visible = isCur; R.r.scale.setScalar(isCur ? 9 : 7);
+      R.r.material.color.set(isCur ? 0xffe14d : next ? 0xff9a3a : R.fin ? 0xffffff : 0x6a5ad8);
+    });
+  }
+  rivalPoint(s, out) {
+    const { path, cum } = this.rpath; s = Math.min(s, this.rpath.len);
+    let i = 1; while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = path[i - 1], b = path[i], seg = cum[i] - cum[i - 1] || 1, u = (s - cum[i - 1]) / seg;
+    out.copy(a).lerp(b, u); out.y += Math.sin(u * Math.PI) * Math.min(14, seg * 0.12) - 2.2; // they leap between gates
+    return { a, b, i };
+  }
+  /** Your progress along the rival path (metres), comparable with rival.s */
+  playerProgress() {
+    const { path, cum } = this.rpath, k = Math.min(this.gateIdx + 1, path.length - 1);
+    return cum[k] - Math.min(path[k].distanceTo(this.game.player.pos), cum[k] - cum[k - 1]);
+  }
+  tickRace(dt, now) {
+    const g = this.game, pl = g.player, n = this.course.length;
+    const R = this.rings[this.gateIdx % n];
+    for (const r of this.rings) r.r.rotation.z += dt;
+    if (this.phase === 'live' && this.gateIdx < this.total && pl.center(new THREE.Vector3()).distanceTo(R.p) < 5) {
+      this.gateIdx++; play('catch', R.p, 1);
+      const lap = Math.floor(this.gateIdx / n);
+      impact(R.p, 0xffe14d, this.gateIdx >= this.total ? 'FINISH!' : this.gateIdx % n === 0 ? `LAP ${lap + 1}!` : `${this.gateIdx % n}/${n}`, 1.3);
+      if (this.gateIdx % n === 0 && this.gateIdx < this.total) this.say(lap + 1 === LAPS ? 'FINAL LAP' : `LAP ${lap + 1}`, '#3ff2ff', 1.2);
+      g.overdrive.register('trick'); pl.addBoost(20);
+      this.styleGates();
+      if (this.gateIdx >= this.total) this.finishRace();
+    }
+    // rivals
+    const me = this.playerProgress(), tmp = new THREE.Vector3();
+    for (const r of this.rivals) {
+      if (this.phase === 'live' && !r.done && now > r.stunT) {
+        const gap = r.s - me; // rubber band: ease off when way ahead, push when way behind
+        const k = gap > 80 ? 0.82 : gap < -80 ? 1.18 : 1;
+        r.s += r.base * k * dt;
+        if (r.s >= this.rpath.len) { r.done = true; r.finishT = this.t; impact(r.pos.clone().setY(r.pos.y + 2), 0xff5fa8, r.name + ' FINISHED', 1.3); }
+      }
+      const seg = this.rivalPoint(r.s, r.pos);
+      r.fig.position.copy(r.pos);
+      tmp.copy(seg.b).sub(seg.a); r.fig.rotation.y = Math.atan2(-tmp.x, -tmp.z) + (now < r.stunT ? now * 20 : 0);
+    }
+    // ghost: record yours (10 Hz), play back your best
+    if (this.phase === 'live') {
+      this.ghostT += dt;
+      if (this.ghostT >= 0.1) { this.ghostT -= 0.1; this.ghostRec.push(Math.round(pl.pos.x * 10), Math.round(pl.pos.y * 10), Math.round(pl.pos.z * 10)); }
+      if (this.ghostFig && this.ghost) {
+        const f = this.t / 0.1, i = Math.floor(f), P = this.ghost.pts, N = P.length / 3;
+        const a = Math.min(i, N - 1), b = Math.min(i + 1, N - 1), u = f - i;
+        this.ghostFig.position.set((P[a * 3] + (P[b * 3] - P[a * 3]) * u) / 10, (P[a * 3 + 1] + (P[b * 3 + 1] - P[a * 3 + 1]) * u) / 10, (P[a * 3 + 2] + (P[b * 3 + 2] - P[a * 3 + 2]) * u) / 10);
+      }
+    }
+    this.point(this.gateIdx < this.total ? R.p : null);
+  }
+  racePlace() {
+    const me = this.phase === 'done' && this.gateIdx >= this.total ? Infinity : this.playerProgress();
+    let ahead = 0;
+    for (const r of this.rivals) if (r.done ? !(this.gateIdx >= this.total) || r.finishT < this.t : r.s > me) ahead++;
+    return ahead + 1;
+  }
+  finishRace() {
+    const place = this.racePlace();
+    const best = getBest('race', this.map), nb = best === null || this.t < best;
+    if (nb) { setBest('race', this.map, this.t); try { localStorage.setItem(ghostKey(this.map), JSON.stringify({ pts: this.ghostRec })); } catch (e) {} }
+    this.phase = 'done'; this.doneAt = this.game.now + 5.5;
+    const ord = ['1ST!', '2ND', '3RD', '4TH'][place - 1] || place + 'TH';
+    this.say(ord, place === 1 ? '#ffe14d' : '#ffffff', 5.4, `${fmt(this.t)}${nb ? ' · NEW BEST (ghost saved)' : ' · best ' + fmt(best)}`);
+    play(place === 1 ? 'overdrive' : 'ringout', null, 1); this.game.bulletTime(1.2);
+  }
+
+  endSiege(win) {
+    if (this.phase === 'done') return;
+    this.phase = 'done'; this.doneAt = this.game.now + 6;
+    this.say(win ? 'TOWERS TOPPLED' : 'YOUR SPIRE FELL', win ? '#4dff66' : '#ff4d4d', 5.8, win ? `you win · ${fmt(this.t)}` : 'run it back');
+    play(win ? 'overdrive' : 'ringout', null, 1); this.game.bulletTime(1.6);
+    if (win) { const b = getBest(this.mode, this.map); if (b === null || this.t < b) setBest(this.mode, this.map, this.t); }
+  }
+
   // ---------------------------------------------------------------- per frame
   tick(dt, now) {
     const g = this.game;
@@ -175,6 +327,8 @@ export class Modes {
     if (this.phase === 'done' && now > this.doneAt) { this.stop(); g.enterLobby(); return; }
 
     if (this.mode === 'brawl') this.tickBrawl(now);
+    if (this.mode === 'race' && this.course) this.tickRace(dt, now);
+    if (this.isSiege) this.siege.tick(dt, now);
     if (this.mode === 'targets') {
       for (const t of this.targets) if (!t.broken) { t.g.rotation.y += dt * 1.5; t.g.position.y += Math.sin(now * 2 + t.g.position.x) * 0.004; }
       // touching a target also smashes it (body slam!)
@@ -253,6 +407,8 @@ export class Modes {
       txt = `YOU ${Math.round(g.player.damage)}% ${lives(pk)}   ${fmt(this.t)}   ${lives(ck)} ${Math.round(g.dummy.damage)}% ${g.dummy.char ? g.dummy.char.name : 'CPU'}`;
     } else if (this.mode === 'targets') txt = `TARGETS ${this.targets.filter((t) => t.broken).length}/${this.total}   ${fmt(this.t)}   ${bestText('targets', this.map)}`;
     else if (this.mode === 'rings') txt = `RING ${Math.min(this.ringIdx + 1, this.total)}/${this.total}   ${fmt(this.t)}   ${bestText('rings', this.map)}`;
+    else if (this.mode === 'race' && this.course) { const n = this.course.length; txt = `LAP ${Math.min(LAPS, Math.floor(this.gateIdx / n) + 1)}/${LAPS}  CP ${this.gateIdx % n}/${n}  POS ${this.racePlace()}/4  ${fmt(this.t)}  ${bestText('race', this.map)}`; }
+    else if (this.isSiege) txt = `${fmt(this.t)}   ${this.siege.statusText()}`;
     if (txt === this.lastStatus) return;
     this.lastStatus = txt;
     const x = this.sc.getContext('2d');

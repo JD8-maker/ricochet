@@ -1,19 +1,22 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh } from './gfx.js?v=12150601';
-import { impact } from './fx.js?v=12150601';
-import { play } from './sfx.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh } from './gfx.js?v=12150602';
+import { impact } from './fx.js?v=12150602';
+import { play } from './sfx.js?v=12150602';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
 //   grav  gravity multiplier for everyone (ZERO-G JUNKYARD = 0.35)     killY  fall below this = ring out
-export const ENV = { grav: 1, killY: KILL_Y };
+//   slick/bouncy/turbo/recoilMul/speedMul  toggled by random match EVENTS (events.js)
+export const ENV = { grav: 1, baseGrav: 1, killY: KILL_Y, slick: false, bouncy: false, turbo: false, recoilMul: 1, speedMul: 1 };
 export const LIGHTS = { hemi: null, sun: null };
 export const homingTargets = [];   // { kind, point(out), range, bounceUp, arriveRadius, ref, owner }
 export const bodies = [];          // physics props
 export const movers = [];
 export const trampolines = [];
+export const rails = [];           // grind rails: { pts, cum, len, min, max }
+export const gates = [];           // speed gates: { pos, n, r, ring, readyAt }
 export const PLAYER_SPAWN = new THREE.Vector3(0, 0.1, 8);
 export const DUMMY_SPAWN = new THREE.Vector3(0, 0.1, -5);
 
@@ -156,7 +159,7 @@ export function buildLights(scene) {
 
 /** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
 export function resetWorldLists() {
-  bodies.length = 0; movers.length = 0; trampolines.length = 0;
+  bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; gates.length = 0;
   for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile') homingTargets.splice(i, 1);
 }
 
@@ -255,6 +258,13 @@ export function buildPark(scene) {
   chain([[0, 5, -11], [0, 9, -16]]);
   chain([[-11, 5, 0], [-15, 8, 3]]);
   chain([[6, 11, 6], [3, 13, 15]]);
+  // grind rail: from the high platform, swooping round and down to the east platform (free speed)
+  makeRail(scene, [[3.5, 9.7, -21], [12, 8, -20], [20, 5, -14], [25, 3, -8], [24.6, 1.5, -4.5], [23.6, 1.2, -1.2]], 0xff3fa4);
+  // and a rail ring around the island rim, a lap for practising
+  { const ring = []; for (let i = 0; i <= 28; i++) { const a = (i / 28) * Math.PI * 2 * 0.8 + 2.2; ring.push([Math.cos(a) * 13.5, 1.1 + Math.sin(i * 0.45) * 0.9, Math.sin(a) * 13.5]); }
+    makeRail(scene, ring, 0x3ff2ff, { posts: false }); }
+  boostPad(scene, new THREE.Vector3(2, 0, 4), new THREE.Vector3(1, 0, -0.6), { speed: 24 });
+  speedGate(scene, new THREE.Vector3(16, 4.2, -12), new THREE.Vector3(0.4, -0.3, 1));
 
   seaAndClouds(scene);
 }
@@ -268,10 +278,94 @@ export function updateWorld(dt, now) {
     _m.copy(mv.obj.position).sub(_prev);
     for (const c of mv.cols) P.translateCollider(c, _m, dt);
   }
+  for (const g of gates) { g.ring.rotation.z += dt * 2; g.inner.rotation.z -= dt * 3; }
   for (const t of trampolines) {
     if (t.squash >= 1) continue;
     t.squash = Math.min(1, t.squash + dt / 0.35);
     const s = Math.sin(t.squash * Math.PI * 3) * (1 - t.squash) * 0.5;
     t.vis.scale.set(2.4 * (1 + s * 0.4), 0.3 * (1 - s), 2.4 * (1 + s * 0.4));
   }
+}
+
+// ------------------------------------------------------------ GRIND RAILS
+// A rail is a smooth curve through control points. Land on it (feet within ~0.85 m, coming from above) and you lock on
+// and grind: gravity along the rail speeds you up downhill, the rail itself pushes you, and you keep ALL your speed.
+// Jump to launch off with a bonus. No collider: rails are pure logic + a tube mesh.
+const RAIL_COLORS = [0xff3fa4, 0x3ff2ff, 0xffe14d, 0x7dff5a, 0xb07dff];
+export function makeRail(scene, ctrl, color = RAIL_COLORS[rails.length % RAIL_COLORS.length], { posts = true } = {}) {
+  const curve = new THREE.CatmullRomCurve3(ctrl.map((p) => (p.isVector3 ? p.clone() : new THREE.Vector3(...p))));
+  const len0 = curve.getLength(), n = Math.max(4, Math.ceil(len0 / 1.2));
+  const pts = curve.getSpacedPoints(n), cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const min = new THREE.Vector3(Infinity, Infinity, Infinity), max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+  for (const p of pts) { min.min(p); max.max(p); }
+  min.subScalar(1.2); max.addScalar(1.2);
+  const tube = mesh(new THREE.TubeGeometry(curve, n * 2, 0.13, 6, false), color, { parent: scene, emissive: 0.55 });
+  tube.userData.rail = true;
+  if (posts) for (let i = 0; i < pts.length; i += 12) { // skinny supports hanging down, purely visual
+    const p = pts[i]; const post = mesh(GEO.box, 0x2a2140, { parent: scene, outline: false });
+    post.scale.set(0.12, 1.4, 0.12); post.position.set(p.x, p.y - 0.75, p.z);
+  }
+  const r = { pts, cum, len: cum[cum.length - 1], min, max, color };
+  rails.push(r);
+  return r;
+}
+/** Position on a rail at arc length s (clamped). */
+export function railPoint(r, s, out) {
+  s = Math.max(0, Math.min(r.len, s));
+  let lo = 0, hi = r.cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+  const seg = r.cum[hi] - r.cum[lo] || 1;
+  return out.copy(r.pts[lo]).lerp(r.pts[hi], (s - r.cum[lo]) / seg);
+}
+export function railTangent(r, s, out) {
+  s = Math.max(0, Math.min(r.len, s));
+  let lo = 0, hi = r.cum.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (r.cum[m] <= s) lo = m; else hi = m; }
+  return out.copy(r.pts[hi]).sub(r.pts[lo]).normalize();
+}
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3(), _rc = new THREE.Vector3();
+/** Nearest rail point to p within maxD: { rail, s, point, dist } or null. */
+export function nearestRail(p, maxD, skip = null) {
+  let best = null, bestD = maxD;
+  for (const r of rails) {
+    if (r === skip) continue;
+    if (p.x < r.min.x || p.x > r.max.x || p.y < r.min.y || p.y > r.max.y || p.z < r.min.z || p.z > r.max.z) continue;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i], b = r.pts[i + 1];
+      _ra.copy(b).sub(a); const L2 = _ra.lengthSq();
+      const t = L2 > 0 ? Math.max(0, Math.min(1, _rb.copy(p).sub(a).dot(_ra) / L2)) : 0;
+      _rc.copy(a).addScaledVector(_ra, t);
+      const d = _rc.distanceTo(p);
+      if (d < bestD) { bestD = d; best = { rail: r, s: r.cum[i] + Math.sqrt(L2) * t, point: _rc.clone(), dist: d }; }
+    }
+  }
+  return best;
+}
+
+// ------------------------------------------------------------ BOOST PADS + SPEED GATES
+// Boost pad: a glowing strip on the floor. Touch it and your ground speed jumps to at least `speed` along its arrows
+// (or +8 on top of whatever you already had, whichever is more). Stacks with everything.
+export function boostPad(scene, pos, dir, { speed = 30, w = 3, l = 5 } = {}) {
+  const d = dir.clone().setY(0).normalize();
+  const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = Math.atan2(d.x, d.z); scene.add(g);
+  const base = mesh(GEO.box, 0x1a1030, { parent: g, outline: false }); base.scale.set(w, 0.1, l); base.position.y = 0.05;
+  for (let i = 0; i < 3; i++) for (const s of [-1, 1]) {
+    const c = mesh(GEO.box, 0x3ff2ff, { parent: g, emissive: 0.9, outline: false });
+    c.scale.set(w * 0.5, 0.04, 0.35); c.position.set(s * w * 0.22, 0.12, -l * 0.3 + i * l * 0.3); c.rotation.y = s * 0.6;
+  }
+  // axis-aligned collider covering the (possibly rotated) strip: slightly smaller so the edges don't trip you
+  const hx = Math.abs(d.z) * w * 0.5 + Math.abs(d.x) * l * 0.5, hz = Math.abs(d.x) * w * 0.5 + Math.abs(d.z) * l * 0.5;
+  const col = P.addBox(new THREE.Vector3(pos.x - hx * 0.8, pos.y - 0.2, pos.z - hz * 0.8), new THREE.Vector3(pos.x + hx * 0.8, pos.y + 0.08, pos.z + hz * 0.8));
+  col.tags.boostpad = { dir: d, speed };
+  return col;
+}
+// Speed gate: a floating hoop. Fly through it and your speed gets multiplied (x1.3, capped at 80 m/s).
+export function speedGate(scene, pos, dir, r = 3.2) {
+  const n = dir.clone().normalize();
+  const ring = mesh(GEO.ring, 0x3ff2ff, { parent: scene, emissive: 0.9, outline: false });
+  ring.scale.setScalar(r * 2); ring.position.copy(pos); ring.lookAt(pos.clone().add(n));
+  const inner = mesh(GEO.ring, 0xff3fa4, { parent: scene, emissive: 0.9, outline: false });
+  inner.scale.setScalar(r * 1.6); inner.position.copy(pos); inner.lookAt(pos.clone().add(n));
+  gates.push({ pos: pos.clone(), n, r, ring, inner, readyAt: 0 });
 }

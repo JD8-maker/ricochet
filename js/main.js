@@ -1,28 +1,30 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150601';
-import { loadMap, MAPS } from './maps.js?v=12150601';
-import { Lobby } from './lobby.js?v=12150601';
-import { Player } from './player.js?v=12150601';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150601';
-import { Hand } from './hands.js?v=12150601';
-import { Tricks } from './tricks.js?v=12150601';
-import { Commander } from './command.js?v=12150601';
-import { CHARS } from './characters.js?v=12150601';
-import { updateSky } from './sky.js?v=12150601';
-import { ArmShot } from './armshot.js?v=12150601';
-import { drawLogo } from './logo.js?v=12150601';
-import { Music } from './music.js?v=12150601';
-import { Modes } from './modes.js?v=12150601';
-import { Weapons } from './weapons.js?v=12150601';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150601';
-import { Dummy, MODES } from './dummy.js?v=12150601';
-import { Body } from './body.js?v=12150601';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150601';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150601';
-import { initFx, updateFx, impact } from './fx.js?v=12150601';
-import { initAudio, play } from './sfx.js?v=12150601';
-import { GEO, mesh, setColor } from './gfx.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150602';
+import { Events } from './events.js?v=12150602';
+import { updateBlocks } from './blocks.js?v=12150602';
+import { loadMap, MAPS } from './maps.js?v=12150602';
+import { Lobby } from './lobby.js?v=12150602';
+import { Player } from './player.js?v=12150602';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150602';
+import { Hand } from './hands.js?v=12150602';
+import { Tricks } from './tricks.js?v=12150602';
+import { Commander } from './command.js?v=12150602';
+import { CHARS } from './characters.js?v=12150602';
+import { updateSky } from './sky.js?v=12150602';
+import { ArmShot } from './armshot.js?v=12150602';
+import { drawLogo } from './logo.js?v=12150602';
+import { Music } from './music.js?v=12150602';
+import { Modes, GAME_MODES } from './modes.js?v=12150602';
+import { Weapons } from './weapons.js?v=12150602';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150602';
+import { Dummy, MODES } from './dummy.js?v=12150602';
+import { Body } from './body.js?v=12150602';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150602';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150602';
+import { initFx, updateFx, impact } from './fx.js?v=12150602';
+import { initAudio, play } from './sfx.js?v=12150602';
+import { GEO, mesh, setColor } from './gfx.js?v=12150602';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -72,7 +74,7 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const SOUND = { grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
@@ -113,15 +115,19 @@ game.pickCharacter = pickCharacter;
 game.inLobby = true;
 const lobby = new Lobby(game, scene); game.lobby = lobby;
 const modes = new Modes(game, scene, camera); game.modes = modes;
+const events = new Events(game, modes); game.events = events;
 function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
 function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); }
 function enterLobby() {
-  modes.stop(); music.play('menu');
+  modes.stop(); events.reset(); music.play('menu');
   game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
   lobby.charId = player.char.id; lobby.refresh();
 }
 let loadedMap = 'park';
 game.startMatch = (mapId) => {
+  const gm = GAME_MODES.find((m) => m.id === (game.settings.mode || 'free'));
+  if (gm && gm.map) mapId = gm.map;   // SPIRE SIEGE always plays on TOPPLE TOWERS
+  events.reset();
   if (mapId !== loadedMap) { loadMap(mapId, scene); loadedMap = mapId; }
   const map = MAPS.find((m) => m.id === mapId);
   player.spawn.set(...map.spawn); dummy.spawn.set(...map.dummy);
@@ -129,6 +135,7 @@ game.startMatch = (mapId) => {
   clearProjectiles(); teleport(player.spawn); player.damage = 0;
   game.inLobby = false;
   modes.start(game.settings.mode || 'free', mapId); music.play(mapId);
+  if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
 game.enterLobby = enterLobby;
@@ -165,11 +172,44 @@ function stompWave() {
   for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
   impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', 1.4); play('ringout', c, 0.9);
 }
-player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (e === 'stomp') stompWave(); if (e === 'lava') impact(player.pos.clone(), 0xff7a1a, 'TOASTY!', 1.2); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+const MOMENTUM_WORDS = { gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff] };
+player.onEvent = (e) => {
+  if (MOMENTUM_WORDS[e]) { const [w, c] = MOMENTUM_WORDS[e]; impact(player.center(new THREE.Vector3()).add(player.vel.clone().setLength(2)), c, w, 0.9); }
+  if (e === 'hop' && player.hopChain >= 3) impact(player.pos.clone(), 0xffe14d, `HOP x${player.hopChain}`, 0.7);
+  if (e === 'grind') { left.pulse && left.pulse(0.4, 60); right.pulse && right.pulse(0.4, 60); }
+  overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (e === 'stomp') stompWave(); if (e === 'lava') impact(player.pos.clone(), 0xff7a1a, 'TOASTY!', 1.2); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
   if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
 };
+
+// ------------------------------------------------------------ momentum extras
+// RAM: hit anyone at 17+ m/s and you plough through them. Damage + knockback scale with your speed.
+const ramReady = new Map();
+function ram(now) {
+  if (game.inLobby) return;
+  const spd = player.vel.length(); if (spd < 17) return;
+  const c = player.center(new THREE.Vector3());
+  for (const f of fighters) {
+    if (f === player || f.team === player.team) continue;
+    const fc = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.5);
+    if (fc.distanceTo(c) > 1.1 + (f.radius || 0.4)) continue;
+    if ((ramReady.get(f) || 0) > now) continue;
+    ramReady.set(f, now + 0.6);
+    f.hit({ damage: spd * 0.45, base: spd * 0.55, growth: 8, dir: player.vel.clone().normalize(), point: fc, source: player });
+    player.vel.multiplyScalar(0.85);
+    impact(fc, 0xff3fa4, spd > 30 ? 'TRAIN WRECK!' : 'RAMMED!', 1.3);
+    overdrive.register('hit');
+  }
+}
+let sparkT = 0;
+function grindFx(dt, now) {
+  if (player.state !== 'grind') return;
+  sparkT -= dt;
+  if (sparkT <= 0) { sparkT = 0.11; impact(player.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.05, (Math.random() - 0.5) * 0.3)), player.railBoosting ? 0x3ff2ff : 0xffb03a, null, 0.22); }
+  if (vrOn()) { left.pulse && left.pulse(0.08 + Math.min(0.3, player.grindSpeed / 150), 20); }
+}
+const vrOn = () => renderer.xr.isPresenting;
 
 // ------------------------------------------------------------ comfort vignette (shell around the head)
 const vignetteMat = new THREE.ShaderMaterial({
@@ -202,10 +242,11 @@ function drawHud(now) {
     `SPD ${v.length().toFixed(1)}  H ${Math.hypot(v.x, v.z).toFixed(1)}  V ${v.y.toFixed(1)}`,
     `${pl.char.name}  JUMPS ${pl.airJumps + (pl.grounded ? 1 : 0)}/${pl.char.jumps}  DASH ${pl.airDashes}`,
     `L:${left.label()}  R:${right.label()}`,
-    `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  PROJ ${projectiles.length}`,
+    `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  ${pl.hopChain > 1 ? 'HOP x' + pl.hopChain : ''}${pl.state === 'grind' ? ' GRIND ' + pl.grindSpeed.toFixed(0) : ''}`,
+    events.active ? `EVENT: ${events.label(now)}` : `PROJ ${projectiles.length}`,
     `GUN ${weapons.slot + 1}:${weapons.current.toUpperCase()}  ${modes.mode === 'free' ? 'DUMMY ' + MODES[dummy.mode] : modes.name}`,
   ];
-  lines.forEach((l, i) => c.fillText(l, 18, 40 + i * 32));
+  lines.forEach((l, i) => c.fillText(l, 18, 34 + i * 29.5));
   // overdrive bar
   c.fillStyle = '#333'; c.fillRect(18, 262, 476, 22);
   c.fillStyle = overdrive.active ? '#ff661a' : '#4dff66'; c.fillRect(18, 262, 4.76 * overdrive.meter, 22);
@@ -326,10 +367,13 @@ function loop() {
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);
   if (!game.inLobby && modes.dummyActive) dummy.update(wdt, now);
+  updateBlocks(wdt, now);
   modes.tick(dt, now);
+  events.tick(dt, now);
+  ram(now); grindFx(dt, now);
   music.poke();
   const close = modes.mode === 'brawl' && (player.damage > 80 || dummy.damage > 80);
-  music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close ? 1 : modes.mode === 'free' ? 0.6 : 0.82);
+  music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close || events.active ? 1 : modes.mode === 'free' ? 0.6 : 0.82);
   body.update(dt);
   updateFx(dt);
 

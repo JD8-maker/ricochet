@@ -7,16 +7,18 @@
 //   6 BOUNCER - bouncy balls that get FASTER and hit HARDER every ricochet (8 bounces)
 //   7 BOOMERANG - spinning disc that curves out, slices through everything, and flies back to you
 //   8 VORTEX  - a black hole grenade: drags enemies/props/bullets in for 2.6 s, then bursts
+//   9 BOMB    - lobbed, bouncy, 2.2 s fuse, giant blast: wrecks tower blocks. Drop one at your feet = BOMB JUMP
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150601';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX } from './projectiles.js?v=12150601';
-import { fighters } from './combat.js?v=12150601';
-import { impact } from './fx.js?v=12150601';
-import { play } from './sfx.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150602';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB } from './projectiles.js?v=12150602';
+import { fighters } from './combat.js?v=12150602';
+import { ENV, railTangent } from './world.js?v=12150602';
+import { impact } from './fx.js?v=12150602';
+import { play } from './sfx.js?v=12150602';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -28,13 +30,19 @@ export const WEAPONS = {
   bouncer:   { name: 'BOUNCER',   ammo: 10, regen: 0.6, cooldown: 0.22, color: 0x4dff9a, recoil: [1.2, 2.5] },
   boomerang: { name: 'BOOMERANG', ammo: 2, regen: 3.0, cooldown: 0.35, color: 0xffd23a, recoil: [3, 5] },
   vortex:    { name: 'VORTEX',    ammo: 2, regen: 4.5, cooldown: 1.0,  color: 0xa04dff, recoil: [7, 12] },
+  bomb:      { name: 'BOMB',      ammo: 3, regen: 1.8, cooldown: 0.45, color: 0xff2e63, recoil: [1.5, 3] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb'];
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
 export function recoil(pl, dir, [ground, air]) {
   const grounded = pl.state === 'ground' || pl.state === 'slide';
-  const k = grounded ? ground : air;
+  const k = (grounded ? ground : air) * ENV.recoilMul;
+  if (pl.state === 'grind' && pl.rail) {   // on a rail, recoil pushes you along it (shoot behind you = rail rocket)
+    const t = railTangent(pl.rail, pl.railS, new THREE.Vector3()).multiplyScalar(pl.railDir);
+    pl.grindSpeed = Math.max(12, pl.grindSpeed - dir.dot(t) * k);
+    return;
+  }
   pl.vel.addScaledVector(dir, -k);
   // aiming down kicks you off the floor (gun jump); in the air it simply adds lift
   if (dir.y < -0.45) {
@@ -72,6 +80,11 @@ function gunModel(id, parent) {
     add(GEO.box, 0x2a1a3a, 0.08, 0.1, 0.22, 0, 0.01, -0.02);
     add(GEO.sphere, 0x14001f, 0.12, 0.12, 0.12, 0, 0.09, -0.16);
     const rg = add(GEO.ring, W.color, 0.22, 0.22, 0.22, 0, 0.09, -0.16, Math.PI / 2); rg.userData.spin = true;
+  } else if (id === 'bomb') {
+    add(GEO.sphere, 0x2a2236, 0.17, 0.17, 0.17, 0, 0.05, -0.08);
+    add(GEO.cyl, 0x8a7a6a, 0.03, 0.08, 0.03, 0, 0.16, -0.08);
+    const sp = add(GEO.sphere, 0xffb03a, 0.04, 0.04, 0.04, 0, 0.21, -0.08); sp.userData.spin = true;
+    add(GEO.ring, W.color, 0.18, 0.18, 0.18, 0, 0.05, -0.08, Math.PI / 2);
   } else {
     add(GEO.box, 0x333344, 0.06, 0.08, 0.16, 0, 0.01, -0.02);
     add(GEO.cyl, W.color, 0.06, 0.12, 0.06, 0, 0.04, -0.15, Math.PI / 2);
@@ -182,6 +195,11 @@ export class Weapons {
       play('whoosh', pos, 0.9); this.hand.pulse(0.6, 60);
     } else if (id === 'vortex') {
       shoot(VORTEX, d); play('orb', pos, 0.9); this.hand.pulse(0.9, 120);
+    } else if (id === 'bomb') {
+      // lobbed: aims a little high so it arcs; doesn't inherit your fall so dropping one at your feet works
+      const p = shoot(BOMB, d.clone().add(new THREE.Vector3(0, d.y < -0.5 ? 0 : 0.22, 0)).normalize());
+      p.vel.y -= Math.min(0, inherit.y);
+      play('whoosh', pos, 0.6); this.hand.pulse(0.5, 60);
     }
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');

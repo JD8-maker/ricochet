@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh, setColor } from './gfx.js?v=12150601';
-import { homingTargets, bodies } from './world.js?v=12150601';
-import { fighters } from './combat.js?v=12150601';
-import { impact } from './fx.js?v=12150601';
-import { play } from './sfx.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh, setColor } from './gfx.js?v=12150602';
+import { homingTargets, bodies } from './world.js?v=12150602';
+import { fighters } from './combat.js?v=12150602';
+import { impact } from './fx.js?v=12150602';
+import { play } from './sfx.js?v=12150602';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -57,13 +57,25 @@ export const VORTEX = {
   cooldown: 0.3, catchBonus: 0.3, maxHold: 4, color: 0xa04dff, trail: 0.4,
 };
 
+// BOMB: lobbed, bounces around on a 2.2 s fuse (or blows on contact with an enemy). Huge blast that tears
+// tower blocks apart. Throw it at your own feet to BOMB JUMP.
+export const BOMB = {
+  name: 'Bomb', speed: 18, gravity: 18, radius: 0.22, lifetime: 2.2, maxBounces: Infinity, restitution: 0.45, mass: 'heavy', fuse: true,
+  damage: 13, base: 11, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
+  cooldown: 0.4, catchBonus: 0.2, maxHold: 4, color: 0x2a2236, trail: 0.15, explode: 4.8, selfKick: 27,
+};
+// world hooks (destructible blocks listen here): explode(center, radius, projectile), hitBlock(block, damage, projectile)
+export const hooks = { explode: [], hitBlock: null };
+
 export function explode(p, R = p.cfg.explode || 3.2) {
   const c = p.pos;
+  for (const fn of hooks.explode) fn(c, R, p);
   for (const f of fighters) {
+    if (f.isCore && f.team === p.team) continue;   // can't blow up your own spawn
     const fc = _v.copy(f.feet()).setY(f.feet().y + f.height * 0.5);
     const d = fc.distanceTo(c); if (d > R) continue;
     const k = 1 - d / R, dir = fc.clone().sub(c); if (dir.lengthSq() < 1e-4) dir.set(0, 1, 0); dir.normalize();
-    if (f === p.owner) { f.knockback(dir.multiplyScalar(18 * k).add(_v2.set(0, 4 * k, 0)), 0); continue; }
+    if (f === p.owner) { const kick = p.cfg.selfKick || 18, kk = p.cfg.selfKick ? Math.max(k, 0.55) : k; f.knockback(dir.multiplyScalar(kick * kk).add(_v2.set(0, 6 * kk, 0)), 0); continue; }
     f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k), growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner });
   }
   for (const b of bodies) {
@@ -207,8 +219,9 @@ class Projectile {
     const hit = P.overlapSphere(this.pos, this.radius, (c) => c !== this.deck && !c.tags.projectile);
     if (!hit) return;
     if (this.cfg.vortex) { this.startVortex(); return; }
-    if (this.cfg.explode) { explode(this); this.despawn(); return; }
+    if (this.cfg.explode && !this.cfg.fuse) { explode(this); this.despawn(); return; }
     const col = hit.col, n = _n.copy(hit.n);
+    if (col.tags.block && hooks.hitBlock && !this.cfg.fuse) hooks.hitBlock(col.tags.block, this.cfg.damage * (this.damageMul || 1), this);
     const body = col.tags.body;
     if (body && !body.anchor) body.vel.addScaledVector(this.vel, impactMass(this.cfg) / body.mass * 3);
     const tr = col.tags.trampoline;

@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch } from './world.js?v=12150601';
-import { CHARS } from './characters.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12150602';
+import { CHARS } from './characters.js?v=12150602';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -14,6 +14,10 @@ export const T = {
   wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 2, wallMaxTime: 2.4, wallCooldown: 0.35,
   wallJumpOut: 7, wallJumpUp: 8, maxWallJumps: 3,
   homingSpeed: 24, homingMaxTime: 1.2, anchorMax: 22, anchorFling: 1.15, radius: 0.3,
+  // grind rails: catch radius, minimum + max grind speed, the rail's own push, jump-off bonus
+  grindCatch: 0.85, grindMin: 12, grindMax: 75, grindPush: 3, grindJump: 1.08, railBoost: 32,
+  // chain hops: jump within hopWindow of landing and you keep every bit of speed, plus a little more each hop
+  hopWindow: 0.16, hopBonus: 0.6, hopMax: 8,
 };
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -33,7 +37,8 @@ export class Player {
     this.state = 'air';
     this.height = 1.7; this.radius = T.radius; this.team = 0;
     this.statMul = 1; this.bonusDashes = 0;
-    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99 };
+    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0 };
+    this.rail = null; this.railS = 0; this.railDir = 1; this.grindSpeed = 0; this.lastRail = null; this.hopChain = 0; this.preVy = 0; this.skipMove = false;
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
     this.homingTarget = null; this.surfing = false; this.wasSurfing = false; this.gliding = false; this.flips = 0;
@@ -83,13 +88,20 @@ export class Player {
         this.groundNormal.copy(g.n);
         this.platformVel.copy(g.col.vel);
         rideable = g.col.tags.rideable || null;
-        this.onIce = !!g.col.tags.ice;
+        this.onIce = !!g.col.tags.ice || ENV.slick;
+        if (g.col.tags.boostpad) this.hitPad(g.col.tags.boostpad);
       }
     }
+    if (this.state !== 'grind') this.tryGrind(groundOk);
     const rising = this.vel.y - this.platformVel.y > 1;
     if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) {
-      this.state = 'ground';
-      if (this.stomping) { this.stomping = false; this.onEvent('stomp'); }
+      if (ENV.bouncy && this.preVy < -5 && !this.stomping) {
+        // BOUNCE HOUSE event: the floor throws you back up with 85% of your fall speed
+        this.vel.y = -this.preVy * 0.85; this.jumped = true; this.onEvent('trampoline');
+      } else {
+        this.state = 'ground'; this.t.landed = this.now;
+        if (this.stomping) { this.stomping = false; this.onEvent('stomp'); }
+      }
     }
     else if (this.grounded && !groundOk) this.state = 'air';
 
@@ -100,13 +112,17 @@ export class Player {
       case 'wall': this.updateWall(dt); break;
       case 'homing': this.updateHoming(dt); break;
       case 'anchor': this.updateAnchor(dt); break;
+      case 'grind': this.updateGrind(f, dt); break;
     }
     if (this.surfing && !this.wasSurfing) this.onEvent('surf');
     this.wasSurfing = this.surfing;
 
     this.updateBoost(f, wish, head, dt);
-    this.move(dt);
+    if (ENV.turbo) this.boost = 100;
+    this.preVy = this.vel.y;
+    if (this.skipMove) this.skipMove = false; else this.move(dt);
     if (this.grounded && !this.jumped) this.snap();
+    this.checkGates();
     if (this.pos.y < ENV.killY) this.respawn();
   }
 
@@ -118,9 +134,11 @@ export class Player {
       vRel.multiplyScalar(Math.max(0, 1 - 20 * dt));
       rideable.onRidden(this, wish, dt);
     } else {
-      const max = (f.sprint ? T.sprint : T.walk) * this.statMul * this.char.speed;
+      const max = (f.sprint ? T.sprint : T.walk) * this.statMul * this.char.speed * ENV.speedMul;
+      const fresh = this.now - this.t.landed < T.hopWindow; // just landed: friction waits so a quick hop keeps your speed
       const speed = vRel.length();
-      if (speed > max + 0.1 && wish.lengthSq() > 0.01 && vRel.dot(wish) > 0) {
+      if (fresh && speed > max) { /* hold your speed for the hop window */ }
+      else if (speed > max + 0.1 && wish.lengthSq() > 0.01 && vRel.dot(wish) > 0) {
         const ns = Math.max(max, speed - T.overspeedDecay * (this.onIce ? 0.12 : 1) * dt);
         rotateTowards(vRel.divideScalar(speed), v2.copy(wish).normalize(), T.overspeedTurn * dt);
         vRel.multiplyScalar(ns);
@@ -253,7 +271,7 @@ export class Player {
       this.boost = Math.max(0, this.boost - T.boostDrain * dt);
       this.boostIdle = 0;
       const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : this.headFlat(v2);
-      const spd = this.char.boost * this.statMul;
+      const spd = this.char.boost * this.statMul * ENV.speedMul;
       const vy = this.vel.y;
       const base = this.grounded ? this.platformVel : _zeroV;
       // steer hard toward the boost direction at full speed
@@ -301,6 +319,12 @@ export class Player {
 
   doJump(bonus) {
     const vRel = v1.copy(this.vel).sub(this.platformVel); vRel.y = 0;
+    // chain hop: land and jump again fast, while moving fast, and every hop in the chain adds speed
+    if (this.now - this.t.landed < T.hopWindow && vRel.length() > T.sprint * 0.9) {
+      this.hopChain = Math.min(T.hopMax, this.hopChain + 1);
+      bonus += T.hopBonus * this.hopChain;
+      if (this.hopChain >= 2) this.onEvent('hop');
+    } else this.hopChain = 0;
     if (bonus > 0 && vRel.lengthSq() > 0.01) vRel.addScaledVector(v2.copy(vRel).normalize(), bonus);
     this.vel.copy(vRel).add(this.platformVel);
     this.vel.y = Math.max(0, this.platformVel.y) + T.jump;
@@ -382,6 +406,86 @@ export class Player {
     this.onEvent('trampoline');
   }
 
+  // ------------------------------------------------------------ grind rails
+  tryGrind(groundOk) {
+    if (this.state === 'homing' || this.state === 'anchor' || this.stomping || this.inHitstun) return;
+    if (this.vel.y > 3) return;                                   // still rising off a jump: let it peak
+    if (groundOk && Math.hypot(this.vel.x, this.vel.z) < 3) return; // standing next to a rail shouldn't suck you on
+    const hit = nearestRail(this.pos, T.grindCatch, this.now < this.t.railReady ? this.lastRail : null);
+    if (!hit || this.pos.y < hit.point.y - 0.3) return;
+    const tan = railTangent(hit.rail, hit.s, v2);
+    let along = this.vel.dot(tan);
+    if (Math.abs(along) < 1) along = this.headFlat(v3).dot(tan) || 1;
+    this.rail = hit.rail; this.railS = hit.s; this.railDir = along >= 0 ? 1 : -1;
+    // you keep (almost) all your speed: falling onto a rail turns the fall into forward speed
+    this.grindSpeed = Math.min(T.grindMax, Math.max(T.grindMin, this.vel.length() * 0.92));
+    this.state = 'grind'; this.t.jumpPressed = -99; this.gliding = false; this.stomping = false;
+    this.refill();
+    this.onEvent('grind');
+  }
+
+  updateGrind(f, dt) {
+    const r = this.rail;
+    if (!r) { this.state = 'air'; return; }
+    const tan = railTangent(r, this.railS, v2).multiplyScalar(this.railDir);
+    // downhill speeds you up, uphill slows you (never below grindMin), and the rail always pushes a bit
+    this.grindSpeed += (-GRAVITY * ENV.grav * tan.y * 0.9 + T.grindPush) * dt;
+    this.railBoosting = f.dash.held && this.boost > 0;
+    if (this.railBoosting) { this.grindSpeed += T.railBoost * dt; this.boost = Math.max(0, this.boost - 35 * dt); this.boostIdle = 0; }
+    this.grindSpeed = Math.max(T.grindMin, Math.min(T.grindMax, this.grindSpeed));
+    this.railS += this.railDir * this.grindSpeed * dt;
+    this.t.grounded = -99;
+    if (this.railS <= 0 || this.railS >= r.len) {             // ran off the end: fly on with all of it
+      this.vel.copy(tan).multiplyScalar(this.grindSpeed); this.vel.y += 3;
+      this.leaveRail(); this.onEvent('railend'); return;
+    }
+    railPoint(r, this.railS, v3);
+    this.pos.set(v3.x, v3.y + 0.06, v3.z);
+    this.vel.copy(tan).multiplyScalar(this.grindSpeed);
+    this.skipMove = true;
+    if (this.now - this.t.jumpPressed <= T.buffer) {           // jump off: keep the speed, add a bit, pop up
+      this.vel.multiplyScalar(T.grindJump); this.vel.y = Math.max(this.vel.y, 0) + T.jump * 1.15;
+      this.t.jumpPressed = -99; this.jumped = true; this.leaveRail(); this.onEvent('railjump'); return;
+    }
+    if (f.slide.pressed) { this.vel.y -= 2; this.leaveRail(); }   // drop off
+  }
+
+  leaveRail() {
+    this.lastRail = this.rail; this.rail = null; this.state = 'air'; this.skipMove = false;
+    this.t.railReady = this.now + 0.4; this.refill();
+  }
+
+  // ------------------------------------------------------------ boost pads + speed gates
+  hitPad(pad) {
+    if (this.now < this.t.padReady) return;
+    this.t.padReady = this.now + 0.3;
+    const vh = v1.set(this.vel.x - this.platformVel.x, 0, this.vel.z - this.platformVel.z);
+    const along = vh.dot(pad.dir), side = vh.addScaledVector(pad.dir, -along).multiplyScalar(0.4);
+    const ns = Math.max(pad.speed * ENV.speedMul, along + 8);
+    this.vel.x = pad.dir.x * ns + side.x + this.platformVel.x; this.vel.z = pad.dir.z * ns + side.z + this.platformVel.z;
+    this.t.landed = this.now; // counts as a fresh landing: hop off it and keep everything
+    this.onEvent('boostpad');
+  }
+
+  checkGates() {
+    if (!gates.length) return;
+    const c = this.center(v3);
+    for (const g of gates) {
+      if (this.now < g.readyAt) continue;
+      v4.copy(c).sub(g.pos);
+      const ax = v4.dot(g.n);
+      if (Math.abs(ax) > 1.4 || v4.addScaledVector(g.n, -ax).length() > g.r) continue;
+      g.readyAt = this.now + 1;
+      const spd = Math.min(80, Math.max(this.vel.length() * 1.3, 24));
+      const dir = this.vel.lengthSq() > 1 ? v4.copy(this.vel).normalize() : v4.copy(g.n);
+      if (dir.dot(g.n) < 0) g.n.negate();                        // gates work both ways
+      dir.lerp(g.n, 0.5).normalize();
+      this.vel.copy(dir).multiplyScalar(spd);
+      if (this.state === 'grind') this.grindSpeed = Math.min(T.grindMax, spd);
+      this.onEvent('gate');
+    }
+  }
+
   refill() { this.airDashes = (this.char ? this.char.airDashes : T.airDashes) + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
 
   gravity(dt) {
@@ -439,7 +543,7 @@ export class Player {
   // ------------------------------------------------------------ external
   knockback(dv, hitstun) {
     this.stomping = false;
-    this.anchorCount = 0; this.homingTarget = null;
+    this.anchorCount = 0; this.homingTarget = null; this.rail = null; this.skipMove = false;
     this.vel.add(dv); this.state = 'air'; this.t.grounded = -99; this.t.hitstunUntil = this.now + hitstun; this.jumped = true;
   }
   // lava: no instant death, Smash-style: it scorches you (+damage) and launches you straight up
@@ -453,6 +557,7 @@ export class Player {
   }
 
   respawn() {
+    this.rail = null; this.skipMove = false; this.hopChain = 0;
     this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.stomping = false; this.homingTarget = null; this.anchorCount = 0;
     this.onRespawn();
   }

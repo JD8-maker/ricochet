@@ -1,13 +1,13 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12150601';
-import * as P from './physics.js?v=12150601';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150601';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150601';
-import { makeHittable, ringOut } from './combat.js?v=12150601';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150601';
-import { impact } from './fx.js?v=12150601';
-import { play } from './sfx.js?v=12150601';
-import { CHARS, buildFigure } from './characters.js?v=12150601';
+import * as THREE from '../vendor/three.module.min.js?v=12150602';
+import * as P from './physics.js?v=12150602';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150602';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150602';
+import { makeHittable, ringOut } from './combat.js?v=12150602';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12150602';
+import { impact } from './fx.js?v=12150602';
+import { play } from './sfx.js?v=12150602';
+import { CHARS, buildFigure } from './characters.js?v=12150602';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -32,6 +32,8 @@ export class Dummy {
       point: (o) => o.copy(this.root.position).setY(this.root.position.y + 1) });
   }
   feet() { return this.root.position; }
+  get pos() { return this.root.position; }
+  center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
   knockback(dv, stun = 0) { this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
   cycleMode() {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;
@@ -145,7 +147,7 @@ export class Dummy {
     const yaw = Math.atan2(-(tp.x - pos.x), -(tp.z - pos.z));
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
-    const txt = `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]`;
+    const txt = this.teamName ? `${this.teamName} ${Math.round(this.damage)}%` : `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]`;
     if (txt !== this.lastLabel) { setSpriteText(this.label, txt, this.damage > 100 ? '#ff6655' : '#ffffff', 0.22); this.lastLabel = txt; }
 
     if (cpu) { this.think(dt, now); return; }
