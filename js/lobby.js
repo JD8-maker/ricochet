@@ -2,14 +2,14 @@
 // come back any time. Point a hand at something (laser) and pull the trigger to pick it — or just touch it.
 // Desktop: look at it and left-click.
 //   - 6 fighters on podiums in an arc in front of you (big stat board shows the highlighted one)
-//   - 3 maps on boards to your left
+//   - 6 maps on boards to your left
 //   - the green PLAY button on your right drops you into the chosen map
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GEO, mesh, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150519';
-import { CHARS, buildFigure, statLines } from './characters.js?v=12150519';
-import { MAPS } from './maps.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GEO, mesh, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150532';
+import { CHARS, buildFigure, statLines } from './characters.js?v=12150532';
+import { MAPS } from './maps.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -53,7 +53,9 @@ export class Lobby {
 
     // maps on the left
     this.mapBoards = MAPS.map((m, i) => {
-      const g = new THREE.Group(); g.position.set(-4.2, 1.0 + i * 0.95, 1.2); g.rotation.y = Math.PI / 2.6; this.root.add(g); g.updateMatrixWorld(true);
+      // 2 columns x 3 rows, laid out along the board plane
+      const th = Math.PI / 2.6, col = Math.floor(i / 3) - 0.5, row = 2 - (i % 3);
+      const g = new THREE.Group(); g.position.set(-4.2 + Math.cos(th) * col * 2.55, 1.0 + row * 0.95, 1.2 - Math.sin(th) * col * 2.55); g.rotation.y = th; this.root.add(g); g.updateMatrixWorld(true);
       const slab = mesh(GEO.box, 0x3d3a5c, { parent: g }); slab.scale.set(2.4, 0.8, 0.1);
       const t = textSprite(m.name, '#ffffff', 0.24); t.position.set(0, 0.12, 0.08); g.add(t);
       const b = textSprite(m.blurb, '#ffe14d', 0.11); b.position.set(0, -0.15, 0.08); g.add(b);

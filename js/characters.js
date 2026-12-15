@@ -11,8 +11,8 @@
 //              'float'      PUFF:  hold jump while falling = drift down like a cloud
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import { GEO, mesh } from './gfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import { GEO, mesh } from './gfx.js?v=12150532';
 
 export const CHARS = [
   { id: 'ace', name: 'ACE', role: 'ALL-ROUNDER', blurb: 'Good at everything. Extra air dash, Overdrive fills faster.',

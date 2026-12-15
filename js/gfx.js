@@ -1,5 +1,5 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
 
 const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 165, 165, 165, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -54,6 +54,7 @@ export const GEO = {
   ring: new THREE.TorusGeometry(0.5, 0.06, 6, 24),
   cone: new THREE.ConeGeometry(0.5, 1, 12),
   torus: new THREE.TorusGeometry(0.5, 0.18, 8, 20),
+  hex: new THREE.CylinderGeometry(0.5, 0.5, 1, 6),
 };
 
 /** Toon mesh with optional outline child. */

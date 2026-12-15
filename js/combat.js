@@ -1,7 +1,7 @@
 // Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import { impact } from './fx.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import { impact } from './fx.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
 
 export const fighters = []; // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
 

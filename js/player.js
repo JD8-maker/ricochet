@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150519';
-import { CHARS } from './characters.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch } from './world.js?v=12150532';
+import { CHARS } from './characters.js?v=12150532';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -76,12 +76,14 @@ export class Player {
     let groundOk = false;
     if (g) {
       const tr = g.col.tags.trampoline;
-      if (tr && this.state !== 'homing' && this.state !== 'anchor' && this.vel.y <= 0.5) this.launchTrampoline(tr);
+      if (g.col.tags.lava) this.burn(g.col);
+      else if (tr && this.state !== 'homing' && this.state !== 'anchor' && this.vel.y <= 0.5) this.launchTrampoline(tr);
       else if (g.n.y >= T.maxGroundAngleCos) {
         groundOk = true;
         this.groundNormal.copy(g.n);
         this.platformVel.copy(g.col.vel);
         rideable = g.col.tags.rideable || null;
+        this.onIce = !!g.col.tags.ice;
       }
     }
     const rising = this.vel.y - this.platformVel.y > 1;
@@ -105,7 +107,7 @@ export class Player {
     this.updateBoost(f, wish, head, dt);
     this.move(dt);
     if (this.grounded && !this.jumped) this.snap();
-    if (this.pos.y < KILL_Y) this.respawn();
+    if (this.pos.y < ENV.killY) this.respawn();
   }
 
   updateGround(f, wish, dt, rideable) {
@@ -119,11 +121,12 @@ export class Player {
       const max = (f.sprint ? T.sprint : T.walk) * this.statMul * this.char.speed;
       const speed = vRel.length();
       if (speed > max + 0.1 && wish.lengthSq() > 0.01 && vRel.dot(wish) > 0) {
-        const ns = Math.max(max, speed - T.overspeedDecay * dt);
+        const ns = Math.max(max, speed - T.overspeedDecay * (this.onIce ? 0.12 : 1) * dt);
         rotateTowards(vRel.divideScalar(speed), v2.copy(wish).normalize(), T.overspeedTurn * dt);
         vRel.multiplyScalar(ns);
       } else {
-        const rate = (wish.lengthSq() > 0.01 ? T.groundAccel : T.friction) * dt;
+        // ice: barely any grip either way, so you keep whatever speed you brought (and can't stop)
+        const rate = (wish.lengthSq() > 0.01 ? T.groundAccel : T.friction) * (this.onIce ? 0.08 : 1) * dt;
         moveTowards(vRel, v2.copy(wish).multiplyScalar(max), rate);
       }
       if (f.slide.pressed && vRel.length() >= T.slideMin) {
@@ -148,7 +151,7 @@ export class Player {
     this.t.grounded = this.now; this.refill();
     this.slideTime += dt;
     const vRel = v1.copy(this.vel).sub(this.platformVel);
-    const downhill = v2.set(0, -1, 0).projectOnPlane(this.groundNormal).multiplyScalar(GRAVITY);
+    const downhill = v2.set(0, -1, 0).projectOnPlane(this.groundNormal).multiplyScalar(GRAVITY * ENV.grav);
     vRel.addScaledVector(downhill, dt);
     const spd = Math.max(0, vRel.length() - T.slideFriction * dt);
     const dir = vRel.lengthSq() > 1e-4 ? vRel.normalize() : v3.set(0, 0, -1);
@@ -383,7 +386,7 @@ export class Player {
 
   gravity(dt) {
     if (this.now < this.t.dashGravityUntil) return;
-    const g = GRAVITY * this.char.grav * (this.vel.y < 0 ? FALL_MUL : 1);
+    const g = GRAVITY * ENV.grav * this.char.grav * (this.vel.y < 0 ? FALL_MUL : 1);
     this.vel.y = Math.max(this.vel.y - g * dt, -T.maxFall);
   }
 
@@ -439,6 +442,16 @@ export class Player {
     this.anchorCount = 0; this.homingTarget = null;
     this.vel.add(dv); this.state = 'air'; this.t.grounded = -99; this.t.hitstunUntil = this.now + hitstun; this.jumped = true;
   }
+  // lava: no instant death, Smash-style: it scorches you (+damage) and launches you straight up
+  burn(col) {
+    if (this.now < (this.t.burnReady || 0)) return;
+    this.t.burnReady = this.now + 0.45;
+    const p = this.pos.clone();
+    if (this.hit) this.hit({ damage: 9, base: 19, growth: 3, dir: new THREE.Vector3(0, 1, 0), point: p, source: col });
+    this.vel.y = Math.max(this.vel.y, 26 * Math.sqrt(ENV.grav));
+    this.onEvent('lava');
+  }
+
   respawn() {
     this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.stomping = false; this.homingTarget = null; this.anchorCount = 0;
     this.onRespawn();

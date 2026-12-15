@@ -15,13 +15,13 @@
 //   3. SEND:    squeeze GRIP (away from anything grabbable). The oldest tagged bullet flies to the laser
 //               point; if you point at an enemy it homes in on them. Squeeze again for the next one.
 //   Desktop: Z = tag the bullet under your crosshair / send the next tagged bullet to the crosshair.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { active as projectiles, spawn } from './projectiles.js?v=12150519';
-import { fighters } from './combat.js?v=12150519';
-import { GEO, mesh, basic, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150519';
-import { impact } from './fx.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { active as projectiles, spawn } from './projectiles.js?v=12150532';
+import { fighters } from './combat.js?v=12150532';
+import { GEO, mesh, basic, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150532';
+import { impact } from './fx.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;

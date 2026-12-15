@@ -5,13 +5,13 @@
 //   4 ROCKET  - splash knockback; shoot your feet to ROCKET JUMP (no self damage)
 //   5 GRAPPLE - hold trigger: hook a wall and get reeled in; hook an enemy and yank them. Unlimited.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150519';
-import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150519';
-import { fighters } from './combat.js?v=12150519';
-import { impact } from './fx.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150532';
+import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150532';
+import { fighters } from './combat.js?v=12150532';
+import { impact } from './fx.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
 
 export const WEAPONS = {
   blaster: { name: 'BLASTER', ammo: Infinity, cooldown: 0, color: 0x26ccdf },

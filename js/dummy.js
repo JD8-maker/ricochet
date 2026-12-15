@@ -1,13 +1,13 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150519';
-import { GRAVITY, KILL_Y, homingTargets, trampolineLaunch } from './world.js?v=12150519';
-import { makeHittable, ringOut } from './combat.js?v=12150519';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12150519';
-import { impact } from './fx.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
-import { CHARS, buildFigure } from './characters.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150532';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150532';
+import { makeHittable, ringOut } from './combat.js?v=12150532';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12150532';
+import { impact } from './fx.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
+import { CHARS, buildFigure } from './characters.js?v=12150532';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -56,7 +56,7 @@ export class Dummy {
   }
 
   jump(dir) {
-    this.vel.y = 9.5 * Math.sqrt(this.char.grav);
+    this.vel.y = 9.5 * Math.sqrt(this.char.grav * ENV.grav);
     if (dir) { this.vel.x = dir.x * 7 * this.char.speed; this.vel.z = dir.z * 7 * this.char.speed; }
     this.jumpsLeft--; play('jump', this.root.position, 0.5);
   }
@@ -117,7 +117,7 @@ export class Dummy {
   update(dt, now) {
     const pos = this.root.position; this.clock = now;
     const cpu = this.mode === CPU && this.char;
-    this.vel.y -= GRAVITY * dt * (cpu ? this.char.grav : 1);
+    this.vel.y -= GRAVITY * ENV.grav * dt * (cpu ? this.char.grav : 1);
     this.grounded = false;
     const steps = Math.max(1, Math.ceil((this.vel.length() * dt) / 0.2));
     for (let s = 0; s < steps; s++) {
@@ -127,6 +127,7 @@ export class Dummy {
         let tramp = null;
         P.resolveSphere(c, this.radius, (col) => !col.tags.projectile, (col, n) => {
           if (col.tags.trampoline) tramp = col.tags.trampoline;
+          if (col.tags.lava && n.y > 0.5 && now > (this.burnT || 0)) { this.burnT = now + 0.45; this.hit({ damage: 9, base: 19, growth: 3, dir: new THREE.Vector3(0, 1, 0), point: pos.clone() }); }
           const vn = this.vel.dot(n); if (vn < 0) this.vel.addScaledVector(n, -vn);
           if (n.y > 0.6) this.grounded = true;
           if (n.y > 0.6 && !cpu) { this.vel.x *= 1 - Math.min(1, 6 * dt / steps); this.vel.z *= 1 - Math.min(1, 6 * dt / steps); }
@@ -135,7 +136,7 @@ export class Dummy {
         if (tramp && this.vel.y <= 0.5) { trampolineLaunch(tramp, this.vel, false, this.vel); play('boing', pos, 0.6); }
       }
     }
-    if (pos.y < KILL_Y) {
+    if (pos.y < ENV.killY) {
       ringOut(this); pos.copy(this.spawn); this.vel.set(0, 0, 0); if (cpu) this.jumpsLeft = this.char.jumps;
       impact(pos.clone().setY(pos.y + 1), 0x33ffff, 'RING OUT!', 1.5); play('ringout', pos);
     }

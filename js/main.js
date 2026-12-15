@@ -1,23 +1,24 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150519';
-import { loadMap, MAPS } from './maps.js?v=12150519';
-import { Lobby } from './lobby.js?v=12150519';
-import { Player } from './player.js?v=12150519';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150519';
-import { Hand } from './hands.js?v=12150519';
-import { Tricks } from './tricks.js?v=12150519';
-import { Commander } from './command.js?v=12150519';
-import { CHARS } from './characters.js?v=12150519';
-import { Weapons } from './weapons.js?v=12150519';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150519';
-import { Dummy, MODES } from './dummy.js?v=12150519';
-import { Body } from './body.js?v=12150519';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150519';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150519';
-import { initFx, updateFx, impact } from './fx.js?v=12150519';
-import { initAudio, play } from './sfx.js?v=12150519';
-import { GEO, mesh, setColor } from './gfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150532';
+import { loadMap, MAPS } from './maps.js?v=12150532';
+import { Lobby } from './lobby.js?v=12150532';
+import { Player } from './player.js?v=12150532';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150532';
+import { Hand } from './hands.js?v=12150532';
+import { Tricks } from './tricks.js?v=12150532';
+import { Commander } from './command.js?v=12150532';
+import { CHARS } from './characters.js?v=12150532';
+import { updateSky } from './sky.js?v=12150532';
+import { Weapons } from './weapons.js?v=12150532';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150532';
+import { Dummy, MODES } from './dummy.js?v=12150532';
+import { Body } from './body.js?v=12150532';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150532';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150532';
+import { initFx, updateFx, impact } from './fx.js?v=12150532';
+import { initAudio, play } from './sfx.js?v=12150532';
+import { GEO, mesh, setColor } from './gfx.js?v=12150532';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -67,7 +68,7 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 makeHittable(player);
 player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
+const SOUND = { lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
@@ -146,7 +147,7 @@ function stompWave() {
   for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
   impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', 1.4); play('ringout', c, 0.9);
 }
-player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (e === 'stomp') stompWave(); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (e === 'stomp') stompWave(); if (e === 'lava') impact(player.pos.clone(), 0xff7a1a, 'TOASTY!', 1.2); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
   if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
@@ -328,6 +329,7 @@ function loop() {
   dbgGeo.attributes.position.needsUpdate = true; dbgGeo.attributes.color.needsUpdate = true;
   dbgN = 0;
 
+  updateSky(camera, dt, now);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(loop);

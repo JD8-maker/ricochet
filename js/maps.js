@@ -1,18 +1,24 @@
 // Maps. Each builder fills its own root group + colliders; loadMap() wipes the old one first.
-//   PARK        - the original arena (~60 m)
-//   SKY ISLANDS - ~620 m: a rising spiral of 48 floating islands chained by launch pads, wall-run walls,
+//   THE KIDDIE POOL - the original arena (~60 m)
+//   MAGMA MOSH PIT  - ~440 m caldera, lava launches you  · BRAINFREEZE BAY - ~520 m ice field, no grip
+//   ZERO-G JUNKYARD - ~500 m asteroid field at 35% gravity
+//   CORKSCREW HEAVEN - ~520 m: a rising spiral of 48 floating islands chained by launch pads, wall-run walls,
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
-//   TOWER CITY  - ~550 m: a 13x13 grid of skyscrapers over the sea. Every wall is wall-runnable, rooftops are
+//   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150519';
-import { buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150532';
+import { applySky } from './sky.js?v=12150532';
+import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150532';
 
 export const MAPS = [
-  { id: 'park', name: 'BOUNCE PARK', blurb: 'the original arena · small', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
-  { id: 'sky', name: 'SKY ISLANDS', blurb: '48 floating islands · massive', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
-  { id: 'city', name: 'TOWER CITY', blurb: '168 wall-runnable towers · massive', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
+  { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
+  { id: 'sky', name: 'CORKSCREW HEAVEN', blurb: '48 spiralling islands · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
+  { id: 'city', name: 'INSOMNIA HEIGHTS', blurb: '168 wall-run towers · midnight', sky: 'night', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
+  { id: 'volcano', name: 'MAGMA MOSH PIT', blurb: 'lava yeets you · basalt forest', sky: 'inferno', spawn: [0, 6.1, 122], dummy: [0, 6.1, 136], fog: [120, 560] },
+  { id: 'ice', name: 'BRAINFREEZE BAY', blurb: 'no brakes on ice · aurora', sky: 'aurora', spawn: [0, 0.25, 14], dummy: [0, 0.25, 3], fog: [150, 600], killY: -11 },
+  { id: 'space', name: 'ZERO-G JUNKYARD', blurb: '35% gravity · asteroid field', sky: 'cosmos', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: null, grav: 0.35, killY: -140 },
 ];
 
 let root = null;
@@ -23,8 +29,10 @@ export function loadMap(id, scene) {
   if (root) scene.remove(root);
   P.clearMap(); resetWorldLists();
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
+  ENV.grav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
+  const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
@@ -33,7 +41,7 @@ export function loadMap(id, scene) {
   for (const t of trampolines) dyn.add(t.vis);
   for (const h of homingTargets) if (h.kind === 'bounce' && h.ref) dyn.add(h.ref);
   bakeStatic(root, (o) => dyn.has(o));
-  scene.fog = map.fog ? new THREE.Fog(scene.background, map.fog[0], map.fog[1]) : null;
+  scene.fog = map.fog ? new THREE.Fog(sky.horizon, map.fog[0], map.fog[1]) : null;
   currentMap = map;
   return map;
 }
@@ -144,7 +152,7 @@ function buildSky(scene) {
   }
   // signpost
   sign(scene, 'FOLLOW THE ORANGE PADS →', new THREE.Vector3(0, 6, -12), '#ffffff', 1.2);
-  seaAndClouds(scene, 2400, 420);
+  seaAndClouds(scene, 2400, 420, { sea: 0x5b3f96, cloud: 0xffa9c6 });
 }
 
 // ------------------------------------------------------------ TOWER CITY
@@ -162,6 +170,12 @@ function buildCity(scene) {
     const col = PALETTE[(ix * 3 + iz * 5) % PALETTE.length];
     wallrunWall(scene, new THREE.Vector3(cx - w / 2, -40, cz - d / 2), new THREE.Vector3(cx + w / 2, h, cz + d / 2), col);
     const roof = mesh(GEO.box, 0x4a4560, { parent: scene, outline: false }); roof.scale.set(w - 0.6, 0.12, d - 0.6); roof.position.set(cx, h + 0.06, cz);
+    // lit window bands (it's 3am and nobody in this city sleeps)
+    const WIN = [0xffe9a0, 0x8ff7ff, 0xff8ad8];
+    for (let y = 2 + (ix + iz) % 3; y < h - 1.5; y += 4 + ((ix * 7 + iz) % 3)) {
+      const b = mesh(GEO.box, WIN[(ix * 5 + iz * 3 + y) % 3], { parent: scene, outline: false, emissive: 0.85 });
+      b.scale.set(w + 0.08, 0.7, d + 0.08); b.position.set(cx, y, cz);
+    }
     tops.push({ ix, iz, x: cx, z: cz, y: h, w, d });
   }
   const at = (ix, iz) => tops.find((t) => t.ix === ix && t.iz === iz);
@@ -216,5 +230,309 @@ function buildCity(scene) {
   ferry(scene, new THREE.Vector3(-S * 3.5, 40, -S * 5), new THREE.Vector3(-S * 3.5, 40, S * 5), 18);
   ferry(scene, new THREE.Vector3(S * 3.5, 24, -S * 5), new THREE.Vector3(S * 3.5, 24, S * 5), 20);
   sign(scene, 'EVERY WALL IS WALL-RUNNABLE', new THREE.Vector3(0, plazaY + 7, -14), '#ffffff', 1.1);
-  seaAndClouds(scene, 2400, 400);
+  seaAndClouds(scene, 2400, 400, { sea: 0x0e1b46, cloud: 0x4a4f86 });
+}
+
+// ------------------------------------------------------------ shared bits for the new maps
+function slab(scene, center, size, color, props) {        // static box with collider
+  const m = mesh(GEO.box, color, { parent: scene }); m.scale.copy(size); m.position.copy(center);
+  const h = size.clone().multiplyScalar(0.5);
+  return P.addBox(center.clone().sub(h), center.clone().add(h), props);
+}
+function column(scene, x, z, r, y0, y1, color, { geo = GEO.hex, wallrun = true, cap = null, emissive = 0, tags = null } = {}) {
+  const m = mesh(geo, color, { parent: scene, emissive }); m.scale.set(r * 2, y1 - y0, r * 2); m.position.set(x, (y0 + y1) / 2, z);
+  if (cap !== null) { const c = mesh(geo, cap, { parent: scene, outline: false }); c.scale.set(r * 2 + 0.1, 0.25, r * 2 + 0.1); c.position.set(x, y1 - 0.1, z); }
+  const col = P.addCyl(x, z, r, y0, y1);
+  if (wallrun) col.tags.wallrun = true;
+  if (tags) Object.assign(col.tags, tags);
+  return { x, z, r, y: y1, col, top: new THREE.Vector3(x, y1, z) };
+}
+function drifter(scene, center, size, travel, period, color) { // a moving platform (generalised ferry)
+  const m = mesh(GEO.box, color, { parent: scene }); m.scale.copy(size); m.position.copy(center);
+  const h = size.clone().multiplyScalar(0.5);
+  const col = P.addBox(center.clone().sub(h), center.clone().add(h));
+  movers.push({ obj: m, cols: [col], origin: center.clone(), travel, period, t: Math.random() * period, vel: col.vel });
+  return col;
+}
+function scatter(R, n, rMin, rMax, minGap, avoid = []) {       // rejection-sampled points in an annulus
+  const pts = [];
+  for (let tries = 0; pts.length < n && tries < n * 40; tries++) {
+    const a = R() * Math.PI * 2, r = Math.sqrt(rMin * rMin + R() * (rMax * rMax - rMin * rMin));
+    const p = { x: Math.cos(a) * r, z: Math.sin(a) * r };
+    if (pts.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < minGap)) continue;
+    if (avoid.some(([x, z, d]) => Math.hypot(x - p.x, z - p.z) < d)) continue;
+    pts.push(p);
+  }
+  return pts;
+}
+function nearest(list, p, filter) {
+  let best = null, bd = 1e9;
+  for (const q of list) { if (q === p || (filter && !filter(q))) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; best = q; } }
+  return best;
+}
+function anchorRock(scene, pos) {
+  makeBody(scene, 'rock', pos, new THREE.Vector3(2.4, 1.4, 2.4), C.stone, { mass: 400, floating: true, anchor: true, pullable: false, homing: true });
+}
+
+// ------------------------------------------------------------ MAGMA MOSH PIT
+// A ~420 m caldera. The floor is lava: touching it scorches you (+9%) and launches you skyward, so it's a trampoline
+// that hurts. Basalt columns everywhere, geysers, platforms that sink into the lava, a tiered volcano with a
+// launch tramp in its throat, and a wall of rim columns. Fall OUT past the rim and you're gone.
+function buildVolcano(scene) {
+  const R = rng(666);
+  const LAVA = -4;
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(206, 72), new THREE.MeshBasicMaterial({ color: 0xff5a14 }));
+  lava.rotation.x = -Math.PI / 2; lava.position.y = LAVA; scene.add(lava);
+  for (let i = 0; i < 70; i++) { // cooling crust blotches (still lava underneath)
+    const a = R() * Math.PI * 2, r = 20 + R() * 180, s = 4 + R() * 14;
+    const c = mesh(GEO.lowSphere, R() < 0.5 ? 0x7a1e08 : 0xffb21a, { parent: scene, outline: false });
+    c.scale.set(s, 0.08, s * (0.5 + R())); c.position.set(Math.cos(a) * r, LAVA + 0.03, Math.sin(a) * r); c.rotation.y = R() * 3;
+  }
+  P.addCyl(0, 0, 206, LAVA - 40, LAVA).tags.lava = true;
+
+  // spawn mesa
+  const mesa = column(scene, 0, 130, 16, -40, 6, 0x4a3a3e, { cap: 0x7a6a5a, wallrun: false });
+  for (let i = 0; i < 3; i++) makeBody(scene, 'crate', new THREE.Vector3(-5 + i * 1.2, 6.36, 125), 0.7, C.crate, { mass: 6 });
+  sign(scene, 'THE FLOOR IS LAVA (IT YEETS YOU)', new THREE.Vector3(0, 13, 118), '#ffb21a', 1.3);
+
+  // the volcano: stacked wall-runnable tiers, lava streaks, a launch tramp in the throat
+  const tiers = [[50, 8], [39, 20], [30, 32], [22, 44], [15, 56]];
+  for (const [r, top] of tiers) column(scene, 0, 0, r, LAVA - 30, top, 0x3a2c30, { geo: GEO.cyl, cap: 0x5a4440 });
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.63 + 0.3, [r, top] = tiers[i % 4], s = mesh(GEO.box, 0xff7a1a, { parent: scene, outline: false, emissive: 0.9 });
+    s.scale.set(1.6, top - LAVA, 0.4); s.position.set(Math.cos(a) * (r + 0.1), (top + LAVA) / 2, Math.sin(a) * (r + 0.1)); s.rotation.y = -a + Math.PI / 2;
+  }
+  const throat = mesh(GEO.cyl, 0xffa020, { parent: scene, outline: false, emissive: 1 }); throat.scale.set(9, 0.1, 9); throat.position.set(0, 56.05, 0);
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 56, 0), C.tramp, { launchSpeed: 44 });
+  sign(scene, 'THE THROAT ↑ GLIDE OFF', new THREE.Vector3(0, 63, 0), '#ffe14d', 1.6);
+
+  // basalt forest
+  const avoid = [[0, 130, 24], [0, 0, 56]];
+  const spots = scatter(R, 150, 58, 196, 10, avoid);
+  const cols = spots.map((p, i) => {
+    const r = 2.6 + R() * 4.8, top = Math.round(LAVA + 3 + R() * 22 + (R() < 0.08 ? 18 : 0));
+    const c = column(scene, p.x, p.z, r, LAVA - 30, top, i % 3 ? 0x2e2a33 : 0x45363a, { cap: i % 7 === 0 ? 0xffb21a : 0x6a544c });
+    if (r > 4 && R() < 0.22) makeTrampoline(scene, scene, c.top, C.tramp, { launchSpeed: 20 + R() * 6 });
+    return c;
+  });
+  // pads hop inward toward the volcano, plus from the mesa
+  for (let i = 0; i < cols.length; i += 3) {
+    const c = cols[i]; if (c.r < 3.5) continue;
+    const d0 = Math.hypot(c.x, c.z);
+    const n = nearest(cols, c, (q) => Math.hypot(q.x, q.z) < d0 - 8 && q.r > 3);
+    if (!n) continue;
+    const dir = new THREE.Vector3(n.x - c.x, 0, n.z - c.z).normalize();
+    launchPad(scene, c.top.clone().addScaledVector(dir, c.r - 1.6), n.top, 6);
+  }
+  launchPad(scene, new THREE.Vector3(0, 6, 118), new THREE.Vector3(0, tiers[0][1], 44), 10);
+  // geysers: vents in the lava that fire you way up
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.39 + R() * 0.2, r = 70 + (i % 4) * 32;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (cols.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 4)) continue;
+    column(scene, x, z, 3.2, LAVA - 20, LAVA + 0.6, 0x241c20, { wallrun: false, geo: GEO.cyl });
+    const ring = mesh(GEO.torus, 0x5a3a30, { parent: scene }); ring.scale.set(7, 7, 4); ring.rotation.x = Math.PI / 2; ring.position.set(x, LAVA + 0.6, z);
+    makeTrampoline(scene, scene, new THREE.Vector3(x, LAVA + 0.6, z), 0xff8a2a, { launchSpeed: 36 });
+    const steam = mesh(GEO.cyl, 0xffd0a0, { parent: scene, outline: false }); steam.material = steam.material.clone();
+    steam.material.transparent = true; steam.material.opacity = 0.22; steam.material.depthWrite = false;
+    steam.scale.set(3.4, 26, 3.4); steam.position.set(x, LAVA + 14, z);
+  }
+  // sinking platforms: ride them down into the lava (and get launched) or jump off in time
+  for (let i = 0; i < 14; i++) {
+    const a = i * 0.45 + 0.2, r = 64 + R() * 120;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (cols.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 5)) continue;
+    drifter(scene, new THREE.Vector3(x, LAVA + 5, z), new THREE.Vector3(7, 0.8, 7), new THREE.Vector3(0, 6, 0), 7 + R() * 4, 0x8a6a5a);
+  }
+  // bumper arcs and anchors over the lava
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785, r0 = 150, r1 = 70;
+    bumperChain(scene, [0.25, 0.5, 0.75].map((t) => [Math.cos(a) * (r0 + (r1 - r0) * t), 16 + Math.sin(t * Math.PI) * 10, Math.sin(a) * (r0 + (r1 - r0) * t)]));
+  }
+  for (let i = 0; i < 14; i++) { const a = i * 0.45, r = 90 + (i % 3) * 35; anchorRock(scene, new THREE.Vector3(Math.cos(a) * r, 22 + (i % 4) * 7, Math.sin(a) * r)); }
+  // the rim: a wall of giant columns. Beyond it: nothing.
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2, r = 214 + (i % 3) * 3;
+    column(scene, Math.cos(a) * r, Math.sin(a) * r, 8 + R() * 3, -70, 14 + R() * 40, i % 2 ? 0x33282c : 0x3f3034, { cap: 0x5a4440 });
+  }
+  seaAndClouds(scene, 2400, 380, { sea: 0xff4a10, cloud: 0x3a2a2c, seaY: -70 });
+}
+
+// ------------------------------------------------------------ BRAINFREEZE BAY
+// A ~480 m arctic bay under an aurora. Blue ice has almost no grip: bring speed and you keep it, try to stop and
+// you can't. White snow = grip. Floes (some bobbing), slick ice-rail bridges, crystal spires, huge icebergs at the
+// edge. Fall in the water and you're out.
+function buildIce(scene) {
+  const R = rng(9001);
+  const ICE = 0xbfeeff, SNOW = 0xffffff, DEEP = 0x7fcbea;
+  // the glacier
+  slab(scene, new THREE.Vector3(0, -15, 0), new THREE.Vector3(90, 30, 90), ICE).tags.ice = true;
+  const patch = (x, z, r) => column(scene, x, z, r, -0.1, 0.15, SNOW, { geo: GEO.cyl, wallrun: false });
+  patch(0, 8, 10); patch(-28, -26, 7); patch(30, -20, 6); patch(-30, 28, 6);
+  for (let i = 0; i < 8; i++) makeBody(scene, 'ball', new THREE.Vector3(-8 + i * 2, 0.6, -6), 0.8, 0xffffff, { mass: 2, bounce: 0.7 });
+  // snowmen (solid; climb them, punch them, whatever)
+  for (const [x, z] of [[22, 22], [-22, -6], [10, -32]]) {
+    [[1.6, 0.8], [1.2, 2.2], [0.85, 3.3]].forEach(([r, y]) => { const s = mesh(GEO.sphere, SNOW, { parent: scene }); s.scale.setScalar(r * 2); s.position.set(x, y, z); P.addSphere(new THREE.Vector3(x, y, z), r); });
+    const n = mesh(GEO.cone, 0xff8a1a, { parent: scene }); n.scale.set(0.25, 0.7, 0.25); n.rotation.x = -Math.PI / 2; n.position.set(x, 3.35, z - 0.95);
+    for (const s of [-1, 1]) { const e = mesh(GEO.sphere, 0x16121f, { parent: scene, outline: false }); e.scale.setScalar(0.18); e.position.set(x + s * 0.3, 3.6, z - 0.75); }
+    const hat = mesh(GEO.cyl, 0x2a2a3a, { parent: scene }); hat.scale.set(1.1, 0.8, 1.1); hat.position.set(x, 4.3, z);
+  }
+  sign(scene, 'BLUE = ICE (NO BRAKES)  ·  WHITE = SNOW', new THREE.Vector3(0, 6, -4), '#bff4ff', 1.1);
+
+  // floes
+  const spots = scatter(R, 80, 62, 236, 22, [[0, 0, 70]]);
+  const floes = spots.map((p, i) => {
+    const r = 6 + R() * 10, top = Math.round(R() * 10), snowy = R() < 0.3, bob = R() < 0.15;
+    if (bob) {
+      drifter(scene, new THREE.Vector3(p.x, top - 0.6, p.z), new THREE.Vector3(r * 1.6, 1.2, r * 1.6), new THREE.Vector3(0, 1.4, 0), 4 + R() * 3, snowy ? SNOW : ICE);
+      return { x: p.x, z: p.z, r: r * 0.8, y: top, top: new THREE.Vector3(p.x, top, p.z), bob: true };
+    }
+    const f = column(scene, p.x, p.z, r, -12, top, snowy ? SNOW : ICE, { geo: GEO.hex, wallrun: false, tags: snowy ? null : { ice: true }, cap: snowy ? SNOW : 0xe6fbff });
+    const skirt = mesh(GEO.hex, DEEP, { parent: scene, outline: false }); skirt.scale.set(r * 2.1, 3, r * 2.1); skirt.position.set(p.x, -11, p.z);
+    return f;
+  });
+  // slick ice rails between floes at similar heights (axis-aligned lanes, they're speed strips)
+  for (const f of floes) {
+    if (f.bob || R() < 0.45) continue;
+    const n = nearest(floes, f, (q) => !q.bob && Math.abs(q.y - f.y) <= 1);
+    if (!n) continue;
+    const y = Math.min(f.y, n.y) - 0.3;
+    const alongX = Math.abs(n.x - f.x) > Math.abs(n.z - f.z);
+    const a = alongX ? new THREE.Vector3(Math.min(f.x, n.x), y, f.z - 1.5) : new THREE.Vector3(f.x - 1.5, y, Math.min(f.z, n.z));
+    const b = alongX ? new THREE.Vector3(Math.max(f.x, n.x), y + 0.3, f.z + 1.5) : new THREE.Vector3(f.x + 1.5, y + 0.3, Math.max(f.z, n.z));
+    const m = mesh(GEO.box, 0x9ff0ff, { parent: scene, emissive: 0.25 }); m.scale.copy(b.clone().sub(a)); m.position.copy(a.clone().add(b).multiplyScalar(0.5));
+    P.addBox(a, b).tags.ice = true;
+  }
+  // pads: glacier edge out to the ring, and floe-to-floe outward
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, from = new THREE.Vector3(Math.cos(a) * 40, 0, Math.sin(a) * 40);
+    const n = nearest(floes, { x: from.x * 2.1, z: from.z * 2.1 }, (q) => !q.bob);
+    if (n) launchPad(scene, from, n.top, 7);
+  }
+  for (let i = 0; i < floes.length; i += 3) {
+    const f = floes[i]; if (f.bob) continue;
+    const d0 = Math.hypot(f.x, f.z);
+    const n = nearest(floes, f, (q) => !q.bob && Math.hypot(q.x, q.z) > d0 + 10);
+    if (!n) continue;
+    const dir = new THREE.Vector3(n.x - f.x, 0, n.z - f.z).normalize();
+    launchPad(scene, f.top.clone().addScaledVector(dir, f.r - 1.6), n.top, 6);
+  }
+  // crystal spires
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.39 + 0.2, r = 75 + (i % 4) * 40;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (floes.some((f) => Math.hypot(f.x - x, f.z - z) < f.r + 4)) continue;
+    const h = 24 + R() * 34;
+    const s = column(scene, x, z, 2.6, -12, h, 0x7ff0ff, { emissive: 0.35 });
+    const tip = mesh(GEO.cone, 0xbff8ff, { parent: scene, emissive: 0.5 }); tip.scale.set(3, 5, 3); tip.position.set(x, h + 2.6, z);
+    column(scene, x, z, 3.6, h - 0.3, h, SNOW, { geo: GEO.cyl, wallrun: false });
+    makeTrampoline(scene, scene, new THREE.Vector3(x + 0, h, z), C.tramp, { launchSpeed: 22 });
+    void s;
+  }
+  // icebergs at the edge
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.13, r = 262;
+    const w = 18 + R() * 14, h = 18 + R() * 30, c = new THREE.Vector3(Math.cos(a) * r, h / 2 - 12, Math.sin(a) * r);
+    const col = slab(scene, c, new THREE.Vector3(w, h + 12, w * 0.8), ICE); col.tags.wallrun = true;
+    slab(scene, new THREE.Vector3(c.x, h / 2 - 12 + (h + 12) / 2 + 0.2, c.z), new THREE.Vector3(w, 0.4, w * 0.8), SNOW);
+  }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; bumperChain(scene, [0.3, 0.55, 0.8].map((t) => [Math.cos(a) * (45 + t * 110), 9 + Math.sin(t * Math.PI) * 8, Math.sin(a) * (45 + t * 110)])); }
+  for (let i = 0; i < 12; i++) { const a = i * 0.52, r = 100 + (i % 3) * 45; anchorRock(scene, new THREE.Vector3(Math.cos(a) * r, 18 + (i % 4) * 6, Math.sin(a) * r)); }
+  seaAndClouds(scene, 2400, 380, { sea: 0x0d3b52, cloud: 0x7f98aa, seaY: -12 });
+}
+
+// ------------------------------------------------------------ ZERO-G JUNKYARD
+// Space. Gravity is 35%: everything floats, jumps are enormous, and falling takes forever (the void is 140 m down).
+// A hub station, ~110 asteroids you can land on, satellites, girders, drifting junk, and a broken orbital ring.
+function buildSpace(scene) {
+  const R = rng(4040);
+  const HULL = 0xc8d0e0, DARK = 0x4a5068, HAZ = 0xffd23a;
+  // hub
+  column(scene, 0, 0, 18, -4, 0, HULL, { geo: GEO.cyl, wallrun: false, cap: 0xdfe6f2 });
+  const haz = mesh(GEO.torus, HAZ, { parent: scene, emissive: 0.4 }); haz.scale.set(36.5, 36.5, 3); haz.rotation.x = Math.PI / 2; haz.position.y = -0.05;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a) * 11, z = Math.sin(a) * 11;
+    slab(scene, new THREE.Vector3(x, 3, z), new THREE.Vector3(6, 6, 6), i % 2 ? HULL : 0x9ab0d8).tags.wallrun = true;
+    const win = mesh(GEO.box, 0x7ff0ff, { parent: scene, outline: false, emissive: 0.9 }); win.scale.set(6.05, 1, 6.05); win.position.set(x, 4, z);
+  }
+  // solar wings = long platforms
+  for (const s of [-1, 1]) {
+    slab(scene, new THREE.Vector3(s * 34, -0.5, 0), new THREE.Vector3(30, 0.5, 10), 0x2b4aa8);
+    slab(scene, new THREE.Vector3(s * 20, -0.5, 0), new THREE.Vector3(2, 0.5, 2), DARK);
+  }
+  const mast = column(scene, 0, 0, 0.6, 0, 26, DARK, { geo: GEO.cyl });
+  const beacon = mesh(GEO.sphere, 0xff3a5a, { parent: scene, emissive: 1 }); beacon.scale.setScalar(1.4); beacon.position.set(0, 26.6, 0);
+  makeTrampoline(scene, scene, new THREE.Vector3(-9, 0, 9), C.tramp, { launchSpeed: 16 });
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-6 + i * 1.2, 0.36, -5), 0.7, C.crate, { mass: 6 });
+  sign(scene, 'GRAVITY: 35%  ·  JUMP AND PRAY', new THREE.Vector3(0, 9, -12), '#c8b8ff', 1.3);
+  void mast;
+
+  // asteroid field (true spheres: land on top, run around them, bounce off their sides)
+  const ROCK = [0x8a8098, 0x6e6478, 0xa08070, 0x7a8aa0, 0x9a7aa8];
+  const roids = [];
+  for (let tries = 0; roids.length < 110 && tries < 4000; tries++) {
+    const a = R() * Math.PI * 2, rr = 34 + Math.sqrt(R()) * 230, y = -50 + R() * 170, r = 2.5 + R() * R() * 14;
+    const p = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    if (roids.some((q) => q.p.distanceTo(p) < q.r + r + 7)) continue;
+    if (Math.abs(p.y) < r + 6 && Math.hypot(p.x, p.z) < 60 + r) continue;   // keep the hub + wings clear
+    const m = mesh(GEO.lowSphere, ROCK[roids.length % ROCK.length], { parent: scene }); m.scale.setScalar(r * 2); m.position.copy(p); m.rotation.set(R() * 3, R() * 3, R() * 3);
+    for (let k = 0; k < 3; k++) { // craters
+      const d = new THREE.Vector3(R() - 0.5, R() * 0.6, R() - 0.5).normalize();
+      const c = mesh(GEO.lowSphere, 0x4a4256, { parent: scene, outline: false }); c.scale.set(r * 0.5, r * 0.12, r * 0.5);
+      c.position.copy(p).addScaledVector(d, r * 0.97); c.lookAt(p); c.rotateX(Math.PI / 2);
+    }
+    P.addSphere(p, r);
+    roids.push({ p, r, x: p.x, z: p.z, y: p.y + r, top: p.clone().setY(p.y + r) });
+  }
+  // pads from the hub edge to the nearest big low rocks, and rock-to-rock outward hops
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + 0.5, from = new THREE.Vector3(Math.cos(a) * 15, 0, Math.sin(a) * 15);
+    const n = nearest(roids, { x: from.x * 5, z: from.z * 5 }, (q) => q.r > 5 && q.y < 40 && q.y > -10);
+    if (n) launchPad(scene, from, n.top, 8);
+  }
+  for (let i = 0; i < roids.length; i += 4) {
+    const q = roids[i]; if (q.r < 6) continue;
+    const n = nearest(roids, q, (o) => o.r > 5 && Math.abs(o.y - q.y) < 30 && Math.hypot(o.x, o.z) > Math.hypot(q.x, q.z));
+    if (!n) continue;
+    makeTrampoline(scene, scene, q.top.clone(), C.trampDir, { launchSpeed: ballistic(q.top.clone().setY(q.y + 0.3), n.top, Math.max(q.y, n.y) + 10).length(),
+      dir: ballistic(q.top.clone().setY(q.y + 0.3), n.top, Math.max(q.y, n.y) + 10).normalize(), blend: 0.92 });
+  }
+  // satellites + girders
+  for (let i = 0; i < 10; i++) {
+    const a = i * 0.63 + 0.4, r = 60 + (i % 5) * 38, c = new THREE.Vector3(Math.cos(a) * r, 8 + (i % 4) * 18, Math.sin(a) * r);
+    if (roids.some((q) => q.p.distanceTo(c) < q.r + 14)) continue;
+    slab(scene, c, new THREE.Vector3(4, 4, 4), i % 2 ? 0xe0e0e0 : 0xd8b04a).tags.wallrun = true;
+    slab(scene, c.clone().add(new THREE.Vector3(7, 0, 0)), new THREE.Vector3(8, 0.3, 4), 0x2b4aa8);
+    slab(scene, c.clone().add(new THREE.Vector3(-7, 0, 0)), new THREE.Vector3(8, 0.3, 4), 0x2b4aa8);
+    const dish = mesh(GEO.cone, 0xffffff, { parent: scene }); dish.scale.set(3, 1, 3); dish.position.copy(c).setY(c.y + 2.6); dish.rotation.x = Math.PI;
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = R() * Math.PI * 2, r = 50 + R() * 190, c = new THREE.Vector3(Math.cos(a) * r, -20 + R() * 120, Math.sin(a) * r);
+    if (roids.some((q) => q.p.distanceTo(c) < q.r + 12)) continue;
+    const along = R() < 0.5, len = 12 + R() * 16;
+    slab(scene, c, along ? new THREE.Vector3(len, 1.2, 1.6) : new THREE.Vector3(1.6, 1.2, len), i % 3 ? 0xd06a3a : DARK);
+  }
+  // drifting junk (moving platforms with long slow travel)
+  for (let i = 0; i < 12; i++) {
+    const a = i * 0.52, r = 45 + (i % 4) * 45, c = new THREE.Vector3(Math.cos(a) * r, 5 + (i % 3) * 22, Math.sin(a) * r);
+    const t = new THREE.Vector3(-Math.sin(a), (i % 2 ? 0.3 : -0.3), Math.cos(a)).multiplyScalar(16);
+    drifter(scene, c, new THREE.Vector3(6, 1, 6), t, 16 + R() * 8, i % 2 ? 0x9a8ac0 : 0x6a7a9a);
+  }
+  // the broken orbital ring: chunks of track at r=165 with gaps; fins on every other chunk to wall-run between
+  for (let i = 0; i < 40; i++) {
+    if (i % 10 !== 0 && (i % 7 === 3 || i % 11 === 6)) continue; // broken bits (the 4 express landings stay)
+    const a = (i / 40) * Math.PI * 2, c = new THREE.Vector3(Math.cos(a) * 165, 46, Math.sin(a) * 165);
+    slab(scene, c, new THREE.Vector3(14, 2, 14), i % 2 ? HULL : 0xa8b0c8);
+    const light = mesh(GEO.box, 0x7ff0ff, { parent: scene, outline: false, emissive: 1 }); light.scale.set(14.1, 0.4, 14.1); light.position.copy(c);
+    if (i % 2 === 0) {
+      const outward = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a));
+      const fc = c.clone().add(new THREE.Vector3(outward ? Math.sign(Math.cos(a)) * 6.5 : 0, 6, outward ? 0 : Math.sign(Math.sin(a)) * 6.5));
+      slab(scene, fc, outward ? new THREE.Vector3(1, 10, 14) : new THREE.Vector3(14, 10, 1), HAZ).tags.wallrun = true;
+    }
+  }
+  // ring express: pads at the wing tips (x) and the hub edge (z) straight up to the ring
+  for (const [fx, fy, fz, tx, tz] of [[46, -0.25, 0, 165, 0], [-46, -0.25, 0, -165, 0], [0, 0, 15, 0, 165], [0, 0, -15, 0, -165]])
+    launchPad(scene, new THREE.Vector3(fx, fy, fz), new THREE.Vector3(tx, 47, tz), 14);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; bumperChain(scene, [0.25, 0.5, 0.75].map((t) => [Math.cos(a) * (30 + t * 130), 10 + t * 30 + Math.sin(t * Math.PI) * 10, Math.sin(a) * (30 + t * 130)])); }
+  for (let i = 0; i < 22; i++) { const a = i * 0.29, r = 70 + (i % 5) * 35; anchorRock(scene, new THREE.Vector3(Math.cos(a) * r, -10 + (i % 6) * 18, Math.sin(a) * r)); }
 }

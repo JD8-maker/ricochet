@@ -1,11 +1,15 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12150519';
-import * as P from './physics.js?v=12150519';
-import { GEO, mesh } from './gfx.js?v=12150519';
-import { impact } from './fx.js?v=12150519';
-import { play } from './sfx.js?v=12150519';
+import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as P from './physics.js?v=12150532';
+import { GEO, mesh } from './gfx.js?v=12150532';
+import { impact } from './fx.js?v=12150532';
+import { play } from './sfx.js?v=12150532';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
+// Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
+//   grav  gravity multiplier for everyone (ZERO-G JUNKYARD = 0.35)     killY  fall below this = ring out
+export const ENV = { grav: 1, killY: KILL_Y };
+export const LIGHTS = { hemi: null, sun: null };
 export const homingTargets = [];   // { kind, point(out), range, bounceUp, arriveRadius, ref, owner }
 export const bodies = [];          // physics props
 export const movers = [];
@@ -56,8 +60,9 @@ export function makeTrampoline(scene, parent, pos, color, opts = {}) {
 
 /** Velocity that hits `to` with apex at apexY given the asymmetric gravity used by the player. */
 export function ballistic(from, to, apexY) {
-  const up = Math.max(0.1, apexY - from.y), vy = Math.sqrt(2 * GRAVITY * up);
-  const tUp = vy / GRAVITY, tDown = Math.sqrt((2 * Math.max(0.1, apexY - to.y)) / (GRAVITY * FALL_MUL));
+  const G = GRAVITY * ENV.grav;
+  const up = Math.max(0.1, apexY - from.y), vy = Math.sqrt(2 * G * up);
+  const tUp = vy / G, tDown = Math.sqrt((2 * Math.max(0.1, apexY - to.y)) / (G * FALL_MUL));
   const flat = new THREE.Vector3(to.x - from.x, 0, to.z - from.z).divideScalar(tUp + tDown);
   return flat.setY(vy);
 }
@@ -98,7 +103,7 @@ export function updateBodies(dt, now, damageables) {
         }
         b.vel.multiplyScalar(Math.max(0, 1 - 1.2 * dt));
       } else {
-        b.vel.y -= GRAVITY * dt;
+        b.vel.y -= GRAVITY * ENV.grav * dt;
         b.vel.multiplyScalar(Math.max(0, 1 - 0.1 * dt));
       }
       b.mesh.rotation.x += b.spin.x * dt; b.mesh.rotation.y += b.spin.y * dt; b.mesh.rotation.z += b.spin.z * dt;
@@ -132,7 +137,7 @@ export function updateBodies(dt, now, damageables) {
         }
       }
     }
-    if (b.pos.y < KILL_Y) { b.pos.copy(b.home); b.vel.set(0, 0, 0); }
+    if (b.pos.y < ENV.killY) { b.pos.copy(b.home); b.vel.set(0, 0, 0); }
     // sync collider + mesh
     _d.copy(b.pos).sub(prev);
     P.translateCollider(b.col, _d, dt);
@@ -145,8 +150,8 @@ function bodyImpact(b, n) { play('punch', b.pos, 0.3); }
 export { C as COLORS };
 export function buildLights(scene) {
   scene.background = new THREE.Color(0x73c7ff);
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0x6a6080, 1.2));
-  const sun = new THREE.DirectionalLight(0xfff4e0, 2.2); sun.position.set(-20, 40, 15); scene.add(sun);
+  LIGHTS.hemi = new THREE.HemisphereLight(0xdfefff, 0x6a6080, 1.2); scene.add(LIGHTS.hemi);
+  LIGHTS.sun = new THREE.DirectionalLight(0xfff4e0, 2.2); LIGHTS.sun.position.set(-20, 40, 15); scene.add(LIGHTS.sun);
 }
 
 /** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
@@ -163,15 +168,15 @@ export function bumperChain(scene, pts) {
   });
 }
 
-export function seaAndClouds(scene, size = 800, cloudR = 70) {
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: C.sea }));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = -60; scene.add(sea);
-  const n = Math.round(14 * cloudR / 70);
+export function seaAndClouds(scene, size = 800, cloudR = 70, { sea: seaColor = C.sea, cloud = 0xffffff, clouds = true, seaY = -60 } = {}) {
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: seaColor }));
+  sea.rotation.x = -Math.PI / 2; sea.position.y = seaY; scene.add(sea);
+  const n = clouds ? Math.round(14 * cloudR / 70) : 0;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, r = cloudR + (i % 3) * cloudR * 0.35;
     const cl = new THREE.Group();
     for (let k = 0; k < 4; k++) {
-      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: cloud }));
       s.scale.setScalar((8 + k * 2) * cloudR / 70); s.position.set((k * 6 - 9) * cloudR / 70, Math.sin(k) * 2, 0); cl.add(s);
     }
     cl.position.set(Math.cos(a) * r, -10 + (i % 4) * 12 * cloudR / 70, Math.sin(a) * r); cl.lookAt(0, cl.position.y, 0);
