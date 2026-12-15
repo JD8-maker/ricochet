@@ -297,7 +297,7 @@ export class Player {
       if (p.cfg.canRide && p.state === 'flying') { this.boardProjectile(p); return; }
       p.pop();
     }
-    this.vel.copy(flat).multiplyScalar(Math.min(inSpeed * 0.3, 6)).setY(t.bounceUp);
+    this.vel.copy(flat).multiplyScalar(Math.min(inSpeed * 0.75, 16)).setY(t.bounceUp);
     this.onEvent('hominghit');
   }
 

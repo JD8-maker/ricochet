@@ -26,8 +26,8 @@ export function trampolineLaunch(t, vIn, jumpHeld, out = new THREE.Vector3()) {
   const dn = rel.dot(n);
   const into = Math.max(0, -dn);
   const tangent = _b.copy(rel).addScaledVector(n, -dn);
-  const outSpeed = Math.min(Math.max(t.launchSpeed, into * 0.85) * (jumpHeld ? 1.2 : 1), 40);
-  const momentum = _c.copy(tangent).multiplyScalar(0.9).addScaledVector(n, outSpeed);
+  const outSpeed = Math.min(Math.max(t.launchSpeed, into * 1.0) * (jumpHeld ? 1.35 : 1.05), 60);
+  const momentum = _c.copy(tangent).multiplyScalar(1.15).addScaledVector(n, outSpeed);
   if (t.dir) {
     const mag = Math.max(outSpeed, momentum.length());
     momentum.normalize().lerp(t.dir, t.blend).normalize().multiplyScalar(mag);

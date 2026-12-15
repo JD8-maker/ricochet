@@ -14,9 +14,9 @@ export const BOLT = {
   cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xffbf1a, trail: 0.12,
 };
 export const ORB = {
-  name: 'Heavy Orb', speed: 10, gravity: 0, radius: 0.6, lifetime: 6, maxBounces: 2, restitution: 0.9, mass: 'heavy',
+  name: 'Heavy Orb', speed: 10, gravity: 0, radius: 0.6, lifetime: Infinity, maxBounces: Infinity, restitution: 0.9, mass: 'heavy',
   damage: 9, base: 6, growth: 11, canCatch: true, canReflect: true, canCharge: true, canRide: true, homable: true,
-  cooldown: 0.3, catchBonus: 0.6, maxHold: 4, chargeRate: 0.6, maxCharge: 1, rideSpeed: 11, rideMax: 5, steer: 1.6,
+  cooldown: 0.3, catchBonus: 0.6, maxHold: 4, chargeRate: 0.6, maxCharge: 1, rideSpeed: 11, rideMax: Infinity, steer: 1.6,
   color: 0xff33bf, trail: 0.35,
 };
 export const pushback = (cfg) => (cfg.mass === 'heavy' ? 5 : cfg.mass === 'medium' ? 2 : 0);
@@ -89,6 +89,7 @@ class Projectile {
     const ridden = this.ridden;
     if (ridden) this.rideTime += dt;
     if ((!ridden && this.age > this.cfg.lifetime) || this.rideTime > (this.cfg.rideMax || 99)) { this.pop(); return; }
+    if (this.pos.lengthSq() > 400 * 400) { this.despawn(); return; } // only cleaned up once it's way off in space
     if (!ridden) this.vel.y -= this.cfg.gravity * dt;
     else this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
     this.prev.copy(this.pos);
