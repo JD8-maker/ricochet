@@ -1,144 +1,278 @@
-// Selection screen: a floating lobby high above the map. You start here, and hold Y (desktop: Esc/M) to
-// come back any time. Point a hand at something (laser) and pull the trigger to pick it — or just touch it.
-// Desktop: look at it and left-click.
-//   - 6 fighters on podiums in an arc in front of you (big stat board shows the highlighted one)
-//   - 6 maps on boards to your left
-//   - the green PLAY button on your right drops you into the chosen map
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import * as P from './physics.js?v=12150532';
-import { GEO, mesh, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150532';
-import { CHARS, buildFigure, statLines } from './characters.js?v=12150532';
-import { MAPS } from './maps.js?v=12150532';
-import { play } from './sfx.js?v=12150532';
+// Menu screen. You start here (a quiet platform floating 600 m up) facing one big flat screen, and hold Y
+// (desktop: Esc/M) to come back any time. Point a hand at the screen (laser) and pull the trigger to click, or just
+// poke it with your finger. Desktop: look at it (crosshair) and left-click.
+// The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
+// with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import * as P from './physics.js?v=12150544';
+import { GEO, mesh, hex } from './gfx.js?v=12150544';
+import { CHARS, buildFigure } from './characters.js?v=12150544';
+import { MAPS, loadMap } from './maps.js?v=12150544';
+import { updateSky, SKIES } from './sky.js?v=12150544';
+import { drawLogo } from './logo.js?v=12150544';
+import { play } from './sfx.js?v=12150544';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
+const CW = 2048, CH = 1152;            // canvas pixels
+const SW = 3.6, SH = SW * CH / CW;     // screen size in metres
+const INK = '#1a0b2e';
+const charColor = (c) => hex(c.colors.body === 0x23202e ? 0xff2e3b : c.colors.body);
 
 export class Lobby {
   constructor(game, scene) {
     this.game = game; this.scene = scene;
-    this.root = new THREE.Group(); this.root.position.copy(ORIGIN); scene.add(this.root); this.root.updateMatrixWorld(true);
+    this.root = new THREE.Group(); this.root.position.copy(ORIGIN); scene.add(this.root);
     this.spawn = new THREE.Vector3(0, LOBBY_Y + 0.1, 3.5);
-    this.targets = []; // { kind, id, pos(world), r, obj, onPick }
-    this.hover = new Map();
     this.charId = game.player.char.id; this.mapId = 'park';
+    this.hoverId = null; this.dirty = true;
+    game.settings = game.settings || { dual: false, cpu: false };
 
-    // floor + rim
-    const floor = mesh(GEO.cyl, 0x2b2840, { parent: this.root }); floor.scale.set(26, 0.6, 26); floor.position.y = -0.3;
-    const rim = mesh(GEO.ring, 0x4dff66, { parent: this.root, emissive: 1, outline: false }); rim.rotation.x = Math.PI / 2; rim.scale.setScalar(26); rim.position.y = 0.02;
-    P.addCyl(0, 0, 13, LOBBY_Y - 0.6, LOBBY_Y);
-    const title = textSprite('RICOCHET', '#ffe14d', 1.1); title.position.set(0, 5.9, -7); this.root.add(title);
-    const sub = textSprite('PICK YOUR FIGHTER · POINT + TRIGGER (or touch)', '#ffffff', 0.32); sub.position.set(0, 5.05, -7); this.root.add(sub);
+    // platform
+    const floor = mesh(GEO.cyl, 0x2b2840, { parent: this.root }); floor.scale.set(14, 0.6, 14); floor.position.set(0, -0.3, 3);
+    const rim = mesh(GEO.ring, 0x4dffd2, { parent: this.root, emissive: 1, outline: false }); rim.rotation.x = Math.PI / 2; rim.scale.setScalar(14); rim.position.set(0, 0.02, 3);
+    P.addCyl(0, 3, 7, LOBBY_Y - 0.6, LOBBY_Y);
 
-    // fighters in an arc
-    this.podiums = CHARS.map((c, i) => {
-      const a = THREE.MathUtils.degToRad(-62 + i * (124 / (CHARS.length - 1)));
-      const x = Math.sin(a) * 6, z = 3.5 - Math.cos(a) * 6;
-      const g = new THREE.Group(); g.position.set(x, 0, z); this.root.add(g); g.lookAt(new THREE.Vector3(0, 0, 3.5).add(ORIGIN)); g.updateMatrixWorld(true);
-      const ped = mesh(GEO.cyl, 0x3d3a5c, { parent: g }); ped.scale.set(1.3, 0.5, 1.3); ped.position.y = 0.25;
-      const ring = mesh(GEO.ring, c.colors.body, { parent: g, emissive: 1, outline: false }); ring.rotation.x = Math.PI / 2; ring.scale.setScalar(1.5); ring.position.y = 0.52;
-      const fig = buildFigure(c); fig.position.y = 0.5; fig.rotation.y = Math.PI; g.add(fig);
-      const name = textSprite(c.name, hex(c.colors.body === 0x23202e ? 0xff2e3b : c.colors.body), 0.32); name.position.y = 2.35; g.add(name);
-      const role = textSprite(c.role, '#ffffff', 0.13); role.position.y = 2.1; g.add(role);
-      const wp = new THREE.Vector3(); g.localToWorld(wp.set(0, 1.2, 0));
-      this.targets.push({ kind: 'char', id: c.id, pos: wp, r: 0.75, obj: g });
-      return { c, g, fig, ring };
-    });
+    // the screen
+    this.canvas = document.createElement('canvas'); this.canvas.width = CW; this.canvas.height = CH;
+    this.ctx = this.canvas.getContext('2d');
+    this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    this.screen = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false, fog: false }));
+    this.screen.position.set(0, 1.62, 0.75); this.root.add(this.screen);
+    const frame = mesh(GEO.box, 0x1a0b2e, { parent: this.root }); frame.scale.set(SW + 0.12, SH + 0.12, 0.06); frame.position.set(0, 1.62, 0.71);
+    const stand = mesh(GEO.box, 0x3d3a5c, { parent: this.root }); stand.scale.set(0.3, 0.7, 0.2); stand.position.set(0, 0.35, 0.65);
+    this.root.updateMatrixWorld(true);
+    this.inv = new THREE.Matrix4().copy(this.screen.matrixWorld).invert();
 
-    // stat board
-    this.boardCanvas = document.createElement('canvas'); this.boardCanvas.width = 768; this.boardCanvas.height = 420;
-    this.boardTex = new THREE.CanvasTexture(this.boardCanvas); this.boardTex.colorSpace = THREE.SRGBColorSpace;
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.97), new THREE.MeshBasicMaterial({ map: this.boardTex, transparent: true }));
-    board.position.set(0, 3.55, -5.2); this.root.add(board);
+    this.rects = [];
+    this.portraits = {}; this.thumbs = {};
+    this.renderPortraits(game.renderer);
+    this.renderThumbs(game.renderer, scene);
 
-    // maps on the left
-    this.mapBoards = MAPS.map((m, i) => {
-      // 2 columns x 3 rows, laid out along the board plane
-      const th = Math.PI / 2.6, col = Math.floor(i / 3) - 0.5, row = 2 - (i % 3);
-      const g = new THREE.Group(); g.position.set(-4.2 + Math.cos(th) * col * 2.55, 1.0 + row * 0.95, 1.2 - Math.sin(th) * col * 2.55); g.rotation.y = th; this.root.add(g); g.updateMatrixWorld(true);
-      const slab = mesh(GEO.box, 0x3d3a5c, { parent: g }); slab.scale.set(2.4, 0.8, 0.1);
-      const t = textSprite(m.name, '#ffffff', 0.24); t.position.set(0, 0.12, 0.08); g.add(t);
-      const b = textSprite(m.blurb, '#ffe14d', 0.11); b.position.set(0, -0.15, 0.08); g.add(b);
-      const wp = new THREE.Vector3(); g.localToWorld(wp.set(0, 0, 0));
-      this.targets.push({ kind: 'map', id: m.id, pos: wp, r: 0.6, obj: g });
-      return { m, g, slab };
-    });
-    const mt = textSprite('MAP', '#4dff66', 0.3); mt.position.set(-4.2, 4.0, 1.2); this.root.add(mt);
-
-    // PLAY
-    const pg = new THREE.Group(); pg.position.set(4.2, 1.4, 1.2); pg.rotation.y = -Math.PI / 2.6; this.root.add(pg); pg.updateMatrixWorld(true);
-    this.playSlab = mesh(GEO.box, 0x2ecc55, { parent: pg, emissive: 0.4 }); this.playSlab.scale.set(2.0, 1.0, 0.25);
-    const pt = textSprite('PLAY ▶', '#ffffff', 0.45); pt.position.z = 0.16; pg.add(pt);
-    const pwp = new THREE.Vector3(); pg.localToWorld(pwp.set(0, 0, 0));
-    this.targets.push({ kind: 'play', id: 'play', pos: pwp, r: 0.8, obj: pg });
-    const help = textSprite('IN GAME: hold Y to come back here', '#aaaacc', 0.14); help.position.set(4.2, 0.65, 1.2); this.root.add(help);
-
-    // lasers
     this.lasers = [0, 1].map(() => {
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff }));
       l.frustumCulled = false; l.visible = false; scene.add(l);
-      const dot = mesh(GEO.sphere, 0x4dff66, { parent: scene, emissive: 1, outline: false }); dot.scale.setScalar(0.06); dot.visible = false;
-      return { l, dot };
+      const dot = mesh(GEO.sphere, 0x4dffd2, { parent: scene, emissive: 1, outline: false }); dot.scale.setScalar(0.035); dot.visible = false;
+      return { l, dot, wasBehind: false };
     });
     this.refresh();
   }
 
-  setVisible(v) { this.root.visible = v; if (!v) for (const L of this.lasers) { L.l.visible = false; L.dot.visible = false; } }
-
-  refresh() {
-    const c = CHARS.find((x) => x.id === this.charId) || CHARS[0];
-    for (const p of this.podiums) p.ring.visible = p.c.id === this.charId;
-    for (const b of this.mapBoards) setColor(b.slab, b.m.id === this.mapId ? 0x2e9e4a : 0x3d3a5c, b.m.id === this.mapId ? 0.4 : 0);
-    const x = this.boardCanvas.getContext('2d');
-    x.clearRect(0, 0, 768, 420);
-    x.fillStyle = 'rgba(16,12,30,0.88)'; x.beginPath(); x.roundRect(0, 0, 768, 420, 28); x.fill();
-    x.fillStyle = hex(c.colors.body === 0x23202e ? 0xff2e3b : c.colors.body); x.font = '900 72px Impact, sans-serif'; x.fillText(c.name, 30, 82);
-    x.fillStyle = '#ffffff'; x.font = 'bold 30px sans-serif'; x.fillText(c.role, 32 + x.measureText(c.name).width + 210, 80);
-    x.font = '22px sans-serif'; x.fillStyle = '#ffe14d'; wrap(x, c.blurb, 32, 124, 700, 28);
-    x.font = 'bold 28px monospace'; x.fillStyle = '#ffffff';
-    statLines(c).forEach((l, i) => x.fillText(l, 32, 210 + i * 40));
-    x.fillStyle = '#4dff66'; x.font = 'bold 24px monospace';
-    x.fillText(`MAP: ${(MAPS.find((m) => m.id === this.mapId) || MAPS[0]).name}`, 420, 250);
-    x.fillStyle = '#aaaacc'; x.font = '20px sans-serif';
-    x.fillText('point + trigger to pick · PLAY on the right', 420, 290);
-    this.boardTex.needsUpdate = true;
+  // ---------------------------------------------------------------- offscreen renders -> canvases
+  grab(renderer, scene, cam, w, h) {
+    const rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
+    const prevXR = renderer.xr.enabled; renderer.xr.enabled = false;
+    renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null);
+    renderer.xr.enabled = prevXR;
+    const px = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(rt, 0, 0, w, h, px); rt.dispose();
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const img = c.getContext('2d').createImageData(w, h);
+    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); // flip
+    c.getContext('2d').putImageData(img, 0, 0);
+    return c;
   }
 
-  pick(t, now) {
-    if (t.kind === 'char') { this.charId = t.id; this.game.pickCharacter(CHARS.find((c) => c.id === t.id)); }
-    if (t.kind === 'map') { this.mapId = t.id; play('grab', null, 0.7); }
-    if (t.kind === 'play') { play('overdrive', null, 0.7); this.game.startMatch(this.mapId); }
+  renderPortraits(renderer) {
+    if (!renderer) return;
+    const s = new THREE.Scene();
+    s.add(new THREE.HemisphereLight(0xffffff, 0x8888aa, 1.5));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-2, 4, -5); s.add(dl);
+    const cam = new THREE.PerspectiveCamera(28, 256 / 320, 0.1, 50);
+    for (const c of CHARS) {
+      const f = buildFigure(c); f.rotation.y = 0.45; s.add(f);
+      const box = new THREE.Box3().setFromObject(f), hgt = box.max.y - box.min.y, mid = (box.max.y + box.min.y) / 2;
+      const dist = hgt / (2 * Math.tan(THREE.MathUtils.degToRad(14))) * 1.12;
+      cam.position.set(0, mid + 0.1, -dist); cam.lookAt(0, mid, 0);
+      try { this.portraits[c.id] = this.grab(renderer, s, cam, 256, 320); } catch (e) { console.warn('portrait', e); }
+      s.remove(f);
+    }
+  }
+
+  renderThumbs(renderer, scene) {
+    if (!renderer) return;
+    const VIEW = { park: [[0, 22, 44], [0, 0, 0]], sky: [[70, 55, 150], [0, 18, 0]], city: [[110, 80, 150], [0, 18, 0]],
+      volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]] };
+    const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
+    for (const m of MAPS) {
+      try {
+        loadMap(m.id, scene);
+        const [p, l] = VIEW[m.id] || VIEW.park; cam.position.set(...p); cam.lookAt(...l); cam.updateMatrixWorld();
+        updateSky(cam, 0, 1);
+        this.thumbs[m.id] = this.grab(renderer, scene, cam, 320, 200);
+      } catch (e) { console.warn('thumb', m.id, e); }
+    }
+    loadMap('park', scene);
+  }
+
+  // ---------------------------------------------------------------- drawing
+  setVisible(v) { this.root.visible = v; if (!v) for (const L of this.lasers) { L.l.visible = false; L.dot.visible = false; } }
+  refresh() { this.dirty = true; }
+
+  draw(now) {
+    const x = this.ctx, R = [];
+    const S = this.game.settings;
+    x.clearRect(0, 0, CW, CH);
+    // backdrop: deep purple with diagonal speed stripes
+    const bg = x.createLinearGradient(0, 0, CW, CH); bg.addColorStop(0, '#2a1450'); bg.addColorStop(1, '#120a26');
+    x.fillStyle = bg; x.fillRect(0, 0, CW, CH);
+    x.save(); x.globalAlpha = 0.06; x.fillStyle = '#ffffff';
+    for (let i = -10; i < 40; i++) { x.beginPath(); x.moveTo(i * 90, 0); x.lineTo(i * 90 + 40, 0); x.lineTo(i * 90 - 360, CH); x.lineTo(i * 90 - 400, CH); x.fill(); }
+    x.restore();
+    drawLogo(x, 30, 8, 600, { t: now });
+    x.fillStyle = '#ffffff'; x.font = '900 46px "Arial Black", Impact, sans-serif'; x.fillText('PICK YOUR FIGHTER', 680, 110);
+    x.fillStyle = '#b8a8e8'; x.font = '600 26px system-ui, sans-serif';
+    x.fillText('point + trigger to click (or poke the screen) · in a match, hold Y to come back', 682, 154);
+
+    // fighter cards 3x2
+    const c0 = CHARS.find((c) => c.id === this.charId) || CHARS[0];
+    CHARS.forEach((c, i) => {
+      const cx = 40 + (i % 3) * 330, cy = 220 + Math.floor(i / 3) * 290, w = 312, h = 274, id = 'char:' + c.id;
+      const sel = c.id === this.charId, hov = this.hoverId === id;
+      card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#8a7ad8' : '#3d3266', sel ? '#3b2a6a' : '#241a44', sel);
+      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 8, cy + 6, 178, 222);
+      x.fillStyle = charColor(c); x.font = '900 44px "Arial Black", Impact, sans-serif'; x.fillText(c.name, cx + 180, cy + 60, 126);
+      x.fillStyle = '#ffffff'; x.font = '700 21px system-ui, sans-serif'; wrapText(x, c.role, cx + 182, cy + 92, 120, 24);
+      x.fillStyle = '#ffe14d'; x.font = '900 24px system-ui, sans-serif'; x.fillText('JUMPS ' + c.jumps, cx + 182, cy + 180);
+      pips(x, cx + 176, cy + 192, c.jumps, 6, '#ffe14d');
+      R.push({ id, x: cx, y: cy, w, h });
+    });
+
+    // detail panel
+    {
+      const px = 1040, py = 220, w = 968, h = 564;
+      card(x, px, py, w, h, charColor(c0), '#1d1438', true);
+      if (this.portraits[c0.id]) x.drawImage(this.portraits[c0.id], px + 14, py + 40, 384, 480);
+      const tx = px + 420;
+      x.fillStyle = charColor(c0); x.font = '900 92px "Arial Black", Impact, sans-serif'; x.fillText(c0.name, tx, py + 108);
+      x.fillStyle = '#ffffff'; x.font = '800 30px system-ui, sans-serif'; x.fillText(c0.role.toUpperCase(), tx + 4, py + 150);
+      x.fillStyle = '#e8ddff'; x.font = '500 25px system-ui, sans-serif'; const yEnd = wrapText(x, c0.blurb, tx + 4, py + 196, 520, 32);
+      const stats = [['SPEED', c0.speed, 1.3], ['WEIGHT', c0.weight, 1.6], ['POWER', c0.punch, 1.6], ['FLOATY', 1 / c0.grav, 1.7], ['BOOST', c0.boost, 42]];
+      const sy0 = Math.max(yEnd + 30, py + 330);
+      stats.forEach(([n, v, max], i) => {
+        const sy = sy0 + i * 42;
+        x.fillStyle = '#b8a8e8'; x.font = '900 24px system-ui, sans-serif'; x.fillText(n, tx + 4, sy + 22);
+        bar(x, tx + 130, sy, 380, 26, Math.min(1, v / max), charColor(c0));
+      });
+    }
+
+    // map cards
+    x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.fillText('MAP', 42, 838);
+    MAPS.forEach((m, i) => {
+      const mx = 40 + i * 262, my = 856, w = 250, h = 262, id = 'map:' + m.id;
+      const sel = m.id === this.mapId, hov = this.hoverId === id;
+      card(x, mx, my, w, h, sel ? '#4dffd2' : hov ? '#8a7ad8' : '#3d3266', '#241a44', sel);
+      const th = this.thumbs[m.id];
+      if (th) x.drawImage(th, mx + 8, my + 8, w - 16, (w - 16) * 0.625);
+      else { const sk = SKIES[m.sky] || SKIES.noon; const g = x.createLinearGradient(0, my, 0, my + 150); g.addColorStop(0, hex(sk.top)); g.addColorStop(1, hex(sk.horizon)); x.fillStyle = g; x.fillRect(mx + 8, my + 8, w - 16, 146); }
+      x.fillStyle = sel ? '#4dffd2' : '#ffffff'; x.font = '900 23px "Arial Black", Impact, sans-serif'; wrapText(x, m.name, mx + 12, my + 186, w - 20, 26);
+      x.fillStyle = '#c8b8f0'; x.font = '600 17px system-ui, sans-serif'; x.fillText(m.blurb, mx + 12, my + 246, w - 22);
+      R.push({ id, x: mx, y: my, w, h });
+    });
+
+    // options + play
+    const ox = 1630, ow = 378;
+    [['opt:dual', 'DUAL WIELD', S.dual, 'a gun in each hand'], ['opt:cpu', 'CPU RIVAL', S.cpu, 'fight a CPU, not a dummy']].forEach(([id, label, on, sub], i) => {
+      const oy = 840 + i * 92, hov = this.hoverId === id;
+      card(x, ox, oy, ow, 80, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
+      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 16, oy + 22, 66, 36, 18); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 64 : ox + 34, oy + 40, 14, 0, Math.PI * 2); x.fill();
+      x.font = '900 28px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 100, oy + 42);
+      x.fillStyle = '#c8b8f0'; x.font = '600 17px system-ui, sans-serif'; x.fillText(sub, ox + 102, oy + 66);
+      R.push({ id, x: ox, y: oy, w: ow, h: 80 });
+    });
+    {
+      const py = 1028, ph = 92, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
+      x.save(); x.translate(ox + ow / 2, py + ph / 2); x.scale(pulse, pulse);
+      x.fillStyle = INK; x.beginPath(); x.roundRect(-ow / 2 + 8, -ph / 2 + 8, ow, ph, 20); x.fill();
+      x.fillStyle = hov ? '#7dff8f' : '#2ee65a'; x.beginPath(); x.roundRect(-ow / 2, -ph / 2, ow, ph, 20); x.fill();
+      x.lineWidth = 6; x.strokeStyle = INK; x.stroke();
+      x.fillStyle = INK; x.font = '900 54px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PLAY ▶', 0, 4);
+      x.restore();
+      R.push({ id: 'play', x: ox, y: py, w: ow, h: ph });
+    }
+    this.rects = R;
+    this.tex.needsUpdate = true;
+    this.dirty = false;
+  }
+
+  // ---------------------------------------------------------------- input
+  pick(id) {
+    const [kind, val] = id.split(':');
+    const S = this.game.settings;
+    if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
+    if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
+    if (kind === 'opt') { S[val] = !S[val]; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
+    if (kind === 'play') { play('overdrive', null, 0.7); this.game.startMatch(this.mapId); }
     this.refresh();
   }
 
-  /** Per frame while in the lobby: lasers, hover, picks. rays = [{origin, dir, pressed, touchPos, gripPressed, hand}] */
+  /** world point -> canvas pixel coords (+ local z = distance in front of the screen) */
+  toCanvas(p) {
+    const l = p.clone().applyMatrix4(this.inv);
+    return { u: (l.x / SW + 0.5) * CW, v: (0.5 - l.y / SH) * CH, z: l.z, inside: Math.abs(l.x) <= SW / 2 && Math.abs(l.y) <= SH / 2 };
+  }
+  hitId(u, v) { for (const r of this.rects) if (u >= r.x && u <= r.x + r.w && v >= r.y && v <= r.y + r.h) return r.id; return null; }
+
+  /** Per frame while in the lobby. rays = [{origin, dir, pressed, touchPos, hand, showLaser}] */
   tick(rays, now) {
-    for (const p of this.podiums) p.fig.rotation.y += 0.008;
-    this.playSlab.scale.setScalar(1); this.playSlab.scale.set(2.0 * (1 + Math.sin(now * 4) * 0.03), 1.0, 0.25);
+    const n = new THREE.Vector3(0, 0, 1).applyQuaternion(this.screen.getWorldQuaternion(new THREE.Quaternion()));
+    const sp = this.screen.getWorldPosition(new THREE.Vector3());
+    let hover = null;
     rays.forEach((r, i) => {
       const L = this.lasers[i]; if (!L) return;
-      let best = null, bestT = 12;
-      for (const t of this.targets) {
-        const to = t.pos.clone().sub(r.origin), tc = to.dot(r.dir);
-        if (tc < 0 || tc > bestT) continue;
-        if (to.lengthSq() - tc * tc < t.r * t.r) { bestT = tc; best = t; }
+      // poke: fingertip crossing the screen from the front
+      if (r.touchPos) {
+        const t = this.toCanvas(r.touchPos);
+        if (t.inside && t.z < 0.06 && t.z > -0.15) {
+          const id = this.hitId(t.u, t.v); if (id) hover = id;
+          if (t.z < 0 && !L.wasBehind && id) { this.pick(id); if (r.hand) r.hand.pulse(0.8, 60); }
+          L.wasBehind = t.z < 0;
+        } else L.wasBehind = false;
       }
-      const end = r.origin.clone().addScaledVector(r.dir, best ? bestT : 4);
+      // laser
+      const denom = r.dir.dot(n);
+      let end = r.origin.clone().addScaledVector(r.dir, 3), hitId = null, onScreen = false;
+      if (denom < -1e-3) {
+        const dist = sp.clone().sub(r.origin).dot(n) / denom;
+        if (dist > 0 && dist < 15) {
+          const p = r.origin.clone().addScaledVector(r.dir, dist), t = this.toCanvas(p);
+          if (t.inside) { end = p; onScreen = true; hitId = this.hitId(t.u, t.v); if (hitId) hover = hover || hitId; }
+        }
+      }
       const pos = L.l.geometry.attributes.position; pos.setXYZ(0, r.origin.x, r.origin.y, r.origin.z); pos.setXYZ(1, end.x, end.y, end.z); pos.needsUpdate = true;
-      L.l.visible = r.showLaser; L.dot.visible = !!best; L.dot.position.copy(end);
-      L.l.material.color.set(best ? 0x4dff66 : 0xffffff);
-      if (best && r.pressed) { this.pick(best, now); if (r.hand) r.hand.pulse(0.8, 60); }
-      // touch + grip also works
-      if (r.touchPos && r.gripPressed) for (const t of this.targets) if (r.touchPos.distanceTo(t.pos) < t.r + 0.25) { this.pick(t, now); break; }
+      L.l.visible = !!r.showLaser; L.dot.visible = onScreen; L.dot.position.copy(end);
+      L.l.material.color.set(hitId ? 0x4dffd2 : 0xffffff);
+      if (hitId && r.pressed) { this.pick(hitId); if (r.hand) r.hand.pulse(0.8, 60); }
     });
+    if (hover !== this.hoverId) { this.hoverId = hover; this.dirty = true; }
+    // logo + play button animate: redraw a few times a second, or immediately on change
+    if (this.dirty || now - (this.lastDraw || 0) > 0.12) { this.draw(now); this.lastDraw = now; }
   }
 }
 
-function wrap(ctx, text, x, y, maxW, lh) {
+// ---------------------------------------------------------------- canvas helpers
+function card(x, cx, cy, w, h, edge, fill, glow) {
+  x.save();
+  if (glow) { x.shadowColor = edge; x.shadowBlur = 30; }
+  x.fillStyle = INK; x.beginPath(); x.roundRect(cx + 7, cy + 7, w, h, 22); x.fill();
+  x.fillStyle = fill; x.beginPath(); x.roundRect(cx, cy, w, h, 22); x.fill();
+  x.shadowBlur = 0; x.lineWidth = glow ? 7 : 4; x.strokeStyle = edge; x.stroke();
+  x.restore();
+}
+function bar(x, bx, by, w, h, f, color) {
+  x.fillStyle = '#2a2048'; x.beginPath(); x.roundRect(bx, by, w, h, h / 2); x.fill();
+  x.fillStyle = color; x.beginPath(); x.roundRect(bx, by, Math.max(h, w * f), h, h / 2); x.fill();
+  x.lineWidth = 3; x.strokeStyle = INK; x.beginPath(); x.roundRect(bx, by, w, h, h / 2); x.stroke();
+}
+function pips(x, px, py, n, max, color) {
+  for (let i = 0; i < max; i++) { x.fillStyle = i < n ? color : '#3d3266'; x.beginPath(); x.arc(px + 10 + i * 20, py + 12, 8, 0, Math.PI * 2); x.fill(); }
+}
+function wrapText(ctx, text, x, y, maxW, lh) {
   let line = '';
   for (const w of text.split(' ')) {
     const t = line ? line + ' ' + w : w;
-    if (ctx.measureText(t).width > maxW) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t;
+    if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); line = w; y += lh; } else line = t;
   }
   if (line) ctx.fillText(line, x, y);
+  return y;
 }

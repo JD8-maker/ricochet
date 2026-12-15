@@ -6,11 +6,11 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import * as P from './physics.js?v=12150532';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150532';
-import { applySky } from './sky.js?v=12150532';
-import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import * as P from './physics.js?v=12150544';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12150544';
+import { applySky } from './sky.js?v=12150544';
+import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines } from './world.js?v=12150544';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -26,7 +26,12 @@ export let currentMap = MAPS[0];
 
 export function loadMap(id, scene) {
   const map = MAPS.find((m) => m.id === id) || MAPS[0];
-  if (root) scene.remove(root);
+  if (root) {
+    // free per-map GPU geometry (baked merges, one-off shapes); the shared GEO primitives stay
+    const shared = new Set([...Object.values(GEO), SKIRT]);
+    root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
+    scene.remove(root);
+  }
   P.clearMap(); resetWorldLists();
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it

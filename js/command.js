@@ -1,30 +1,45 @@
-// Tap menu: tapping a bullet with an open hand freezes it and pops a mini menu of 4 floating buttons
-// around it. Poke a button with either hand (desktop: keys 1-4):
-//   AIM    - park it in your hand's queue: laser + grip to send (below)
-//   RETURN - fire it straight back at whoever shot it (homes in)
-//   BOOST  - blast it where you're looking at double speed, charged up
-//   SPLIT  - (bolts) turns into 3 that fan out toward where you're looking
-//   RIDE   - (orbs)  slips under your feet as a surfboard
+// BULLET MENU. Stop any bullet (any gun, yours or the enemy's) and a dropdown panel pops out next to it:
+//   - tap it with an OPEN hand (gently), or
+//   - hit it with your ARM SHOT (punch hard with a full fist: your fist rockets off and freezes what it touches)
+//   Desktop: Z tags the bullet nearest your crosshair; H fires the arm shot.
+// The frozen bullet hovers and waits. Pick an option:
+//   VR: poke the option with a finger, or point at it and pull the trigger (right stick up/down scrolls)
+//   Desktop: keys 1-9, or mouse wheel to highlight + left click / Z
+//   1 AIM     park it in your hand's queue: a laser shows where it'll go, squeeze GRIP to send (desktop: Z)
+//   2 RETURN  straight back at whoever shot it (homes in)
+//   3 BOOST   blast it where you're looking at double speed, +30% damage, charged up
+//   4 SPLIT   turns into 3 that fan out toward where you're looking
+//   5 SEEKER  locks onto the nearest enemy anywhere and chases them
+//   6 ORBIT   circles you as a shield for 8 s (hits anyone who touches it), then fires where you look
+//   7 MINE    parks right here; launches itself at the first enemy who comes within 5 m
+//   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
+//   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-//
-// Bullet control ("Command"):
-//   1. TAG:     touch any flying bullet/orb with an OPEN hand, gently (no grip, no trigger, slow hand).
-//               It freezes and hovers where you touched it, glowing, and stays there until you send it.
-//               Tag as many as you like; each hand keeps its own queue.
-//   2. AIM:     while a hand has tagged bullets, a laser comes out of it showing where they'll go.
-//   3. SEND:    squeeze GRIP (away from anything grabbable). The oldest tagged bullet flies to the laser
-//               point; if you point at an enemy it homes in on them. Squeeze again for the next one.
-//   Desktop: Z = tag the bullet under your crosshair / send the next tagged bullet to the crosshair.
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import * as P from './physics.js?v=12150532';
-import { active as projectiles, spawn } from './projectiles.js?v=12150532';
-import { fighters } from './combat.js?v=12150532';
-import { GEO, mesh, basic, textSprite, setSpriteText, setColor, hex } from './gfx.js?v=12150532';
-import { impact } from './fx.js?v=12150532';
-import { play } from './sfx.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import * as P from './physics.js?v=12150544';
+import { active as projectiles, spawn } from './projectiles.js?v=12150544';
+import { fighters } from './combat.js?v=12150544';
+import { GEO, mesh, hex } from './gfx.js?v=12150544';
+import { impact } from './fx.js?v=12150544';
+import { play } from './sfx.js?v=12150544';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
+
+export const OPTIONS = [
+  { id: 'aim', name: 'AIM', desc: 'laser + grip to send', color: 0xff66ff },
+  { id: 'return', name: 'RETURN', desc: 'back at the shooter', color: 0x33ccff },
+  { id: 'boost', name: 'BOOST', desc: '2x speed, +30% dmg', color: 0xffaa22 },
+  { id: 'split', name: 'SPLIT', desc: '3-way fan', color: 0x66ff66 },
+  { id: 'seeker', name: 'SEEKER', desc: 'hunts nearest enemy', color: 0xff4d4d },
+  { id: 'orbit', name: 'ORBIT', desc: 'shield ring for 8s', color: 0x9f7bff },
+  { id: 'mine', name: 'MINE', desc: 'waits, then pounces', color: 0xffe14d },
+  { id: 'ride', name: 'RIDE', desc: 'surf on it', color: 0x4dffd2 },
+  { id: 'boom', name: 'BOOM', desc: 'detonate now', color: 0xff7a1a },
+];
+// panel geometry (metres at arm's length; scaled up when the bullet is far away)
+const PW = 0.34, ROW = 0.052, HEAD = 0.07, PH = HEAD + ROW * OPTIONS.length + 0.02;
+const CW = 512, CH = Math.round(CW * PH / PW);
 
 export class Commander {
   constructor(game, scene) {
@@ -33,68 +48,122 @@ export class Commander {
     this.lasers = new Map();
     this.scene = scene;
     this.menu = null;
-    this.keyPrev = [false, false, false, false];
-    this.menuGroup = new THREE.Group(); this.menuGroup.visible = false; scene.add(this.menuGroup);
-    this.buttons = [];
-    for (let i = 0; i < 4; i++) {
-      const g = new THREE.Group();
-      const ball = mesh(GEO.sphere, 0xffffff, { parent: g, emissive: 0.7 }); ball.scale.setScalar(0.09);
-      const label = textSprite('X', '#ffffff', 0.09); label.position.y = 0.1; g.add(label);
-      this.menuGroup.add(g);
-      this.buttons.push({ g, ball, label, id: null });
-    }
+    this.keyPrev = new Array(9).fill(false);
+    // the dropdown panel
+    this.canvas = document.createElement('canvas'); this.canvas.width = CW; this.canvas.height = CH;
+    this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.panel = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
+    this.panel.renderOrder = 999; this.panel.visible = false; scene.add(this.panel);
+    this.tether = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }));
+    this.tether.renderOrder = 998; this.tether.frustumCulled = false; this.tether.visible = false; scene.add(this.tether);
+    this.inv = new THREE.Matrix4();
   }
 
-  // ---- tap menu
+  // ---------------------------------------------------------------- dropdown panel
   openMenu(p, hand) {
     if (this.menu && this.menu.p !== p) this.choose('aim'); // park the previous one
-    const ids = ['aim', 'return', 'boost', p.cfg.canRide ? 'ride' : 'split'];
-    const META = { aim: ['1 AIM', 0xff66ff], return: ['2 RETURN', 0x33ccff], boost: ['3 BOOST', 0xffaa22], split: ['4 SPLIT', 0x66ff66], ride: ['4 RIDE', 0x66ff66] };
-    ids.forEach((id, i) => {
-      const b = this.buttons[i]; b.id = id;
-      const [txt, col] = META[id];
-      setColor(b.ball, col, 0.7);
-      setSpriteText(b.label, txt, hex(col), 0.09);
-    });
-    this.menu = { p, hand, opened: this.game.now };
-    this.menuGroup.visible = true;
+    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '' };
+    this.panel.visible = this.tether.visible = true;
   }
+  closeMenu() { if (this.menu) this.game.menuEatT = this.game.now; this.menu = null; this.panel.visible = this.tether.visible = false; }
 
-  closeMenu() { this.menu = null; this.menuGroup.visible = false; }
+  drawPanel() {
+    const m = this.menu, key = m.p.cfg.name + ':' + m.hi;
+    if (m.drawn === key) return;
+    m.drawn = key;
+    const x = this.canvas.getContext('2d'), s = CW / PW;
+    x.clearRect(0, 0, CW, CH);
+    x.fillStyle = 'rgba(18,10,34,0.94)'; x.beginPath(); x.roundRect(4, 4, CW - 8, CH - 8, 26); x.fill();
+    x.lineWidth = 6; x.strokeStyle = hex(m.p.cfg.color); x.stroke();
+    // header: which bullet you stopped
+    x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
+    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 100);
+    OPTIONS.forEach((o, i) => {
+      const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
+      x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
+      x.fillStyle = on ? '#1a0b2e' : hex(o.color); x.beginPath(); x.roundRect(24, y + 8, 46, h - 16, 10); x.fill();
+      x.fillStyle = on ? hex(o.color) : '#1a0b2e'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), 47, y + h / 2 + 1);
+      x.textAlign = 'left';
+      x.fillStyle = on ? '#1a0b2e' : '#ffffff'; x.font = '900 32px "Arial Black", Impact, sans-serif'; x.fillText(o.name, 86, y + h / 2 + 1);
+      x.fillStyle = on ? '#1a0b2e' : '#b8a8e8'; x.font = '600 22px system-ui, sans-serif'; x.textAlign = 'right'; x.fillText(o.desc, CW - 30, y + h / 2 + 2);
+      x.textAlign = 'left';
+    });
+    this.tex.needsUpdate = true;
+  }
 
   layoutMenu(camera) {
     const m = this.menu, p = m.p;
     const cam = camera.getWorldPosition(_a), q = camera.getWorldQuaternion(_q);
-    const toCam = _b.copy(cam).sub(p.pos).normalize();
-    const center = _c.copy(p.pos).addScaledVector(toCam, p.radius + 0.05);
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    const k = Math.max(1, cam.distanceTo(p.pos) / 2.2); // stays readable when tagged from far away (desktop)
-    const r = Math.max(0.2, p.radius + 0.15) * k;
-    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-    this.buttons.forEach((b, i) => {
-      b.g.position.copy(center).addScaledVector(right, dirs[i][0] * r).addScaledVector(up, dirs[i][1] * r);
-      b.g.scale.setScalar(k);
-      b.ball.scale.setScalar(0.09 * (1 + Math.sin(this.game.now * 8 + i) * 0.08));
-    });
+    const k = Math.max(1, cam.distanceTo(p.pos) / 1.6); // stays readable when the bullet is far away
+    const right = _b.set(1, 0, 0).applyQuaternion(q), toCam = _c.copy(cam).sub(p.pos).normalize();
+    this.panel.quaternion.copy(q);
+    this.panel.scale.setScalar(k);
+    this.panel.position.copy(p.pos).addScaledVector(toCam, p.radius + 0.05).addScaledVector(right, (p.radius + 0.04 + PW / 2) * k);
+    this.panel.updateMatrixWorld(true);
+    this.inv.copy(this.panel.matrixWorld).invert();
+    const pos = this.tether.geometry.attributes.position;
+    pos.setXYZ(0, p.pos.x, p.pos.y, p.pos.z);
+    const edge = this.panel.position.clone().addScaledVector(right, -PW / 2 * k);
+    pos.setXYZ(1, edge.x, edge.y, edge.z); pos.needsUpdate = true;
+    this.tether.material.color.set(p.cfg.color);
   }
 
-  updateMenu(hands, camera, vr) {
+  /** world point -> option row under it (or -1), plus how far in front of the panel it is */
+  rowAt(world) {
+    const l = world.clone().applyMatrix4(this.inv);
+    if (Math.abs(l.x) > PW / 2 || Math.abs(l.y) > PH / 2) return { row: -1, z: l.z };
+    const fromTop = PH / 2 - l.y - HEAD;
+    const row = fromTop < 0 ? -1 : Math.floor(fromTop / ROW);
+    return { row: row >= 0 && row < OPTIONS.length ? row : -1, z: l.z };
+  }
+
+  updateMenu(frame, hands, camera, vr) {
     const m = this.menu;
     if (!m) return;
     if (m.p.state !== 'flying' || m.p.tagHand !== m.hand) { this.closeMenu(); return; }
     this.layoutMenu(camera);
-    const dk = this.game.deskInput;
-    for (let i = 0; i < 4; i++) {
-      const down = !!(dk && dk.k('Digit' + (i + 1)));
-      if (down && !this.keyPrev[i]) { this.keyPrev[i] = true; this.choose(this.buttons[i].id); return; }
+    const g = this.game, dk = g.deskInput, ready = g.now - m.opened > 0.3;
+    // keys 1-9 pick directly (desktop)
+    for (let i = 0; i < OPTIONS.length; i++) {
+      const down = !vr && !!(dk && dk.k('Digit' + (i + 1)));
+      if (down && !this.keyPrev[i]) { this.keyPrev[i] = true; this.choose(OPTIONS[i].id); return; }
       this.keyPrev[i] = down;
     }
-    if (!vr || this.game.now - m.opened < 0.35) return;
-    for (const h of hands) {
-      if (h.in.grip.held) continue;
-      const hp = h.worldPos(_a);
-      for (const b of this.buttons) if (hp.distanceTo(b.g.position) < 0.085) { h.pulse(0.7, 50); this.choose(b.id); return; }
+    // scroll: mouse wheel (desktop) / right stick up-down (VR) moves the highlight
+    if (frame.weaponNext && frame.weaponNext.pressed) m.hi = (m.hi + 1) % OPTIONS.length;
+    if (frame.weaponPrev && frame.weaponPrev.pressed) m.hi = (m.hi + OPTIONS.length - 1) % OPTIONS.length;
+    if (vr) {
+      for (const h of hands) {
+        if (h.in.grip.held) continue;
+        // poke with the hand, or point at it
+        const hp = h.worldPos(_a), poke = this.rowAt(hp);
+        if (poke.row >= 0 && poke.z < 0.05 && poke.z > -0.12) {
+          if (m.hi !== poke.row) { m.hi = poke.row; h.pulse(0.25, 15); }
+          if (ready && (poke.z < 0 || h.in.trigger.pressed)) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
+          continue;
+        }
+        const hit = this.rayRow(hp, h.forward(_b));
+        if (hit >= 0) {
+          if (m.hi !== hit) { m.hi = hit; h.pulse(0.2, 12); }
+          if (ready && h.in.trigger.pressed) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
+        }
+      }
+    } else {
+      // crosshair over a row highlights it; click (or Z) picks
+      const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3());
+      const hit = this.rayRow(o, d); if (hit >= 0) m.hi = hit;
+      if (ready && ((frame.right.trigger.pressed) || (frame.command && frame.command.pressed))) { this.choose(OPTIONS[m.hi].id); return; }
     }
+    this.drawPanel();
+  }
+
+  rayRow(origin, dir) {
+    const n = _c.set(0, 0, 1).applyQuaternion(this.panel.quaternion);
+    const denom = dir.dot(n); if (denom > -1e-3) return -1;
+    const t = this.panel.position.clone().sub(origin).dot(n) / denom; if (t < 0 || t > 40) return -1;
+    return this.rowAt(origin.clone().addScaledVector(dir, t)).row;
   }
 
   choose(id) {
@@ -103,37 +172,56 @@ export class Commander {
     const p = m.p, hand = m.hand, g = this.game, cam = g.camera;
     if (p.state !== 'flying') return;
     const o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
-    if (id === 'aim') { this.queue(hand).push(p); impact(p.pos, p.cfg.color, 'AIM', 0.45); return; }
+    const opt = OPTIONS.find((x) => x.id === id) || OPTIONS[0];
+    const say = (txt, s = 0.6) => impact(p.pos, opt.color, txt, s);
+    if (id === 'aim') { this.queue(hand).push(p); say('AIM', 0.45); return; }
     if (id === 'return') {
       const s = p.shooter;
       if (s && s !== g.player && s.feet) { const t = s.feet().clone().setY(s.feet().y + s.height * 0.55); p.command(t, s, 26, g.player, g.now); }
       else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 26, g.player, g.now); }
-      impact(p.pos, 0x33ccff, 'RETURN!', 0.55); play('swat', p.pos, 0.8);
+      say('RETURN!'); play('swat', p.pos, 0.8);
     } else if (id === 'boost') {
       const t = new THREE.Vector3(); const f = this.aim(o, d, t);
       p.charge = Math.min((p.cfg.maxCharge || 0) + 0.5, p.charge + 0.5);
       p.command(t, f, Math.max(40, p.cfg.speed * 2), g.player, g.now); p.bonus = 1.3;
-      impact(p.pos, 0xffaa22, 'BOOST!', 0.6); play('whoosh', p.pos, 1);
+      say('BOOST!'); play('whoosh', p.pos, 1);
     } else if (id === 'split') {
       const t = new THREE.Vector3(); const f = this.aim(o, d, t);
       const spd = Math.max(26, p.cfg.speed);
       const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
       const dist = t.distanceTo(p.pos);
-      for (const s of [-1, 1]) {
-        const c = spawn(p.cfg, p.pos.clone().addScaledVector(side, s * 0.1), new THREE.Vector3(), g.player.team, g.player, g.now);
+      for (const sgn of [-1, 1]) {
+        const c = spawn(p.cfg, p.pos.clone().addScaledVector(side, sgn * 0.1), new THREE.Vector3(), g.player.team, g.player, g.now);
         c.lastInteract = g.now;
-        c.command(t.clone().addScaledVector(side, f ? 0 : s * dist * 0.12), f, spd, g.player, g.now);
+        c.command(t.clone().addScaledVector(side, f ? 0 : sgn * dist * 0.12), f, spd, g.player, g.now);
       }
       p.command(t, f, spd, g.player, g.now);
-      impact(p.pos, 0x66ff66, 'SPLIT!', 0.6); play('pew', p.pos, 1);
+      say('SPLIT!'); play('pew', p.pos, 1);
+    } else if (id === 'seeker') {
+      let best = null, bd = 150;
+      for (const f of fighters) { if (f.team === g.player.team) continue; const dd = f.feet().distanceTo(p.pos); if (dd < bd) { bd = dd; best = f; } }
+      if (best) { p.command(best.feet().clone().setY(best.feet().y + best.height * 0.55), best, Math.max(24, p.cfg.speed), g.player, g.now); p.guide.t = -6; say('SEEKING!'); }
+      else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 24, g.player, g.now); say('NO TARGET', 0.5); }
+      play('homing', p.pos, 0.9);
+    } else if (id === 'orbit') {
+      p.startOrbit(g.player, g.now, 8, (q) => {
+        const oo = cam.getWorldPosition(new THREE.Vector3()), dd = cam.getWorldDirection(new THREE.Vector3()), t = new THREE.Vector3();
+        q.command(t, this.aim(oo, dd, t), Math.max(30, q.cfg.speed), g.player, g.now); impact(q.pos, opt.color, 'GO!', 0.5);
+      });
+      say('ORBIT!'); play('homing', p.pos, 0.7);
+    } else if (id === 'mine') {
+      p.startMine(g.player, g.now); say('MINE SET'); play('grab', p.pos, 0.8);
     } else if (id === 'ride') {
-      p.tagHand = null; p.deployAsBoard(g.player, g.now);
-      impact(p.pos, 0x66ff66, 'RIDE!', 0.6); g.overdrive.register('surf');
+      p.tagHand = null; p.makeRideable(); p.deployAsBoard(g.player, g.now);
+      say('RIDE!'); g.overdrive.register('surf');
+    } else if (id === 'boom') {
+      p.detonate();
     }
     g.overdrive.register('command');
     hand.pulse(0.8, 60);
   }
 
+  // ---------------------------------------------------------------- queue / laser
   queue(hand) { let q = this.queues.get(hand); if (!q) { q = []; this.queues.set(hand, q); } return q; }
   laser(hand) {
     let l = this.lasers.get(hand);
@@ -153,12 +241,13 @@ export class Commander {
     for (let i = q.length - 1; i >= 0; i--) if (q[i].state !== 'flying' || q[i].tagHand !== hand) q.splice(i, 1);
   }
 
-  // ---- tagging
+  // ---------------------------------------------------------------- tagging
+  canTag(p) { return p.state === 'flying' && !p.tagHand && !p.ridden && !p.holder; }
   tryTag(hand) {
     if (hand.in.grip.held || hand.in.trigger.held || hand.vel.length() > 2.2) return false;
     const hp = hand.worldPos(_a);
     for (const p of projectiles) {
-      if (p.state !== 'flying' || p.tagHand || p.ridden || p.holder) continue;
+      if (!this.canTag(p)) continue;
       if (p.owner === this.game.player && p.age < 0.3) continue; // don't instantly tag your own fresh shot
       if (hp.distanceTo(p.pos) > p.radius + 0.12) continue;
       this.tag(p, hand);
@@ -166,16 +255,16 @@ export class Commander {
     }
     return false;
   }
-  tag(p, hand) {
+  tag(p, hand, label = 'TAGGED') {
     p.tag(hand, this.game.player, this.game.now);
     this.openMenu(p, hand);
-    impact(p.pos, p.cfg.color, 'TAGGED', 0.5);
+    impact(p.pos, p.cfg.color, label, 0.5);
     play('catch', p.pos, 0.5);
     hand.pulse(0.5, 40);
     this.game.overdrive.register('tag');
   }
 
-  // ---- aiming / sending
+  // ---------------------------------------------------------------- aiming / sending
   aim(origin, dir, out) {
     // enemy within ~7 degrees -> lock on
     let best = null, bestAng = THREE.MathUtils.degToRad(7);
@@ -207,7 +296,7 @@ export class Commander {
     return true;
   }
 
-  // per-frame: lasers for hands holding tags; desktop Z handling
+  // per-frame: lasers for hands holding tags; the menu; desktop Z handling
   tick(frame, hands, camera, vr) {
     for (const hand of hands) {
       const l = this.laser(hand);
@@ -223,8 +312,9 @@ export class Commander {
       l.dot.position.copy(t);
       l.line.material.color.set(f ? 0xff3333 : 0xff66ff);
     }
-    this.updateMenu(hands, camera, vr);
-    if (!vr && frame.command && frame.command.pressed) this.desktop(hands[0], camera);
+    const hadMenu = !!this.menu;
+    this.updateMenu(frame, hands, camera, vr);
+    if (!vr && !hadMenu && frame.command && frame.command.pressed) this.desktop(hands[0], camera);
   }
 
   desktop(hand, camera) {
@@ -232,7 +322,7 @@ export class Commander {
     // tag the bullet nearest the crosshair (within 10 deg, 20 m) if there is one
     let best = null, bestAng = THREE.MathUtils.degToRad(10);
     for (const p of projectiles) {
-      if (p.state !== 'flying' || p.tagHand || p.ridden || p.holder) continue;
+      if (!this.canTag(p)) continue;
       const to = _c.copy(p.pos).sub(o); if (to.length() > 20) continue;
       const a = d.angleTo(to); if (a < bestAng) { bestAng = a; best = p; }
     }

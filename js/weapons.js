@@ -5,13 +5,13 @@
 //   4 ROCKET  - splash knockback; shoot your feet to ROCKET JUMP (no self damage)
 //   5 GRAPPLE - hold trigger: hook a wall and get reeled in; hook an enemy and yank them. Unlimited.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import * as P from './physics.js?v=12150532';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150532';
-import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150532';
-import { fighters } from './combat.js?v=12150532';
-import { impact } from './fx.js?v=12150532';
-import { play } from './sfx.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import * as P from './physics.js?v=12150544';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150544';
+import { spawn, PELLET, SNIPE, ROCKET } from './projectiles.js?v=12150544';
+import { fighters } from './combat.js?v=12150544';
+import { impact } from './fx.js?v=12150544';
+import { play } from './sfx.js?v=12150544';
 
 export const WEAPONS = {
   blaster: { name: 'BLASTER', ammo: Infinity, cooldown: 0, color: 0x26ccdf },
@@ -100,13 +100,18 @@ export class Weapons {
       const W = WEAPONS[id]; if (!W.regen || this.ammo[id] >= W.ammo) { this.regenT[id] = 0; continue; }
       this.regenT[id] += dt; if (this.regenT[id] >= W.regen) { this.regenT[id] = 0; this.ammo[id]++; }
     }
-    if (frame.weaponNext && frame.weaponNext.pressed) this.select(this.slot + 1, now);
-    if (frame.weaponPrev && frame.weaponPrev.pressed) this.select(this.slot - 1, now);
-    if (frame.weaponSlot >= 0 && !(this.game.commander && this.game.commander.menu)) this.select(frame.weaponSlot, now);
+    const menuOpen = !!(this.game.commander && this.game.commander.menu);
+    if (this.follow) { if (this.follow.slot !== this.slot) this.select(this.follow.slot, now); }  // dual wield: left copies right
+    else if (!menuOpen) {
+      if (frame.weaponNext && frame.weaponNext.pressed) this.select(this.slot + 1, now);
+      if (frame.weaponPrev && frame.weaponPrev.pressed) this.select(this.slot - 1, now);
+      if (frame.weaponSlot >= 0) this.select(frame.weaponSlot, now);
+    }
+    if (menuOpen || this.game.menuEatT === now) enabled = false;   // the bullet menu owns the trigger while it's open
     if (now > this.nameUntil) this.nameLabel.visible = false;
     this.updateLabel();
     if (!enabled || this.current === 'blaster') { this.releaseHook(); return; }
-    const W = WEAPONS[this.current], h = frame.right;
+    const W = WEAPONS[this.current], h = frame[this.hand.side];
     if (this.hand.holding || h.grip.held) { this.releaseHook(); return; }
     if (this.current === 'grapple') { this.tickGrapple(h, dt, now); return; }
     if (h.trigger.pressed && now >= this.nextFire) {

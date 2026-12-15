@@ -1,24 +1,26 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150532';
-import { loadMap, MAPS } from './maps.js?v=12150532';
-import { Lobby } from './lobby.js?v=12150532';
-import { Player } from './player.js?v=12150532';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150532';
-import { Hand } from './hands.js?v=12150532';
-import { Tricks } from './tricks.js?v=12150532';
-import { Commander } from './command.js?v=12150532';
-import { CHARS } from './characters.js?v=12150532';
-import { updateSky } from './sky.js?v=12150532';
-import { Weapons } from './weapons.js?v=12150532';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150532';
-import { Dummy, MODES } from './dummy.js?v=12150532';
-import { Body } from './body.js?v=12150532';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150532';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150532';
-import { initFx, updateFx, impact } from './fx.js?v=12150532';
-import { initAudio, play } from './sfx.js?v=12150532';
-import { GEO, mesh, setColor } from './gfx.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150544';
+import { loadMap, MAPS } from './maps.js?v=12150544';
+import { Lobby } from './lobby.js?v=12150544';
+import { Player } from './player.js?v=12150544';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150544';
+import { Hand } from './hands.js?v=12150544';
+import { Tricks } from './tricks.js?v=12150544';
+import { Commander } from './command.js?v=12150544';
+import { CHARS } from './characters.js?v=12150544';
+import { updateSky } from './sky.js?v=12150544';
+import { ArmShot } from './armshot.js?v=12150544';
+import { drawLogo } from './logo.js?v=12150544';
+import { Weapons } from './weapons.js?v=12150544';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150544';
+import { Dummy, MODES } from './dummy.js?v=12150544';
+import { Body } from './body.js?v=12150544';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150544';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150544';
+import { initFx, updateFx, impact } from './fx.js?v=12150544';
+import { initAudio, play } from './sfx.js?v=12150544';
+import { GEO, mesh, setColor } from './gfx.js?v=12150544';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -72,6 +74,10 @@ const SOUND = { lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoo
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
+// dual wield (menu option): the left hand gets its own copy of whatever gun the right hand has out
+const leftWeapons = new Weapons(game, scene, left); leftWeapons.follow = weapons; game.leftWeapons = leftWeapons;
+const leftBlaster = new Blaster(game, left);
+const armShots = { left: new ArmShot(game, scene, left), right: new ArmShot(game, scene, right) }; game.armShots = armShots;
 // always-on boost gauge strapped to the back of the left glove
 const boostBack = mesh(GEO.box, 0x222233, { parent: left.obj, outline: false }); boostBack.scale.set(0.012, 0.012, 0.16); boostBack.position.set(0, 0.055, 0.02);
 const boostFill = mesh(GEO.box, 0x33e6ff, { parent: left.obj, emissive: 0.9, outline: false }); boostFill.position.set(0, 0.062, 0.02);
@@ -84,6 +90,7 @@ function updateBoostGauge(now) {
 }
 function pickCharacter(c) {
   player.setCharacter(c); body.setCharacter(c);
+  for (const k in armShots) armShots[k].setColors(c.colors.glove, c.colors.body);
   overdrive.gainMul = c.special === 'allround' ? 1.3 : 1;
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), c.colors.body, c.name + '!', 1.1);
   play('overdrive', null, 0.5);
@@ -92,7 +99,8 @@ function pickCharacter(c) {
 game.pickCharacter = pickCharacter;
 { let saved = null; try { saved = localStorage.getItem('ricochet.char'); } catch (e) {}
   const c = CHARS.find((x) => x.id === saved) || CHARS[0];
-  player.setCharacter(c); body.setCharacter(c); overdrive.gainMul = c.special === 'allround' ? 1.3 : 1; }
+  player.setCharacter(c); body.setCharacter(c); overdrive.gainMul = c.special === 'allround' ? 1.3 : 1;
+  for (const k in armShots) armShots[k].setColors(c.colors.glove, c.colors.body); }
 
 // ------------------------------------------------------------ selection screen + matches
 game.inLobby = true;
@@ -111,6 +119,7 @@ game.startMatch = (mapId) => {
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
   clearProjectiles(); teleport(player.spawn); player.damage = 0;
   game.inLobby = false;
+  if (game.settings.cpu) dummy.setMode(4); else if (dummy.mode === 4) dummy.setMode(0);
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
 game.enterLobby = enterLobby;
@@ -288,8 +297,14 @@ function loop() {
   specials(now);
   updateBoostGauge(now);
   if (frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }
+  const menuBusy = !!commander.menu || game.menuEatT === now;
   weapons.tick(frame, dt, now, vr, !game.inLobby);
-  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby, now);
+  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby && !menuBusy, now);
+  const dual = !!game.settings.dual && !game.inLobby;
+  leftWeapons.tick(frame, dt, now, vr, dual);
+  leftBlaster.tick(frame.left, dual && !left.holding && !frame.left.grip.held && !leftWeapons.active && !menuBusy, now);
+  if (!game.inLobby && frame.armShot && frame.armShot.pressed) armShots.left.fire(camera.getWorldDirection(new THREE.Vector3()), now);
+  armShots.left.tick(dt, now); armShots.right.tick(dt, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
   if (frame.dummy.pressed) dummy.cycleMode();
@@ -355,6 +370,11 @@ async function setupVR() {
   };
 }
 setupVR();
+// start-page logo (same code-drawn logo as the menu screen), gently animated while the page is up
+{ const lc = document.getElementById('logo');
+  if (lc) { const ctx = lc.getContext('2d'); const t0 = performance.now();
+    const draw = () => { if (!lc.isConnected) return; setTimeout(draw, 100); if (document.getElementById('overlay')?.style.display === 'none') return; ctx.clearRect(0, 0, lc.width, lc.height); drawLogo(ctx, 0, 0, 1000, { t: (performance.now() - t0) / 1000 }); };
+    draw(); } }
 addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay')?.classList.add('mini'); });
 const flipBox = document.getElementById('flips'); if (flipBox) flipBox.onchange = (e) => { game.settings.realFlips = e.target.checked; };
 document.getElementById('snap').onchange = (e) => { game.settings.snapTurn = e.target.checked; };

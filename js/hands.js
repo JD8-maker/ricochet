@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: guard (open hand + trigger, left) | catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
-import * as P from './physics.js?v=12150532';
-import { GEO, mesh, basic } from './gfx.js?v=12150532';
-import { active as projectiles, pushback } from './projectiles.js?v=12150532';
-import { bodies } from './world.js?v=12150532';
-import { fighters } from './combat.js?v=12150532';
-import { impact } from './fx.js?v=12150532';
-import { play } from './sfx.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
+import * as P from './physics.js?v=12150544';
+import { GEO, mesh, basic } from './gfx.js?v=12150544';
+import { active as projectiles, pushback } from './projectiles.js?v=12150544';
+import { bodies } from './world.js?v=12150544';
+import { fighters } from './combat.js?v=12150544';
+import { impact } from './fx.js?v=12150544';
+import { play } from './sfx.js?v=12150544';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -39,7 +39,7 @@ export class Hand {
 
   get team() { return this.game.player.team; }
   get holding() { return !!(this.heldProj || this.heldBody || this.climbCol); }
-  get guarding() { return this.isLeft && !this.in.grip.held && this.in.trigger.held && !this.holding; }
+  get guarding() { return this.isLeft && !this.game.settings.dual && !this.in.grip.held && this.in.trigger.held && !this.holding; }
   forward(out) { return out.set(0, 0, -1).applyQuaternion(this.obj.getWorldQuaternion(_q)); }
   worldPos(out) { return this.obj.getWorldPosition(out); }
   holdPoint(out) { return this.worldPos(out).addScaledVector(this.forward(_c), 0.05); }
@@ -71,7 +71,7 @@ export class Hand {
     if (input.grip.pressed && this.game.vr && cmd.hasTagged(this)) { cmd.send(this, this.worldPos(_a), this.forward(_b)); return; }
     if (cmd.tryTag(this)) return;
     this.trySwat();
-    if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryPull(); }
+    if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryArmShot(); this.tryPull(); }
     else { this.pulling = null; this.chargeT = 0; }
   }
 
@@ -321,6 +321,16 @@ export class Hand {
       this.chargeT += dt;
       if (this.chargeT >= 0.6 && !this.punchCharged) { this.punchCharged = true; this.pulse(0.5, 100); }
     } else this.chargeT = 0;
+  }
+
+  // full fist (grip + trigger) + a hard forward punch that didn't connect = the fist rockets off (ARM SHOT)
+  tryArmShot() {
+    const a = this.game.armShots && this.game.armShots[this.side];
+    if (!a || !this.game.vr || !this.in.trigger.held || this.now < this.punchReady) return;
+    const hs = this.vel.length(), fwd = this.forward(_b);
+    if (hs < 3 || this.vel.dot(fwd) < 2.4) return;
+    const dir = _c.copy(this.vel).normalize().lerp(fwd, 0.5).normalize();
+    if (a.fire(dir, this.now)) { this.punchReady = this.now + 0.4; this.punchCharged = false; this.chargeT = 0; }
   }
 
   tryPunch() {

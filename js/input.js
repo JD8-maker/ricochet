@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12150532';
+import * as THREE from '../vendor/three.module.min.js?v=12150544';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -26,7 +26,7 @@ export class InputFrame {
     this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
     this.debug = new Button(); this.dummy = new Button();
     this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button();
-    this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); // filled from arm gestures in VR, keys on desktop
+    this.armShot = new Button(); this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
 
@@ -126,7 +126,7 @@ export class DesktopInput {
     f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
     f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
-    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
+    f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(this.k('KeyZ')); f.armShot.set(this.k('KeyH')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
     f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;
     f.weaponSlot = -1; for (let i = 0; i < 5; i++) if (this.k('Digit' + (i + 1)) && !this.digitHeld[i]) f.weaponSlot = i;
     for (let i = 0; i < 5; i++) this.digitHeld[i] = this.k('Digit' + (i + 1));
