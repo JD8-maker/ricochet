@@ -8,11 +8,11 @@
 //   special    'allround'   ACE:   +1 air dash, Overdrive fills 30% faster
 //              'afterimage' ZIP:   boosting bulldozes props and shoves enemies it passes
 //              'stomp'      BRICK: slide button in the air = GROUND POUND shockwave
-//              'float'      PUFF:  hold jump while falling = drift down like a cloud
+//              'float'      SPROING:hold jump while falling = drift down like a cloud
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
-import * as THREE from '../vendor/three.module.min.js?v=12150603';
-import { GEO, mesh } from './gfx.js?v=12150603';
+import * as THREE from '../vendor/three.module.min.js?v=12150604';
+import { GEO, mesh } from './gfx.js?v=12150604';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -25,7 +25,7 @@ export const CHARS = [
   { id: 'brick', name: 'BRICK', role: 'HEAVYWEIGHT', blurb: 'Giant fists, 1 jump, barely launchable. Air-slide = GROUND POUND.',
     jumps: 1, speed: 0.85, grav: 1.15, weight: 1.6, punch: 1.6, boost: 26, boostRegen: 16, dash: 0.9, airDashes: 1, special: 'stomp',
     colors: { body: 0xd8362a, accent: 0x6b4428, shoe: 0x26262b, glove: 0xe8912e, extra: 0x5ff2ff }, style: 'brick' },
-  { id: 'puff', name: 'PUFF', role: 'CLOUD BOT', blurb: '6 jumps, featherweight. Hold jump while falling to drift.',
+  { id: 'puff', name: 'SPROING', role: 'CLOUD BOT', blurb: '6 jumps, featherweight. Hold jump while falling to drift.',
     jumps: 6, speed: 0.95, grav: 0.6, weight: 0.7, punch: 0.9, boost: 28, boostRegen: 22, dash: 1.0, airDashes: 2, special: 'float',
     colors: { body: 0x4fd6cc, accent: 0xe0b84a, shoe: 0x3fc8c0, glove: 0xffffff, extra: 0xffffff }, style: 'puff' },
   { id: 'nova', name: 'NOVA', role: 'JET TROOPER', blurb: 'Hold jump while falling to HOVER on the jetpack (burns boost).',
@@ -204,7 +204,7 @@ export function buildFigure(c) {
       add(GEO.cyl, steel, 0.14, 0.05, 0.14, -0.24, 1.62, 0, 0, 0, Math.PI / 2);                               // side bolt
       break;
     }
-    case 'puff': { // PUFF: teal cloud-bot. Gold seams, huge cyan eyes, blush, gold-trimmed angel wings, spring antenna + legs,
+    case 'puff': { // SPROING: teal cloud-bot. Gold seams, huge cyan eyes, blush, gold-trimmed angel wings, spring antenna + legs,
       //             springy boots, green tube arms with white gloves
       for (const s of [-1, 1]) {
         coil(s * 0.14, 0.2, 0.52, 0.09, s > 0 ? k.accent : 0xa0a6b0, 6);                                       // spring legs
