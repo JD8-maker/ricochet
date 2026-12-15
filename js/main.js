@@ -1,18 +1,18 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150314';
-import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150314';
-import { Player } from './player.js?v=12150314';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150314';
-import { Hand } from './hands.js?v=12150314';
-import { Tricks } from './tricks.js?v=12150314';
-import { Commander } from './command.js?v=12150314';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150314';
-import { Dummy, MODES } from './dummy.js?v=12150314';
-import { Body } from './body.js?v=12150314';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150314';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150314';
-import { initFx, updateFx, impact } from './fx.js?v=12150314';
-import { initAudio, play } from './sfx.js?v=12150314';
+import * as THREE from '../vendor/three.module.min.js?v=12150324';
+import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150324';
+import { Player } from './player.js?v=12150324';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150324';
+import { Hand } from './hands.js?v=12150324';
+import { Tricks } from './tricks.js?v=12150324';
+import { Commander } from './command.js?v=12150324';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150324';
+import { Dummy, MODES } from './dummy.js?v=12150324';
+import { Body } from './body.js?v=12150324';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150324';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150324';
+import { initFx, updateFx, impact } from './fx.js?v=12150324';
+import { initAudio, play } from './sfx.js?v=12150324';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6 } };
