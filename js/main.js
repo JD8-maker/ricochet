@@ -1,32 +1,32 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150609';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150609';
-import { Events } from './events.js?v=12150609';
-import { Juice } from './juice.js?v=12150609';
-import { updateBlocks } from './blocks.js?v=12150609';
-import { loadMap, MAPS } from './maps.js?v=12150609';
-import { Lobby } from './lobby.js?v=12150609';
-import { Player } from './player.js?v=12150609';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150609';
-import { Hand } from './hands.js?v=12150609';
-import { Tricks } from './tricks.js?v=12150609';
-import { Commander } from './command.js?v=12150609';
-import { Pause } from './pause.js?v=12150609';
-import { CHARS } from './characters.js?v=12150609';
-import { updateSky } from './sky.js?v=12150609';
-import { ArmShot } from './armshot.js?v=12150609';
-import { drawLogo } from './logo.js?v=12150609';
-import { Music } from './music.js?v=12150609';
-import { Modes, GAME_MODES } from './modes.js?v=12150609';
-import { Weapons } from './weapons.js?v=12150609';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150609';
-import { Dummy, MODES } from './dummy.js?v=12150609';
-import { Body } from './body.js?v=12150609';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150609';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150609';
-import { initFx, updateFx, impact } from './fx.js?v=12150609';
-import { initAudio, play } from './sfx.js?v=12150609';
-import { GEO, mesh, setColor } from './gfx.js?v=12150609';
+import * as THREE from '../vendor/three.module.min.js?v=12150610';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150610';
+import { Events } from './events.js?v=12150610';
+import { Juice } from './juice.js?v=12150610';
+import { updateBlocks } from './blocks.js?v=12150610';
+import { loadMap, MAPS } from './maps.js?v=12150610';
+import { Lobby } from './lobby.js?v=12150610';
+import { Player } from './player.js?v=12150610';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150610';
+import { Hand } from './hands.js?v=12150610';
+import { Tricks } from './tricks.js?v=12150610';
+import { Commander } from './command.js?v=12150610';
+import { Pause } from './pause.js?v=12150610';
+import { CHARS } from './characters.js?v=12150610';
+import { updateSky } from './sky.js?v=12150610';
+import { ArmShot } from './armshot.js?v=12150610';
+import { drawLogo } from './logo.js?v=12150610';
+import { Music } from './music.js?v=12150610';
+import { Modes, GAME_MODES } from './modes.js?v=12150610';
+import { Weapons } from './weapons.js?v=12150610';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150610';
+import { Dummy, MODES } from './dummy.js?v=12150610';
+import { Body } from './body.js?v=12150610';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150610';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150610';
+import { initFx, updateFx, impact } from './fx.js?v=12150610';
+import { initAudio, play } from './sfx.js?v=12150610';
+import { GEO, mesh, setColor } from './gfx.js?v=12150610';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -321,13 +321,20 @@ function leftReaching(vr) {
 }
 // paused: hands + panel still work, nothing else moves
 function pausedFrame(vr, now, dt) {
-  if (!pause.open) { if (commander.menu) commander.closeMenu(); pause.show(camera); }
+  commander.panel.visible = false; commander.tether.visible = false;   // bullet menu waits underneath
+  if (!pause.open) pause.show(camera);
   else if (frame.menu.pressed && performance.now() - pause.openedAt > 300) { pause.hide(); return finishPaused(); }
   player.rig.updateMatrixWorld(true);
   const pick = pause.tick(frame, [left, right], vr);
   if (pick === 'resume') pause.hide();
   else if (pick === 'restart') { pause.hide(); game.startMatch(loadedMap); }
   else if (pick === 'quit') { pause.hide(); enterLobby(); }
+  finishPaused();
+}
+function menuFrame(vr) {
+  commander.panel.visible = commander.tether.visible = true;
+  frame.confirm = frame.jump.pressed; frame.jump.pressed = false;
+  commander.tick(frame, [left, right], camera, vr);
   finishPaused();
 }
 function finishPaused() {
@@ -339,7 +346,7 @@ const clock = new THREE.Clock();
 let elapsed = 0, wasOverdrive = false;
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (!pause.open) elapsed += dt;   // paused = the game clock stops
+  if (!pause.open && !commander.menu) elapsed += dt;   // paused / bullet menu open = the game clock stops
   const now = elapsed;
   fpsFrames++; fpsTime += dt; worst = Math.max(worst, dt);
   if (fpsTime >= 0.5) { fps = fpsFrames / fpsTime; fpsFrames = 0; fpsTime = 0; }
@@ -356,6 +363,8 @@ function loop() {
   player.rig.updateMatrixWorld(true);
 
   if (pause.open || (frame.menu.pressed && !game.inLobby)) { pausedFrame(vr, now, dt); return; }
+  // BULLET MENU = TIME STOP: nothing moves (you, bullets, enemies, timers) until you pick with right stick + A
+  if (commander.menu && !game.inLobby) { menuFrame(vr); return; }
 
   // turning
   let deg = frame.turnDegrees, turnRate = 0;
@@ -403,7 +412,7 @@ function loop() {
   // bullet time kicks in when Overdrive fires up
   if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
   wasOverdrive = overdrive.active;
-  const wdt = (now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt) * (commander.menu ? 0.3 : 1);   // world crawls while the bullet menu is up
+  const wdt = now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
   updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);

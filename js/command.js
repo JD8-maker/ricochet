@@ -15,17 +15,16 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150609';
-import * as P from './physics.js?v=12150609';
-import { active as projectiles, spawn } from './projectiles.js?v=12150609';
-import { fighters } from './combat.js?v=12150609';
-import { GEO, mesh, hex } from './gfx.js?v=12150609';
-import { impact } from './fx.js?v=12150609';
-import { play } from './sfx.js?v=12150609';
+import * as THREE from '../vendor/three.module.min.js?v=12150610';
+import * as P from './physics.js?v=12150610';
+import { active as projectiles, spawn } from './projectiles.js?v=12150610';
+import { fighters } from './combat.js?v=12150610';
+import { GEO, mesh, hex } from './gfx.js?v=12150610';
+import { impact } from './fx.js?v=12150610';
+import { play } from './sfx.js?v=12150610';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
-const MENU_MAX = 5;   // seconds the freeze-frame menu waits before parking the bullet in AIM
 const _s1 = new THREE.Vector3(), _s2 = new THREE.Vector3();
 function segPointDist(a, b, p) {
   const ab = _s1.copy(b).sub(a), l2 = ab.lengthSq();
@@ -70,7 +69,7 @@ export class Commander {
   // ---------------------------------------------------------------- dropdown panel
   openMenu(p, hand) {
     if (this.menu && this.menu.p !== p) this.choose('aim'); // park the previous one
-    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '', dmg: this.game.player.damage, armed: new Set() };
+    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '', openedMs: performance.now() };
     // FREEZE-FRAME: the panel pops up right in front of your face (you're frozen in place while it's open)
     const cam = this.game.camera, head = cam.getWorldPosition(new THREE.Vector3()), q = cam.getWorldQuaternion(new THREE.Quaternion());
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
@@ -93,9 +92,9 @@ export class Commander {
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
-    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 230);
+    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 300);
     x.textAlign = 'right'; x.font = '900 22px "Arial Black", Impact, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.75)';
-    x.fillText('A = GO', CW - 28, HEAD * s / 2 + 6); x.textAlign = 'left';
+    x.fillText('▲▼ stick · A = GO', CW - 28, HEAD * s / 2 + 6); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -133,42 +132,28 @@ export class Commander {
     if (!m) return;
     if (m.p.state !== 'flying' || m.p.tagHand !== m.hand) { this.closeMenu(); return; }
     this.layoutMenu(camera);
-    const g = this.game, dk = g.deskInput, ready = g.now - m.opened > 0.3;
-    if (g.now - m.opened > MENU_MAX || g.player.damage > m.dmg + 0.5) { this.choose('aim'); return; }   // took too long / got smacked
+    // TIME IS STOPPED while this is open (main.js). No arms needed: right stick up/down + A.
+    const g = this.game, dk = g.deskInput, ready = performance.now() - m.openedMs > 250;
     // keys 1-9 pick directly (desktop)
     for (let i = 0; i < OPTIONS.length; i++) {
       const down = !vr && !!(dk && dk.k('Digit' + (i + 1)));
       if (down && !this.keyPrev[i]) { this.keyPrev[i] = true; this.choose(OPTIONS[i].id); return; }
       this.keyPrev[i] = down;
     }
-    // scroll: mouse wheel (desktop) / right stick up-down (VR) moves the highlight
-    if (frame.weaponNext && frame.weaponNext.pressed) m.hi = (m.hi + 1) % OPTIONS.length;
-    if (frame.weaponPrev && frame.weaponPrev.pressed) m.hi = (m.hi + OPTIONS.length - 1) % OPTIONS.length;
-    // A (Space on desktop) confirms whatever's highlighted
-    if (ready && frame.confirm) { for (const h of hands) h && h.pulse && h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
-    if (vr) {
-      for (const h of hands) {
-        if (h.in.grip.held) continue;
-        // poke with the hand, or point at it
-        const hp = h.worldPos(_a), poke = this.rowAt(hp);
-        if (poke.row < 0 || poke.z > 0.06) m.armed.add(h);   // a hand must start in front of the panel to poke it
-        if (poke.row >= 0 && poke.z < 0.05 && poke.z > -0.12) {
-          if (m.hi !== poke.row) { m.hi = poke.row; h.pulse(0.25, 15); }
-          if (ready && ((poke.z < 0 && m.armed.has(h)) || h.in.trigger.pressed)) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
-          continue;
-        }
-        const hit = this.rayRow(hp, h.forward(_b));
-        if (hit >= 0) {
-          if (m.hi !== hit) { m.hi = hit; h.pulse(0.2, 12); }
-          if (ready && h.in.trigger.pressed) { h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
-        }
-      }
-    } else {
-      // crosshair over a row highlights it; click (or Z) picks
-      const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3());
-      const hit = this.rayRow(o, d); if (hit >= 0) m.hi = hit;
-      if (ready && ((frame.right.trigger.pressed) || (frame.command && frame.command.pressed))) { this.choose(OPTIONS[m.hi].id); return; }
+    // scroll: right stick up/down (VR) / mouse wheel, W/S or arrows (desktop)
+    let step = 0;
+    if (frame.weaponNext && frame.weaponNext.pressed) step = 1;
+    if (frame.weaponPrev && frame.weaponPrev.pressed) step = -1;
+    if (!vr && dk) {
+      const up = dk.k('KeyW') || dk.k('ArrowUp'), dn = dk.k('KeyS') || dk.k('ArrowDown');
+      if (up && !m.upHeld) step = -1;
+      if (dn && !m.dnHeld) step = 1;
+      m.upHeld = up; m.dnHeld = dn;
     }
+    if (step) { m.hi = (m.hi + step + OPTIONS.length) % OPTIONS.length; for (const h of hands) h && h.pulse && h.pulse(0.2, 12); play('ui', null, 0.3); }
+    // A (Space / click / Z on desktop) confirms whatever's highlighted
+    const go = frame.confirm || (!vr && (frame.right.trigger.pressed || (frame.command && frame.command.pressed)));
+    if (ready && go) { for (const h of hands) h && h.pulse && h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
     this.drawPanel();
   }
 

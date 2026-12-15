@@ -1,7 +1,7 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12150609';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12150609';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12150609';
+import * as THREE from '../vendor/three.module.min.js?v=12150610';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12150610';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12150610';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {

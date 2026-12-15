@@ -1,13 +1,13 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12150609';
-import * as P from './physics.js?v=12150609';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150609';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150609';
-import { makeHittable, ringOut } from './combat.js?v=12150609';
-import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12150609';
-import { impact } from './fx.js?v=12150609';
-import { play } from './sfx.js?v=12150609';
-import { CHARS, buildFigure } from './characters.js?v=12150609';
+import * as THREE from '../vendor/three.module.min.js?v=12150610';
+import * as P from './physics.js?v=12150610';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12150610';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12150610';
+import { makeHittable, ringOut } from './combat.js?v=12150610';
+import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12150610';
+import { impact } from './fx.js?v=12150610';
+import { play } from './sfx.js?v=12150610';
+import { CHARS, buildFigure } from './characters.js?v=12150610';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
