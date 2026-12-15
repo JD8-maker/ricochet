@@ -1,21 +1,21 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150324';
-import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150324';
-import { Player } from './player.js?v=12150324';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150324';
-import { Hand } from './hands.js?v=12150324';
-import { Tricks } from './tricks.js?v=12150324';
-import { Commander } from './command.js?v=12150324';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150324';
-import { Dummy, MODES } from './dummy.js?v=12150324';
-import { Body } from './body.js?v=12150324';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150324';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150324';
-import { initFx, updateFx, impact } from './fx.js?v=12150324';
-import { initAudio, play } from './sfx.js?v=12150324';
+import * as THREE from '../vendor/three.module.min.js?v=12150326';
+import { buildArena, updateWorld, updateBodies, PLAYER_SPAWN, DUMMY_SPAWN } from './world.js?v=12150326';
+import { Player } from './player.js?v=12150326';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150326';
+import { Hand } from './hands.js?v=12150326';
+import { Tricks } from './tricks.js?v=12150326';
+import { Commander } from './command.js?v=12150326';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150326';
+import { Dummy, MODES } from './dummy.js?v=12150326';
+import { Body } from './body.js?v=12150326';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150326';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150326';
+import { initFx, updateFx, impact } from './fx.js?v=12150326';
+import { initAudio, play } from './sfx.js?v=12150326';
 
 const SNAP_DEG = 45;
-const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6 } };
+const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
@@ -64,7 +64,7 @@ player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new T
 const SOUND = { glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
-player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
+player.onEvent = (e) => { overdrive.register(e); tricks.onPlayerEvent(e); if (e === 'flip') startFlip(); if (SOUND[e]) play(SOUND[e], player.pos, e === 'wallrun' ? 0.5 : 0.8); };
 overdrive.onChange = (on) => {
   player.statMul = on ? 1.15 : 1; player.bonusDashes = on ? 1 : 0;
   if (on) { impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -1.5).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0xff661a, 'OVERDRIVE!', 1.2); play('overdrive', null); }
@@ -131,6 +131,23 @@ game.debugLine = (a, b, color) => {
 
 // ------------------------------------------------------------ turning (rotates play space around your head)
 let snapArmed = true;
+// Real flip: spin the play space 360 degrees backwards around your head over ~0.5 s (toggle on the start screen).
+let flipT = -1, flipYaw = 0;
+const FLIP_TIME = 0.5;
+function startFlip() { if (!game.settings.realFlips || flipT >= 0) return; flipT = 0; flipYaw = player.rig.rotation.y; }
+function updateFlip(dt) {
+  if (flipT < 0) return;
+  const prev = flipT; flipT = Math.min(FLIP_TIME, flipT + dt);
+  const ease = (t) => { const x = t / FLIP_TIME; return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x); };
+  const dA = (ease(flipT) - ease(prev)) * Math.PI * 2;
+  const axis = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), flipYaw);
+  const head = camera.getWorldPosition(new THREE.Vector3()).sub(player.pos);
+  const rel = player.rig.position.clone().sub(head).applyAxisAngle(axis, dA);
+  player.rig.position.copy(head).add(rel);
+  player.rig.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, dA));
+  if (flipT >= FLIP_TIME) { player.rig.rotation.set(0, flipYaw, 0); flipT = -1; }
+}
+
 function applyTurn(degrees) {
   if (Math.abs(degrees) < 1e-4) return;
   const head = camera.getWorldPosition(new THREE.Vector3()).sub(player.pos);
@@ -168,13 +185,14 @@ function loop() {
       if (Math.abs(frame.turnAxis) < 0.3) snapArmed = true;
     } else { deg -= frame.turnAxis * 140 * dt; turnRate = Math.abs(frame.turnAxis * 140); }
   }
-  applyTurn(deg);
+  if (flipT < 0) applyTurn(deg);
   player.rig.updateMatrixWorld(true);
 
   homing.tick(camera, player, frame.homing.pressed, now);
   tricks.gestures(frame, dt, vr);
   player.simulate(frame, camera, dt, now);
   tricks.tick(dt, camera);
+  updateFlip(dt);
   player.root.updateMatrixWorld(true);
   left.tick(frame.left, dt, now);
   right.tick(frame.right, dt, now);
@@ -245,5 +263,6 @@ async function setupVR() {
 }
 setupVR();
 addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay').classList.add('mini'); });
+const flipBox = document.getElementById('flips'); if (flipBox) flipBox.onchange = (e) => { game.settings.realFlips = e.target.checked; };
 document.getElementById('snap').onchange = (e) => { game.settings.snapTurn = e.target.checked; };
 document.getElementById('vig').oninput = (e) => { game.settings.vignette = +e.target.value; };

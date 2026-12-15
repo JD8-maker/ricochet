@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12150324';
+import * as THREE from '../vendor/three.module.min.js?v=12150326';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -61,6 +61,7 @@ export class XRInput {
     f.move.set(lx, ly); if (f.move.length() < 0.15) f.move.set(0, 0); if (f.move.length() > 1) f.move.normalize();
     const rx = ax(rg, 2); f.turnAxis = Math.abs(rx) < 0.2 ? 0 : rx; f.turnDegrees = 0;
     const stick = b(lg, 3);
+    f.flipBtn = stick && !this.lastStick; // in the air, left-stick click = flip (backup for the arm gesture)
     if (stick && !this.lastStick) this.sprintLatched = !this.sprintLatched;
     this.lastStick = stick;
     if (f.move.lengthSq() < 0.04) this.sprintLatched = false;

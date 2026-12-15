@@ -1,7 +1,7 @@
 // RICOCHET web: tiny custom collision world.
 // Shapes: axis-aligned boxes, vertical cylinders, spheres. Static or moving (with .vel).
 // Everything is sphere-vs-shape, which is all a capsule player, projectiles and props need.
-import * as THREE from '../vendor/three.module.min.js?v=12150324';
+import * as THREE from '../vendor/three.module.min.js?v=12150326';
 
 export const colliders = [];
 let nextId = 1;

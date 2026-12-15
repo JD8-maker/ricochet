@@ -4,9 +4,9 @@
 //  - Spins: turn 360 (snap or smooth turn, or your actual body) before you land.
 // Every trick done in one airtime is banked; land it clean and you get a speed boost + Overdrive.
 // Get hit mid-air and the combo is BAILED.
-import * as THREE from '../vendor/three.module.min.js?v=12150324';
-import { impact } from './fx.js?v=12150324';
-import { play } from './sfx.js?v=12150324';
+import * as THREE from '../vendor/three.module.min.js?v=12150326';
+import { impact } from './fx.js?v=12150326';
+import { play } from './sfx.js?v=12150326';
 
 const NAMES = { flip: 'FLIP', spin: 'SPIN', glide: 'GLIDE', walljump: 'WALL KICK', hominghit: 'STOMP', surf: 'SURF', wallrun: 'WALL RUN' };
 const _f = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -30,13 +30,15 @@ export class Tricks {
     this.armsOut = this.armsOut ? span > 1.0 && inBand(L.pos) && inBand(R.pos) : span > 1.2 && inBand(L.pos) && inBand(R.pos);
     if (this.armsOut && !L.grip.held && !R.grip.held) frame.glide = true;
 
-    this.flipCool -= dt;
-    let flip = false;
-    if (this.havePrev && dt > 0) {
-      const vl = (L.pos.y - this.prevL.y) / dt, vr2 = (R.pos.y - this.prevR.y) / dt;
-      if (vl > 2.2 && vr2 > 2.2 && L.pos.y > h.y - 0.1 && R.pos.y > h.y - 0.1 && this.flipCool <= 0) { flip = true; this.flipCool = 0.5; }
-    }
-    frame.flip.set(flip);
+    this.flipCool -= dt; this.clock = (this.clock || 0) + dt;
+    this.hist = this.hist || [];
+    this.hist.push({ t: this.clock, l: L.pos.y, r: R.pos.y });
+    while (this.hist.length && this.clock - this.hist[0].t > 0.3) this.hist.shift();
+    let minL = Infinity, minR = Infinity;
+    for (const s of this.hist) { minL = Math.min(minL, s.l); minR = Math.min(minR, s.r); }
+    const flip = this.flipCool <= 0 && L.pos.y - minL > 0.4 && R.pos.y - minR > 0.4 && L.pos.y > h.y - 0.3 && R.pos.y > h.y - 0.3;
+    if (flip) { this.flipCool = 0.6; this.hist.length = 0; }
+    frame.flip.set(flip || (frame.flipBtn && !this.game.player.grounded));
     this.prevL.copy(L.pos); this.prevR.copy(R.pos); this.havePrev = true;
   }
 

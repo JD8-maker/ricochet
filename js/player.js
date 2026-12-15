@@ -1,7 +1,7 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12150324';
-import * as P from './physics.js?v=12150324';
-import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150324';
+import * as THREE from '../vendor/three.module.min.js?v=12150326';
+import * as P from './physics.js?v=12150326';
+import { GRAVITY, FALL_MUL, KILL_Y, trampolineLaunch } from './world.js?v=12150326';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -30,7 +30,7 @@ export class Player {
     this.state = 'air';
     this.height = 1.7; this.radius = T.radius; this.team = 0;
     this.statMul = 1; this.bonusDashes = 0;
-    this.t = { grounded: -99, jumpPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99 };
+    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99 };
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
     this.homingTarget = null; this.surfing = false; this.wasSurfing = false; this.gliding = false; this.flips = 0;
@@ -54,6 +54,7 @@ export class Player {
     this.jumped = false;
     this.jumpHeld = f.jump.held;
     if (f.jump.pressed) this.t.jumpPressed = now;
+    if (f.flip.pressed) this.t.flipPressed = now;
 
     this.roomscale(head);
     const wish = this.wishDir(f.move, head);
@@ -125,7 +126,7 @@ export class Player {
     }
     this.alongGround(vRel);
     this.vel.copy(vRel).add(this.platformVel);
-    if (this.wantsJump()) this.doJump(0);
+    if (this.wantsJump() || this.now - this.t.flipPressed <= 0.05) this.doJump(0); // flip on the ground = jump, then flip
   }
 
   updateSlide(wish, dt) {
@@ -154,8 +155,8 @@ export class Player {
       if (vh.length() > cap) vh.setLength(cap);
     }
     this.vel.x = vh.x; this.vel.z = vh.z;
-    if (f.flip.pressed && this.flips < T.maxFlips && !this.inHitstun) {
-      this.flips++; this.vel.y = Math.max(this.vel.y, 0) + T.flipPop; this.onEvent('flip');
+    if (this.now - this.t.flipPressed <= 0.3 && this.flips < T.maxFlips && !this.inHitstun) {
+      this.flips++; this.t.flipPressed = -99; this.vel.y = Math.max(this.vel.y, 0) + T.flipPop; this.onEvent('flip');
     }
     const wasGliding = this.gliding;
     this.gliding = f.glide && this.vel.y < 1 && !this.inHitstun && this.now >= this.t.dashGravityUntil;
