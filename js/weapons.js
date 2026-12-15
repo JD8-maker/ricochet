@@ -11,14 +11,14 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12150602';
-import * as P from './physics.js?v=12150602';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150602';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB } from './projectiles.js?v=12150602';
-import { fighters } from './combat.js?v=12150602';
-import { ENV, railTangent } from './world.js?v=12150602';
-import { impact } from './fx.js?v=12150602';
-import { play } from './sfx.js?v=12150602';
+import * as THREE from '../vendor/three.module.min.js?v=12150603';
+import * as P from './physics.js?v=12150603';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12150603';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB } from './projectiles.js?v=12150603';
+import { fighters } from './combat.js?v=12150603';
+import { ENV, railTangent } from './world.js?v=12150603';
+import { impact } from './fx.js?v=12150603';
+import { play } from './sfx.js?v=12150603';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
