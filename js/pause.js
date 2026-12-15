@@ -3,8 +3,8 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import * as THREE from '../vendor/three.module.min.js?v=12150612';
-import { play } from './sfx.js?v=12150612';
+import * as THREE from '../vendor/three.module.min.js?v=12150613';
+import { play } from './sfx.js?v=12150613';
 
 const OPTS = [
   { id: 'resume', name: 'RESUME', desc: 'back to it', color: 0x4dff66 },
@@ -90,8 +90,8 @@ export class Pause {
     const y = frame.move.y;
     if (Math.abs(y) < 0.3) this.stickArmed = true;
     let step = 0;
-    if (frame.weaponNext.pressed) step = 1;
-    if (frame.weaponPrev.pressed) step = -1;
+    if (frame.weaponNext.pressed) step = vr ? -1 : 1;
+    if (frame.weaponPrev.pressed) step = vr ? 1 : -1;
     if (this.stickArmed && Math.abs(y) > 0.7) { step = y > 0 ? -1 : 1; this.stickArmed = false; }
     const dk = g.deskInput;
     if (!vr && dk) {

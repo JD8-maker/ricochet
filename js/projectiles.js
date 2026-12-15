@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12150612';
-import * as P from './physics.js?v=12150612';
-import { GEO, mesh, setColor } from './gfx.js?v=12150612';
-import { homingTargets, bodies } from './world.js?v=12150612';
-import { fighters } from './combat.js?v=12150612';
-import { impact } from './fx.js?v=12150612';
-import { play } from './sfx.js?v=12150612';
+import * as THREE from '../vendor/three.module.min.js?v=12150613';
+import * as P from './physics.js?v=12150613';
+import { GEO, mesh, setColor } from './gfx.js?v=12150613';
+import { homingTargets, bodies } from './world.js?v=12150613';
+import { fighters } from './combat.js?v=12150613';
+import { impact } from './fx.js?v=12150613';
+import { play } from './sfx.js?v=12150613';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -76,7 +76,7 @@ export function explode(p, R = p.cfg.explode || 3.2) {
     const d = fc.distanceTo(c); if (d > R) continue;
     const k = 1 - d / R, dir = fc.clone().sub(c); if (dir.lengthSq() < 1e-4) dir.set(0, 1, 0); dir.normalize();
     if (f === p.owner) { const kick = p.cfg.selfKick || 18, kk = p.cfg.selfKick ? Math.max(k, 0.55) : k; f.knockback(dir.multiplyScalar(kick * kk).add(_v2.set(0, 6 * kk, 0)), 0); continue; }
-    f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k), growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner });
+    f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k) + 4, growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner });
   }
   for (const b of bodies) {
     if (b.anchor || b.heldBy) continue;
@@ -212,7 +212,7 @@ class Projectile {
         const ridden = this.ridden;
         if (hooks.hitFighter) hooks.hitFighter(this, f);
         const gain = this.cfg.bounceGain ? 1 + this.bounces * this.cfg.bounceGain : 1;
-        f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: this.cfg.base * (1 + this.charge * 0.5) * Math.sqrt(gain),
+        f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: (this.cfg.base * (1 + this.charge * 0.5) + 4) * Math.sqrt(gain),
           growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
         if (ridden) this.rider.vel.y += 9; // surf-ram pops you up
         if (this.cfg.pierce) { this.lastHit = f; this.lastHitT = this.now; continue; }
@@ -419,7 +419,7 @@ class Projectile {
       if (f.team === this.team || f === this.owner || f.dead) continue;
       const c = _v3.copy(f.feet()); c.y += (f.height || 1.6) * 0.55;
       const to = c.sub(this.pos), d = to.length();
-      if (d > 28 || d < 0.25) continue;
+      if (d > 45 || d < 0.25) continue;
       const a = this.vel.angleTo(to); if (a < bestA) { bestA = a; best = f; }
     }
     if (!best) return;
@@ -490,7 +490,7 @@ class Projectile {
   }
 }
 const RIDE_CFG = new Map();
-const ASSIST_ANG = THREE.MathUtils.degToRad(22), ASSIST_RATE = 1.6;
+const ASSIST_ANG = THREE.MathUtils.degToRad(40), ASSIST_RATE = 5;   // real lock-on: shots + reflections bend hard into enemies
 const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 export function initProjectiles(sc) { scene = sc; for (let i = 0; i < 20; i++) pool.push(new Projectile()); }

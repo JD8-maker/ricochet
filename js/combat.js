@@ -1,7 +1,7 @@
 // Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12150612';
-import { impact } from './fx.js?v=12150612';
-import { play } from './sfx.js?v=12150612';
+import * as THREE from '../vendor/three.module.min.js?v=12150613';
+import { impact } from './fx.js?v=12150613';
+import { play } from './sfx.js?v=12150613';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
@@ -22,9 +22,14 @@ export function applyHit(f, h) {
   _dir.copy(h.dir || _dir.set(0, 1, 0));
   if (_dir.lengthSq() < 1e-6) _dir.set(0, 1, 0);
   _dir.normalize(); _dir.y = Math.max(_dir.y, 0.25); _dir.normalize();
-  f.knockback(_dir.clone().multiplyScalar(kb), 0.1 + kb * 0.012);
+  // COMBOS: whoever you just tagged is "comboable" for a moment: more hitstun, less launch, so follow-ups connect
+  const now = performance.now() / 1000, combo = f.comboUntil && now < f.comboUntil && h.source && h.source.team !== f.team;
+  const kbFinal = combo ? kb * 0.72 : kb;
+  f.knockback(_dir.clone().multiplyScalar(kbFinal), 0.28 + kb * 0.02 + (combo ? 0.15 : 0));
+  if (h.source && h.source.team !== f.team) { f.comboUntil = now + 1.4; f.comboCount = combo ? (f.comboCount || 1) + 1 : 1; f.comboBy = h.source; }
   play('punch', h.point, Math.min(1, Math.max(0.4, kb / 15)));
   if (guard < 1) { impact(h.point, 0x80e6ff, 'BLOCK', 0.7); play('block', h.point); return; }
+  if (f.comboCount >= 2) impact(h.point.clone().setY(h.point.y + 0.6), 0xff3df2, `${f.comboCount} HIT COMBO!`, Math.min(1.8, 0.8 + f.comboCount * 0.15));
   impact(h.point, 0xffe633, kb > 18 ? 'KA-POW!' : kb > 9 ? 'WHAM!' : 'POW', Math.min(1.6, Math.max(0.6, kb / 12)));
   if (f.onHit) f.onHit(h, kb);
   for (const fn of hitHooks) fn(f, h, kb);
