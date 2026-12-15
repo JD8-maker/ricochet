@@ -15,13 +15,13 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150605';
-import * as P from './physics.js?v=12150605';
-import { active as projectiles, spawn } from './projectiles.js?v=12150605';
-import { fighters } from './combat.js?v=12150605';
-import { GEO, mesh, hex } from './gfx.js?v=12150605';
-import { impact } from './fx.js?v=12150605';
-import { play } from './sfx.js?v=12150605';
+import * as THREE from '../vendor/three.module.min.js?v=12150606';
+import * as P from './physics.js?v=12150606';
+import { active as projectiles, spawn } from './projectiles.js?v=12150606';
+import { fighters } from './combat.js?v=12150606';
+import { GEO, mesh, hex } from './gfx.js?v=12150606';
+import { impact } from './fx.js?v=12150606';
+import { play } from './sfx.js?v=12150606';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -79,7 +79,9 @@ export class Commander {
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
-    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 100);
+    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 230);
+    x.textAlign = 'right'; x.font = '900 22px "Arial Black", Impact, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.75)';
+    x.fillText('A = GO', CW - 28, HEAD * s / 2 + 6); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -134,6 +136,8 @@ export class Commander {
     // scroll: mouse wheel (desktop) / right stick up-down (VR) moves the highlight
     if (frame.weaponNext && frame.weaponNext.pressed) m.hi = (m.hi + 1) % OPTIONS.length;
     if (frame.weaponPrev && frame.weaponPrev.pressed) m.hi = (m.hi + OPTIONS.length - 1) % OPTIONS.length;
+    // A (Space on desktop) confirms whatever's highlighted
+    if (ready && frame.confirm) { for (const h of hands) h && h.pulse && h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
     if (vr) {
       for (const h of hands) {
         if (h.in.grip.held) continue;

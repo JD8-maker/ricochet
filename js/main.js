@@ -1,31 +1,31 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150605';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150605';
-import { Events } from './events.js?v=12150605';
-import { Juice } from './juice.js?v=12150605';
-import { updateBlocks } from './blocks.js?v=12150605';
-import { loadMap, MAPS } from './maps.js?v=12150605';
-import { Lobby } from './lobby.js?v=12150605';
-import { Player } from './player.js?v=12150605';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150605';
-import { Hand } from './hands.js?v=12150605';
-import { Tricks } from './tricks.js?v=12150605';
-import { Commander } from './command.js?v=12150605';
-import { CHARS } from './characters.js?v=12150605';
-import { updateSky } from './sky.js?v=12150605';
-import { ArmShot } from './armshot.js?v=12150605';
-import { drawLogo } from './logo.js?v=12150605';
-import { Music } from './music.js?v=12150605';
-import { Modes, GAME_MODES } from './modes.js?v=12150605';
-import { Weapons } from './weapons.js?v=12150605';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150605';
-import { Dummy, MODES } from './dummy.js?v=12150605';
-import { Body } from './body.js?v=12150605';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150605';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150605';
-import { initFx, updateFx, impact } from './fx.js?v=12150605';
-import { initAudio, play } from './sfx.js?v=12150605';
-import { GEO, mesh, setColor } from './gfx.js?v=12150605';
+import * as THREE from '../vendor/three.module.min.js?v=12150606';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150606';
+import { Events } from './events.js?v=12150606';
+import { Juice } from './juice.js?v=12150606';
+import { updateBlocks } from './blocks.js?v=12150606';
+import { loadMap, MAPS } from './maps.js?v=12150606';
+import { Lobby } from './lobby.js?v=12150606';
+import { Player } from './player.js?v=12150606';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150606';
+import { Hand } from './hands.js?v=12150606';
+import { Tricks } from './tricks.js?v=12150606';
+import { Commander } from './command.js?v=12150606';
+import { CHARS } from './characters.js?v=12150606';
+import { updateSky } from './sky.js?v=12150606';
+import { ArmShot } from './armshot.js?v=12150606';
+import { drawLogo } from './logo.js?v=12150606';
+import { Music } from './music.js?v=12150606';
+import { Modes, GAME_MODES } from './modes.js?v=12150606';
+import { Weapons } from './weapons.js?v=12150606';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150606';
+import { Dummy, MODES } from './dummy.js?v=12150606';
+import { Body } from './body.js?v=12150606';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150606';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150606';
+import { initFx, updateFx, impact } from './fx.js?v=12150606';
+import { initAudio, play } from './sfx.js?v=12150606';
+import { GEO, mesh, setColor } from './gfx.js?v=12150606';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -340,6 +340,8 @@ function loop() {
 
   homing.tick(camera, player, frame.homing.pressed, now);
   tricks.gestures(frame, dt, vr);
+  frame.confirm = frame.jump.pressed;
+  if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open
   player.simulate(frame, camera, dt, now);
   tricks.tick(dt, camera);
   updateFlip(dt);
