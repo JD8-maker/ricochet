@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: guard (open hand + trigger, left) | catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12150610';
-import * as P from './physics.js?v=12150610';
-import { GEO, mesh, basic } from './gfx.js?v=12150610';
-import { active as projectiles, pushback } from './projectiles.js?v=12150610';
-import { bodies } from './world.js?v=12150610';
-import { fighters } from './combat.js?v=12150610';
-import { impact } from './fx.js?v=12150610';
-import { play } from './sfx.js?v=12150610';
+import * as THREE from '../vendor/three.module.min.js?v=12150611';
+import * as P from './physics.js?v=12150611';
+import { GEO, mesh, basic } from './gfx.js?v=12150611';
+import { active as projectiles, pushback } from './projectiles.js?v=12150611';
+import { bodies } from './world.js?v=12150611';
+import { fighters } from './combat.js?v=12150611';
+import { impact } from './fx.js?v=12150611';
+import { play } from './sfx.js?v=12150611';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -69,7 +69,6 @@ export class Hand {
     if (input.grip.pressed && this.tryGrab()) return;
     const cmd = this.game.commander;
     if (input.grip.pressed && this.game.vr && cmd.hasTagged(this)) { cmd.send(this, this.worldPos(_a), this.forward(_b)); return; }
-    if (cmd.tryTag(this)) return;
     this.trySwat();
     if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryArmShot(); this.tryPull(); }
     else { this.pulling = null; this.chargeT = 0; }

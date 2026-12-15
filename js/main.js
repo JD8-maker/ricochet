@@ -1,32 +1,32 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12150610';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150610';
-import { Events } from './events.js?v=12150610';
-import { Juice } from './juice.js?v=12150610';
-import { updateBlocks } from './blocks.js?v=12150610';
-import { loadMap, MAPS } from './maps.js?v=12150610';
-import { Lobby } from './lobby.js?v=12150610';
-import { Player } from './player.js?v=12150610';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150610';
-import { Hand } from './hands.js?v=12150610';
-import { Tricks } from './tricks.js?v=12150610';
-import { Commander } from './command.js?v=12150610';
-import { Pause } from './pause.js?v=12150610';
-import { CHARS } from './characters.js?v=12150610';
-import { updateSky } from './sky.js?v=12150610';
-import { ArmShot } from './armshot.js?v=12150610';
-import { drawLogo } from './logo.js?v=12150610';
-import { Music } from './music.js?v=12150610';
-import { Modes, GAME_MODES } from './modes.js?v=12150610';
-import { Weapons } from './weapons.js?v=12150610';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12150610';
-import { Dummy, MODES } from './dummy.js?v=12150610';
-import { Body } from './body.js?v=12150610';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150610';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12150610';
-import { initFx, updateFx, impact } from './fx.js?v=12150610';
-import { initAudio, play } from './sfx.js?v=12150610';
-import { GEO, mesh, setColor } from './gfx.js?v=12150610';
+import * as THREE from '../vendor/three.module.min.js?v=12150611';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12150611';
+import { Events } from './events.js?v=12150611';
+import { Juice } from './juice.js?v=12150611';
+import { updateBlocks } from './blocks.js?v=12150611';
+import { loadMap, MAPS } from './maps.js?v=12150611';
+import { Lobby } from './lobby.js?v=12150611';
+import { Player } from './player.js?v=12150611';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12150611';
+import { Hand } from './hands.js?v=12150611';
+import { Tricks } from './tricks.js?v=12150611';
+import { Commander } from './command.js?v=12150611';
+import { Pause } from './pause.js?v=12150611';
+import { CHARS } from './characters.js?v=12150611';
+import { updateSky } from './sky.js?v=12150611';
+import { ArmShot } from './armshot.js?v=12150611';
+import { drawLogo } from './logo.js?v=12150611';
+import { Music } from './music.js?v=12150611';
+import { Modes, GAME_MODES } from './modes.js?v=12150611';
+import { Weapons } from './weapons.js?v=12150611';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12150611';
+import { Dummy, MODES } from './dummy.js?v=12150611';
+import { Body } from './body.js?v=12150611';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12150611';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12150611';
+import { initFx, updateFx, impact } from './fx.js?v=12150611';
+import { initAudio, play } from './sfx.js?v=12150611';
+import { GEO, mesh, setColor } from './gfx.js?v=12150611';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -379,7 +379,6 @@ function loop() {
 
   // B while reaching your LEFT hand out = grab the bullet you're looking at into the menu (instead of homing)
   let homingPress = frame.homing.pressed;
-  if (homingPress && !game.inLobby && !commander.menu && leftReaching(vr) && commander.grabLook(left, camera)) homingPress = false;
   homing.tick(camera, player, homingPress, now);
   tricks.gestures(frame, dt, vr);
   frame.confirm = frame.jump.pressed;

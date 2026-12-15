@@ -10,16 +10,16 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12150610';
-import * as P from './physics.js?v=12150610';
-import { GEO, mesh, hex } from './gfx.js?v=12150610';
-import { fighters } from './combat.js?v=12150610';
-import { homingTargets, movers, ENV } from './world.js?v=12150610';
-import { impact } from './fx.js?v=12150610';
-import { play } from './sfx.js?v=12150610';
-import { raceCourse } from './maps.js?v=12150610';
-import { CHARS, buildFigure } from './characters.js?v=12150610';
-import { Siege } from './siege.js?v=12150610';
+import * as THREE from '../vendor/three.module.min.js?v=12150611';
+import * as P from './physics.js?v=12150611';
+import { GEO, mesh, hex } from './gfx.js?v=12150611';
+import { fighters } from './combat.js?v=12150611';
+import { homingTargets, movers, ENV } from './world.js?v=12150611';
+import { impact } from './fx.js?v=12150611';
+import { play } from './sfx.js?v=12150611';
+import { raceCourse } from './maps.js?v=12150611';
+import { CHARS, buildFigure } from './characters.js?v=12150611';
+import { Siege } from './siege.js?v=12150611';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },

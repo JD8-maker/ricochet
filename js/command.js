@@ -15,13 +15,13 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150610';
-import * as P from './physics.js?v=12150610';
-import { active as projectiles, spawn } from './projectiles.js?v=12150610';
-import { fighters } from './combat.js?v=12150610';
-import { GEO, mesh, hex } from './gfx.js?v=12150610';
-import { impact } from './fx.js?v=12150610';
-import { play } from './sfx.js?v=12150610';
+import * as THREE from '../vendor/three.module.min.js?v=12150611';
+import * as P from './physics.js?v=12150611';
+import { active as projectiles, spawn } from './projectiles.js?v=12150611';
+import { fighters } from './combat.js?v=12150611';
+import { GEO, mesh, hex } from './gfx.js?v=12150611';
+import { impact } from './fx.js?v=12150611';
+import { play } from './sfx.js?v=12150611';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -64,25 +64,29 @@ export class Commander {
       new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }));
     this.tether.renderOrder = 998; this.tether.frustumCulled = false; this.tether.visible = false; scene.add(this.tether);
     this.inv = new THREE.Matrix4();
+    this.marker = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, fog: false, toneMapped: false }));
+    this.marker.renderOrder = 998; this.marker.visible = false; scene.add(this.marker);
   }
 
   // ---------------------------------------------------------------- dropdown panel
-  openMenu(p, hand) {
-    if (this.menu && this.menu.p !== p) this.choose('aim'); // park the previous one
-    this.menu = { p, hand, opened: this.game.now, hi: 0, drawn: '', openedMs: performance.now() };
-    // FREEZE-FRAME: the panel pops up right in front of your face (you're frozen in place while it's open)
-    const cam = this.game.camera, head = cam.getWorldPosition(new THREE.Vector3()), q = cam.getWorldQuaternion(new THREE.Quaternion());
-    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-    this.panel.quaternion.copy(q); this.panel.scale.setScalar(1);
-    this.panel.position.copy(head).addScaledVector(fwd, 0.55).addScaledVector(up, -0.08);
-    this.panel.updateMatrixWorld(true); this.inv.copy(this.panel.matrixWorld).invert();
-    this.panel.visible = this.tether.visible = true;
-    play('slowin', null, 0.5);
+  /** TRAJECTORY MODE (Y tap in VR, Z on desktop). Time stops; a screen locks in front of your face.
+   *  Right stick LEFT/RIGHT picks which bullet (nearest your gaze first, ringed in the world), UP/DOWN picks the move, A fires it. */
+  openTrajectory(hand) {
+    const cam = this.game.camera, o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
+    const list = projectiles.filter((p) => this.canTag(p) && p.pos.distanceTo(o) < 45)
+      .sort((a, b) => d.angleTo(_c.copy(a.pos).sub(o)) - d.angleTo(_c.copy(b.pos).sub(o)));
+    if (!list.length) { impact(o.clone().addScaledVector(d, 1.5), 0xff66ff, 'NO BULLETS', 0.5); play('block', null, 0.4); return false; }
+    this.menu = { list, idx: 0, p: list[0], hand, hi: 0, drawn: '', openedMs: performance.now(), stickArmed: false };
+    this.panel.visible = this.tether.visible = this.marker.visible = true;
+    play('slowin', null, 0.6); hand.pulse && hand.pulse(0.5, 40);
+    this.game.overdrive.register('tag');
+    return true;
   }
-  closeMenu() { if (this.menu) this.game.menuEatT = this.game.now; this.menu = null; this.panel.visible = this.tether.visible = false; }
+  openMenu(p, hand) { this.menu = { list: [p], idx: 0, p, hand, hi: 0, drawn: '', openedMs: performance.now() }; this.panel.visible = this.tether.visible = this.marker.visible = true; }
+  closeMenu() { if (this.menu) this.game.menuEatT = this.game.now; this.menu = null; this.panel.visible = this.tether.visible = this.marker.visible = false; }
 
   drawPanel() {
-    const m = this.menu, key = m.p.cfg.name + ':' + m.hi;
+    const m = this.menu, key = m.idx + ':' + m.list.length + ':' + m.hi;
     if (m.drawn === key) return;
     m.drawn = key;
     const x = this.canvas.getContext('2d'), s = CW / PW;
@@ -92,9 +96,11 @@ export class Commander {
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
-    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 300);
-    x.textAlign = 'right'; x.font = '900 22px "Arial Black", Impact, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.75)';
-    x.fillText('▲▼ stick · A = GO', CW - 28, HEAD * s / 2 + 6); x.textAlign = 'left';
+    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 320);
+    x.textAlign = 'right'; x.font = '900 24px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
+    x.fillText(m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1', CW - 28, HEAD * s / 2 - 6);
+    x.font = '700 16px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
+    x.fillText('◀▶ bullet  ▲▼ move  A go', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -110,12 +116,22 @@ export class Commander {
 
   layoutMenu(camera) {
     const m = this.menu, p = m.p;
-    const q = this.panel.quaternion, right = _b.set(1, 0, 0).applyQuaternion(q);
+    // locked to your face like a pause screen: always dead ahead, never moves relative to you
+    const head = camera.getWorldPosition(_a), q = camera.getWorldQuaternion(_q);
+    this.panel.quaternion.copy(q); this.panel.scale.setScalar(1);
+    this.panel.position.copy(head).add(_b.set(0.06, -0.06, -0.6).applyQuaternion(q));
+    this.panel.updateMatrixWorld(true); this.inv.copy(this.panel.matrixWorld).invert();
+    const right = _b.set(1, 0, 0).applyQuaternion(q);
     const pos = this.tether.geometry.attributes.position;
     pos.setXYZ(0, p.pos.x, p.pos.y, p.pos.z);
     const edge = this.panel.position.clone().addScaledVector(right, -PW / 2);
     pos.setXYZ(1, edge.x, edge.y, edge.z); pos.needsUpdate = true;
     this.tether.material.color.set(p.cfg.color);
+    // ring around the chosen bullet, sized so it reads at any distance
+    const dist = head.distanceTo(p.pos);
+    this.marker.position.copy(p.pos); this.marker.quaternion.copy(q);
+    this.marker.scale.setScalar(Math.max(p.radius + 0.15, dist * 0.035) * (1 + 0.12 * Math.sin(performance.now() / 90)));
+    this.marker.material.color.set(p.cfg.color);
   }
 
   /** world point -> option row under it (or -1), plus how far in front of the panel it is */
@@ -130,7 +146,19 @@ export class Commander {
   updateMenu(frame, hands, camera, vr) {
     const m = this.menu;
     if (!m) return;
-    if (m.p.state !== 'flying' || m.p.tagHand !== m.hand) { this.closeMenu(); return; }
+    m.list = m.list.filter((q) => q.state === 'flying');
+    if (!m.list.length) { this.closeMenu(); return; }
+    if (!m.list.includes(m.p)) { m.idx = Math.min(m.idx, m.list.length - 1); m.p = m.list[m.idx]; }
+    // which bullet: right stick left/right (VR), A/D or arrows (desktop)
+    let side = 0;
+    const ax = vr ? frame.turnAxis : 0;
+    if (Math.abs(ax) < 0.35) m.stickArmed = true;
+    if (m.stickArmed && Math.abs(ax) > 0.7) { side = Math.sign(ax); m.stickArmed = false; }
+    if (!vr && this.game.deskInput) {
+      const dk0 = this.game.deskInput, l = dk0.k('KeyA') || dk0.k('ArrowLeft'), r = dk0.k('KeyD') || dk0.k('ArrowRight');
+      if (l && !m.lHeld) side = -1; if (r && !m.rHeld) side = 1; m.lHeld = l; m.rHeld = r;
+    }
+    if (side) { m.idx = (m.idx + side + m.list.length) % m.list.length; m.p = m.list[m.idx]; play('ui', null, 0.4); for (const h of hands) h && h.pulse && h.pulse(0.25, 15); }
     this.layoutMenu(camera);
     // TIME IS STOPPED while this is open (main.js). No arms needed: right stick up/down + A.
     const g = this.game, dk = g.deskInput, ready = performance.now() - m.openedMs > 250;
@@ -169,6 +197,7 @@ export class Commander {
     this.closeMenu();
     const p = m.p, hand = m.hand, g = this.game, cam = g.camera;
     if (p.state !== 'flying') return;
+    if (p.tagHand !== hand) p.tag(hand, g.player, g.now);   // take control of it
     const o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
     const opt = OPTIONS.find((x) => x.id === id) || OPTIONS[0];
     const say = (txt, s = 0.6) => impact(p.pos, opt.color, txt, s);
@@ -313,7 +342,10 @@ export class Commander {
     }
     const hadMenu = !!this.menu;
     this.updateMenu(frame, hands, camera, vr);
-    if (!vr && !hadMenu && frame.command && frame.command.pressed) this.desktop(hands[0], camera);
+    if (!hadMenu && frame.traj && frame.traj.pressed && !this.game.inLobby) {
+      if (!vr && this.hasTagged(hands[0])) this.desktop(hands[0], camera);   // desktop: Z also fires a parked AIM bullet
+      else this.openTrajectory(hands[0]);
+    }
   }
 
   /** B (homing) while reaching your LEFT hand out: grab the bullet you're looking at into the menu instead of homing. */
@@ -339,7 +371,6 @@ export class Commander {
       const to = _c.copy(p.pos).sub(o); if (to.length() > 20) continue;
       const a = d.angleTo(to); if (a < bestAng) { bestAng = a; best = p; }
     }
-    if (best) { this.tag(best, hand); return; }
     this.send(hand, o, d);
   }
 }

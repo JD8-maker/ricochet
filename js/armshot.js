@@ -3,14 +3,14 @@
 //   - an enemy it hits gets punched (and the fist comes back)
 //   - a wall/floor it hits: CLANG, it comes back
 // VR: make a full fist (grip + trigger) and punch hard. Desktop: H.
-import * as THREE from '../vendor/three.module.min.js?v=12150610';
-import * as P from './physics.js?v=12150610';
-import { GEO, mesh, setColor } from './gfx.js?v=12150610';
-import { active as projectiles } from './projectiles.js?v=12150610';
-import { bodies } from './world.js?v=12150610';
-import { fighters } from './combat.js?v=12150610';
-import { impact } from './fx.js?v=12150610';
-import { play } from './sfx.js?v=12150610';
+import * as THREE from '../vendor/three.module.min.js?v=12150611';
+import * as P from './physics.js?v=12150611';
+import { GEO, mesh, setColor } from './gfx.js?v=12150611';
+import { active as projectiles } from './projectiles.js?v=12150611';
+import { bodies } from './world.js?v=12150611';
+import { fighters } from './combat.js?v=12150611';
+import { impact } from './fx.js?v=12150611';
+import { play } from './sfx.js?v=12150611';
 
 const OUT_SPEED = 42, BACK_SPEED = 55, RANGE = 18, COOLDOWN = 0.55, R = 0.28;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -69,14 +69,6 @@ export class ArmShot {
 
   hits(now) {
     const g = this.game, cmd = g.commander;
-    // bullets: stop them dead -> bullet menu
-    for (const p of projectiles) {
-      if (!cmd.canTag(p) || (p.owner === g.player && p.age < 0.25)) continue;
-      if (p.pos.distanceTo(this.pos) < R + p.radius) {
-        cmd.tag(p, this.hand, this.caught ? 'STOPPED!' : 'ARM STOP!'); this.caught++;
-        if (this.caught >= 3) { this.state = 'back'; return; }
-      }
-    }
     // fighters: punch
     for (const f of fighters) {
       if (f.team === g.player.team) continue;
