@@ -12,7 +12,7 @@ import { MAPS, loadMap } from './maps.js?v=12151645';
 import { updateSky, SKIES } from './sky.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { GAME_MODES, bestText } from './modes.js?v=12151645';
+import { GAME_MODES, bestText } from './modes.js?v=12151647';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -28,7 +28,8 @@ export class Lobby {
     this.spawn = new THREE.Vector3(0, LOBBY_Y + 0.1, 3.5);
     this.charId = game.player.char.id; this.mapId = 'park';
     this.hoverId = null; this.dirty = true;
-    game.settings = game.settings || { dual: false, cpu: false };
+    game.settings = game.settings || {};
+    if (!['map', 'all', 'off'].includes(game.settings.guns)) game.settings.guns = 'map';
 
     // platform
     const floor = mesh(GEO.cyl, 0x2b2840, { parent: this.root }); floor.scale.set(14, 0.6, 14); floor.position.set(0, -0.3, 3);
@@ -180,37 +181,47 @@ export class Lobby {
     });
 
     // options + play
-    const ox = 1630, ow = 378;
-    [['opt:dual', 'DUAL WIELD', S.dual, 'option: a gun in each hand'], ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : ''],
+    const ox = 1630, ow = 378, rowTop = 818, rowStep = 37, rowH = 34;
+    [['opt:dual', 'DUAL WIELD', !!S.dual, 'a gun in each hand'],
+      ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : ''],
       ['opt:events', 'EVENTS', S.events !== false, 'random chaos mid-match']].forEach(([id, label, on, sub], i) => {
-      const oy = 818 + i * 45, hov = this.hoverId === id;
-      card(x, ox, oy, ow, 41, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
-      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 7, 54, 26, 13); x.fill();
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 54 : ox + 28, oy + 20, 10, 0, Math.PI * 2); x.fill();
-      x.font = '900 21px "Arial Black", Impact, sans-serif'; x.fillText(label, ox + 82, oy + 19);
-      x.fillStyle = '#c8b8f0'; x.font = '600 14px system-ui, sans-serif'; x.fillText(sub, ox + 84, oy + 35, ow - 96);
-      R.push({ id, x: ox, y: oy, w: ow, h: 41 });
+      const oy = rowTop + i * rowStep, hov = this.hoverId === id;
+      card(x, ox, oy, ow, rowH, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
+      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 6, 52, 22, 11); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 52 : ox + 28, oy + 17, 8, 0, Math.PI * 2); x.fill();
+      x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff'; x.fillText(label, ox + 78, oy + 16);
+      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(sub, ox + 80, oy + 30, ow - 92);
+      R.push({ id, x: ox, y: oy, w: ow, h: rowH });
     });
     {
-      // CPU LEVEL: tap to cycle EASY -> HARD -> BRUTAL
-      const oy = 818 + 3 * 45, hov = this.hoverId === 'opt:cpu', lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
-      card(x, ox, oy, ow, 41, hov ? '#ffffff' : col, '#241a44', true);
-      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 14, oy + 7, 54, 26, 13); x.fill();
-      x.fillStyle = '#14081e'; x.font = '900 13px system-ui, sans-serif'; x.textAlign = 'center';
-      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 41, oy + 21); x.textAlign = 'left';
-      x.fillStyle = '#ffffff'; x.font = '900 21px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 82, oy + 19);
-      x.fillStyle = '#c8b8f0'; x.font = '600 14px system-ui, sans-serif';
-      x.fillText({ easy: 'sparring partner', hard: 'strafes, dodges, leads shots', brutal: 'swats your shots back. good luck' }[lv], ox + 84, oy + 35, ow - 96);
-      R.push({ id: 'opt:cpu', x: ox, y: oy, w: ow, h: 41 });
+      const oy = rowTop + 3 * rowStep, hov = this.hoverId === 'opt:cpu', lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
+      card(x, ox, oy, ow, rowH, hov ? '#ffffff' : col, '#241a44', true);
+      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 14, oy + 6, 52, 22, 11); x.fill();
+      x.fillStyle = '#14081e'; x.font = '900 12px system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 40, oy + 17); x.textAlign = 'left';
+      x.fillStyle = '#ffffff'; x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 78, oy + 16);
+      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif';
+      x.fillText({ easy: 'sparring partner', hard: 'strafes, dodges, leads shots', brutal: 'swats your shots back' }[lv], ox + 80, oy + 30, ow - 92);
+      R.push({ id: 'opt:cpu', x: ox, y: oy, w: ow, h: rowH });
     }
     {
-      const oy = 1000, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
-      card(x, ox, oy, ow, 58, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
-      x.fillStyle = '#ffe14d'; x.font = '900 16px system-ui, sans-serif'; x.fillText('MODE ◀ ▶', ox + 16, oy + 22);
-      x.font = '900 26px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 120, oy + 26);
+      const oy = rowTop + 4 * rowStep, hov = this.hoverId === 'opt:guns';
+      const mode = ['map', 'all', 'off'].includes(S.guns) ? S.guns : 'map';
+      const labels = { map: 'FIND ON MAP', all: 'ALL GUNS', off: 'NO GUNS' };
+      const subs = { map: 'default · pickups around the arena', all: 'start with every weapon', off: 'no handheld guns' };
+      card(x, ox, oy, ow, rowH, hov ? '#ffe14d' : '#59458a', '#241a44', true);
+      x.fillStyle = '#ffe14d'; x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillText('GUNS: ' + labels[mode], ox + 14, oy + 16);
+      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(subs[mode], ox + 16, oy + 30, ow - 30);
+      R.push({ id: 'opt:guns', x: ox, y: oy, w: ow, h: rowH });
+    }
+    {
+      const oy = 1004, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
+      card(x, ox, oy, ow, 54, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
+      x.fillStyle = '#ffe14d'; x.font = '900 16px system-ui, sans-serif'; x.fillText('MODE ◀ ▶', ox + 16, oy + 21);
+      x.font = '900 26px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 120, oy + 25);
       const bt = bestText(M.id, M.map || this.mapId);
-      x.fillStyle = '#c8b8f0'; x.font = '600 16px system-ui, sans-serif'; x.fillText(M.desc + (bt ? ' · ' + bt : ''), ox + 16, oy + 49, ow - 30);
-      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 58 });
+      x.fillStyle = '#c8b8f0'; x.font = '600 15px system-ui, sans-serif'; x.fillText(M.desc + (bt ? ' · ' + bt : ''), ox + 16, oy + 46, ow - 30);
+      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 54 });
     }
     {
       const py = 1066, ph = 78, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
@@ -234,6 +245,7 @@ export class Lobby {
     if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
     if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
     if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
+    else if (kind === 'opt' && val === 'guns') { const opts = ['map', 'all', 'off']; S.guns = opts[(opts.indexOf(S.guns) + 1) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
     else if (kind === 'opt' && val === 'cpu') { setCpuLevel(CPU_ORDER[(CPU_ORDER.indexOf(getCpuLevel()) + 1) % CPU_ORDER.length]); play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'events') { S.events = S.events === false; play('catch', null, 0.6); }

@@ -1,10 +1,10 @@
 // Everything a hand does. Priority each frame:
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
-//  empty: guard (open hand + trigger, left) | catch (grip within 0.3s) | grab | swat | fist punch | force-pull
+//  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
-import { GEO, mesh, basic } from './gfx.js?v=12151645';
+import { mesh } from './gfx.js?v=12151645';
 import { active as projectiles, pushback } from './projectiles.js?v=12151645';
 import { bodies } from './world.js?v=12151645';
 import { fighters } from './combat.js?v=12151645';
@@ -30,16 +30,10 @@ export class Hand {
     this.traj = new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.15, gapSize: 0.1 }));
     this.traj.frustumCulled = false; this.traj.visible = false;
     game.scene.add(this.traj);
-    if (isLeft) {
-      this.guardDisc = new THREE.Mesh(GEO.cyl, basic(0x80e6ff, 0.45));
-      this.guardDisc.scale.set(0.5, 0.01, 0.5); this.guardDisc.rotation.x = Math.PI / 2; this.guardDisc.position.z = -0.08;
-      this.guardDisc.visible = false; this.obj.add(this.guardDisc);
-    }
   }
 
   get team() { return this.game.player.team; }
   get holding() { return !!(this.heldProj || this.heldBody || this.climbCol); }
-  get guarding() { return this.isLeft && !this.game.settings.dual && !this.in.grip.held && this.in.trigger.held && !this.holding; }
   forward(out) { return out.set(0, 0, -1).applyQuaternion(this.obj.getWorldQuaternion(_q)); }
   worldPos(out) { return this.obj.getWorldPosition(out); }
   holdPoint(out) { return this.worldPos(out).addScaledVector(this.forward(_c), 0.05); }
@@ -48,7 +42,6 @@ export class Hand {
     if (this.heldBody) return this.anchored ? 'ANCHOR' : 'CARRY';
     if (this.climbCol) return 'CLIMB';
     if (this.pulling) return 'PULL';
-    if (this.guarding) return 'GUARD';
     return this.in.grip.held ? (this.punchCharged ? 'FIST*' : 'FIST') : 'open';
   }
   pulse(a, ms) { this.game.input.pulse(this.side, a, ms); }
@@ -58,12 +51,10 @@ export class Hand {
     this.trackVelocity(dt, now);
     if (input.grip.pressed) this.gripTime = now;
     this.traj.visible = false;
-    if (this.guardDisc) this.guardDisc.visible = this.guarding;
 
     if (this.heldProj) return this.updateHeldProj(dt);
     if (this.heldBody) return this.updateHeldBody();
     if (this.climbCol) return this.updateClimb();
-    if (this.guarding) return this.block();
     // Holding grip = ready to catch. A fast swing swats instead (handled below).
     if (input.grip.held && this.vel.length() < 2.2 && this.tryCatch()) return;
     if (input.grip.pressed && this.tryGrab()) return;
@@ -185,18 +176,6 @@ export class Hand {
       this.game.overdrive.register('redirect');
       impact(hp, p.cfg.color, 'SWAT!', 0.7);
       play('swat', hp);
-    }
-  }
-
-  block() {
-    const hp = this.worldPos(_a).addScaledVector(this.forward(_b), 0.08);
-    for (let i = projectiles.length - 1; i >= 0; i--) {
-      const p = projectiles[i];
-      if (!p || p.state !== 'flying' || p.team === this.team || p.ridden) continue;
-      if (P.segPointDist(p.prev, p.pos, hp) > 0.3 + p.radius) continue;
-      if (p.cfg.mass !== 'light') this.game.player.vel.addScaledVector(_c.copy(p.vel).normalize(), pushback(p.cfg) * 0.8);
-      impact(hp, 0x80e6ff, 'BLOCK', 0.6); play('block', hp); this.pulse(0.7, 60);
-      p.pop();
     }
   }
 
@@ -332,40 +311,43 @@ export class Hand {
     if (a.fire(dir, this.now)) { this.punchReady = this.now + 0.4; this.punchCharged = false; this.chargeT = 0; }
   }
 
-  // PUNCH MAGNET: swing at someone within ~4 m roughly in front of you and you lunge into them, so close
-  // combat actually connects at this game's speeds. Your speed is matched to theirs + a shove toward them.
+  // PUNCH MAGNET: a broad forward swing pulls you toward a nearby rival and can connect through a forgiving fist window.
   magnet(hs, hp) {
-    if (hs < 3 || this.now < (this.magnetReady || 0)) return;
+    if (hs < 2.2 || this.now < (this.magnetReady || 0)) return null;
     const pl = this.game.player, swing = _b.copy(this.vel).divideScalar(hs);
     const me = pl.center(new THREE.Vector3());
-    let best = null, bestA = THREE.MathUtils.degToRad(50);
+    let best = null, bestA = THREE.MathUtils.degToRad(62);
     for (const f of fighters) {
       if (f.team === this.team || f.dead) continue;
       const c = f.feet().clone(); c.y += (f.height || 1.6) * 0.55;
       const to = c.sub(me), d = to.length();
-      if (d > 4.2 || d < 0.6) continue;
+      if (d > 5 || d < 0.6) continue;
       const a = swing.angleTo(to); if (a < bestA) { bestA = a; best = { f, to, d }; }
     }
-    if (!best) return;
+    if (!best) return null;
     this.magnetReady = this.now + 0.5;
     const fv = best.f.vel || new THREE.Vector3();
-    const lunge = best.to.normalize().multiplyScalar(Math.min(14, 6 + best.d * 2.5));
+    const lunge = best.to.normalize().multiplyScalar(Math.min(16, 7 + best.d * 1.8));
     pl.vel.copy(fv).add(lunge); pl.vel.y = Math.max(pl.vel.y, lunge.y + 1.5);
     if (pl.state === 'ground') pl.state = 'air';
     this.pulse(0.4, 30);
+    return best;
   }
 
   tryPunch() {
     const hs = this.vel.length();
     if (hs < 2 || this.now < this.punchReady) return;
     const hp = this.worldPos(_a);
-    this.magnet(hs, hp);
+    const magnetTarget = this.magnet(hs, hp);
     for (const f of fighters) {
-      if (f.team === this.team) continue;
-      if (P.capsulePointDist(f.feet(), f.radius, f.height, hp) > 0.3) continue;   // generous fist
+      if (f.team === this.team || f.dead) continue;
+      const fistGap = P.capsulePointDist(f.feet(), f.radius, f.height, hp);
+      const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.9;
+      if (fistGap > 0.3 && !magnetHit) continue;   // generous fist
       const mult = this.punchCharged ? 2.5 : 1;
       const dir = _b.copy(this.vel).divideScalar(hs).add(_c.set(0, 0.35, 0)).normalize();
-      f.hit({ damage: Math.min(3 + hs * 1.2, 12) * mult, base: 4 * mult, growth: 8, dir: dir.clone(), point: hp.clone(), source: this.game.player });
+      const assistMul = magnetHit && fistGap > 0.3 ? 0.8 : 1;
+      f.hit({ damage: Math.min(3 + hs * 1.2, 12) * mult * assistMul, base: 4 * mult * assistMul, growth: 8, dir: dir.clone(), point: hp.clone(), source: this.game.player });
       this.punchCharged = false; this.chargeT = 0; this.punchReady = this.now + 0.35;
       this.pulse(1, 100);
       this.game.overdrive.register('hit');

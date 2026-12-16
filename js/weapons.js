@@ -1,4 +1,4 @@
-// Gun inventory: you carry everything. Switch with the RIGHT stick up/down (desktop: mouse wheel or 1-5).
+// Guns are earned from map pickups by default. Switch owned guns with the RIGHT stick up/down.
 //   1 BLASTER - tap = 3-bolt burst, hold = heavy orb (the original)
 //   2 SHOTGUN - 9-pellet blast, recoil shoves you back (aim at the floor = shotgun jump)
 //   3 SNIPER  - fast round that ricochets off walls 3 times, big damage
@@ -33,6 +33,7 @@ export const WEAPONS = {
   bomb:      { name: 'BOMB',      ammo: 3, regen: 1.8, cooldown: 0.45, color: 0xff2e63, recoil: [1.5, 3] },
 };
 export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb'];
+const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
 export function recoil(pl, dir, [ground, air]) {
@@ -97,7 +98,7 @@ function gunModel(id, parent) {
 export class Weapons {
   constructor(game, scene, hand) {
     this.game = game; this.scene = scene; this.hand = hand;
-    this.slot = 0; this.current = 'blaster'; this.nextFire = 0;
+    this.slot = 0; this.current = 'blaster'; this.nextFire = 0; this.owned = new Set(SLOTS);
     this.ammo = {}; this.regenT = {};
     for (const id of SLOTS) { this.ammo[id] = WEAPONS[id].ammo; this.regenT[id] = 0; }
     this.held = new THREE.Group(); hand.obj.add(this.held);
@@ -113,23 +114,63 @@ export class Weapons {
   }
 
   /** true when a non-blaster gun is out (the Blaster class handles slot 0). */
-  get active() { return this.current !== 'blaster'; }
+  get active() { return !!this.current && this.current !== 'blaster'; }
+  has(id) { return this.owned.has(id); }
+
+  setLoadout(mode, now = 0) {
+    this.loadoutMode = mode;
+    this.owned = new Set(mode === 'all' ? SLOTS : []);
+    for (const id of SLOTS) { this.ammo[id] = WEAPONS[id].ammo; this.regenT[id] = 0; }
+    this._setCurrent(mode === 'all' ? 'blaster' : null, now, false);
+  }
+
+  grant(id, now) {
+    if (!SLOTS.includes(id)) return false;
+    const fresh = !this.owned.has(id);
+    this.owned.add(id);
+    this.ammo[id] = WEAPONS[id].ammo;
+    this.regenT[id] = 0;
+    this.select(SLOTS.indexOf(id), now);
+    return fresh;
+  }
+
+  _setCurrent(id, now, announce = true) {
+    if (id && !this.owned.has(id)) return false;
+    if (id === this.current) return false;
+    this.releaseHook();
+    this.current = id;
+    this.slot = id ? SLOTS.indexOf(id) : -1;
+    for (const k in this.models) this.models[k].visible = k === id;
+    if (!id) {
+      this.nameLabel.visible = false; this.ammoLabel.visible = false; this.lastLabel = '';
+      return true;
+    }
+    const W = WEAPONS[id], index = SLOTS.indexOf(id);
+    setSpriteText(this.nameLabel, (index + 1) + ' ' + W.name, hex(W.color), 0.07);
+    this.nameLabel.visible = announce; this.nameUntil = announce ? now + 1.2 : 0;
+    if (announce) { play('grab', this.hand.worldPos(new THREE.Vector3()), 0.5); this.hand.pulse(0.4, 40); }
+    this.lastLabel = '';
+    this.updateLabel();
+    return true;
+  }
 
   select(i, now) {
-    i = ((i % SLOTS.length) + SLOTS.length) % SLOTS.length;
-    if (i === this.slot) return;
-    this.releaseHook();
-    this.slot = i; this.current = SLOTS[i];
-    for (const k in this.models) this.models[k].visible = k === this.current;
-    const W = WEAPONS[this.current];
-    setSpriteText(this.nameLabel, `${i + 1} ${W.name}`, hex(W.color), 0.07);
-    this.nameLabel.visible = true; this.nameUntil = now + 1.2;
-    play('grab', this.hand.worldPos(new THREE.Vector3()), 0.5);
-    this.hand.pulse(0.4, 40);
-    this.lastLabel = '';
+    const index = typeof i === 'string' ? SLOTS.indexOf(i) : ((i % SLOTS.length) + SLOTS.length) % SLOTS.length;
+    if (index < 0 || !this.owned.has(SLOTS[index])) return;
+    this._setCurrent(SLOTS[index], now, true);
+  }
+
+  cycle(dir, now) {
+    if (!this.current || !this.owned.size) return;
+    let index = this.slot;
+    for (let n = 0; n < SLOTS.length; n++) {
+      index = (index + dir + SLOTS.length) % SLOTS.length;
+      if (this.owned.has(SLOTS[index])) { this.select(index, now); return; }
+    }
   }
 
   updateLabel() {
+    if (!this.current) { this.ammoLabel.visible = false; this.lastLabel = ''; return; }
     const id = this.current, a = WEAPONS[id].ammo === Infinity ? '' : `${this.ammo[id]}/${WEAPONS[id].ammo}`;
     if (a !== this.lastLabel) { setSpriteText(this.ammoLabel, a || ' ', this.ammo[id] === 0 ? '#ff4d4d' : '#ffffff', 0.05); this.lastLabel = a; }
     this.ammoLabel.visible = !!a;
@@ -142,21 +183,24 @@ export class Weapons {
     this.held.visible = enabled;
     // ammo refills for every gun, even holstered ones
     for (const id of SLOTS) {
+      if (!this.owned.has(id)) continue;
       const W = WEAPONS[id]; if (!W.regen || this.ammo[id] >= W.ammo) { this.regenT[id] = 0; continue; }
       this.regenT[id] += dt; if (this.regenT[id] >= W.regen) { this.regenT[id] = 0; this.ammo[id]++; }
     }
     const menuOpen = !!(this.game.commander && this.game.commander.menu);
-    if (this.follow) { if (this.follow.slot !== this.slot) this.select(this.follow.slot, now); }  // dual wield: left copies right
-    else if (!menuOpen) {
-      if (frame.weaponNext && frame.weaponNext.pressed) this.select(this.slot + 1, now);
-      if (frame.weaponPrev && frame.weaponPrev.pressed) this.select(this.slot - 1, now);
+    if (this.follow) {
+      this.owned = new Set(this.follow.owned);
+      if (this.follow.current !== this.current) this._setCurrent(this.follow.current, now, false);
+    } else if (!menuOpen) {
+      if (frame.weaponNext && frame.weaponNext.pressed) this.cycle(1, now);
+      if (frame.weaponPrev && frame.weaponPrev.pressed) this.cycle(-1, now);
       if (frame.weaponSlot >= 0) this.select(frame.weaponSlot, now);
     }
     if (menuOpen || this.game.menuEatT === now) enabled = false;   // the bullet menu owns the trigger while it's open
     if (now > this.nameUntil) this.nameLabel.visible = false;
-    for (const c of this.models[this.current].children) if (c.userData.spin) c.rotation.y += dt * 12;
+    if (this.current) for (const c of this.models[this.current].children) if (c.userData.spin) c.rotation.y += dt * 12;
     this.updateLabel();
-    if (!enabled || this.current === 'blaster') { this.releaseHook(); return; }
+    if (!enabled || !this.current || this.current === 'blaster') { this.releaseHook(); return; }
     const W = WEAPONS[this.current], h = frame[this.hand.side];
     if (this.hand.holding || h.grip.held) { this.releaseHook(); return; }
     if (this.current === 'grapple') { this.tickGrapple(h, dt, now); return; }
@@ -194,7 +238,7 @@ export class Weapons {
       p.onReturn = () => { this.ammo.boomerang = Math.min(WEAPONS.boomerang.ammo, this.ammo.boomerang + 1); this.hand.pulse(0.5, 40); };
       play('whoosh', pos, 0.9); this.hand.pulse(0.6, 60);
     } else if (id === 'vortex') {
-      shoot(VORTEX, d); play('orb', pos, 0.9); this.hand.pulse(0.9, 120);
+      shoot(GUN_VORTEX, d); play('orb', pos, 0.9); this.hand.pulse(0.9, 120);
     } else if (id === 'bomb') {
       // lobbed: aims a little high so it arcs; doesn't inherit your fall so dropping one at your feet works
       const p = shoot(BOMB, d.clone().add(new THREE.Vector3(0, d.y < -0.5 ? 0 : 0.22, 0)).normalize());

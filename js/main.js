@@ -5,10 +5,10 @@ import { Events } from './events.js?v=12151645';
 import { Juice } from './juice.js?v=12151645';
 import { updateBlocks } from './blocks.js?v=12151645';
 import { loadMap, MAPS } from './maps.js?v=12151645';
-import { Lobby } from './lobby.js?v=12151645';
+import { Lobby } from './lobby.js?v=12151647';
 import { Player } from './player.js?v=12151645';
 import { InputFrame, XRInput, DesktopInput } from './input.js?v=12151645';
-import { Hand } from './hands.js?v=12151645';
+import { Hand } from './hands.js?v=12151647';
 import { Tricks } from './tricks.js?v=12151645';
 import { Commander } from './command.js?v=12151646';
 import { Pause } from './pause.js?v=12151645';
@@ -17,8 +17,8 @@ import { updateSky } from './sky.js?v=12151645';
 import { ArmShot } from './armshot.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { Music } from './music.js?v=12151645';
-import { Modes, GAME_MODES } from './modes.js?v=12151645';
-import { Weapons } from './weapons.js?v=12151645';
+import { Modes, GAME_MODES } from './modes.js?v=12151647';
+import { Weapons } from './weapons.js?v=12151647';
 import { Overdrive, Homing, Blaster } from './systems.js?v=12151645';
 import { Dummy, MODES } from './dummy.js?v=12151645';
 import { Body } from './body.js?v=12151645';
@@ -29,7 +29,7 @@ import { initAudio, play } from './sfx.js?v=12151645';
 import { GEO, mesh, setColor } from './gfx.js?v=12151645';
 
 const SNAP_DEG = 45;
-const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
+const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map' } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
@@ -74,7 +74,6 @@ const body = new Body(scene, game);
 const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 
 makeHittable(player);
-player.guard = (h) => (left.guarding && h.point && h.point.distanceTo(left.worldPos(new THREE.Vector3())) < 0.7 ? 0.3 : 1);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
 const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', surfstrike: 'homing', hominghit: 'punch' };
 const tricks = new Tricks(game); game.tricks = tricks;
@@ -139,6 +138,10 @@ game.startMatch = (mapId) => {
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
   clearProjectiles(); teleport(player.spawn); player.damage = 0;
   game.inLobby = false;
+  const gunMode = ['map', 'all', 'off'].includes(game.settings.guns) ? game.settings.guns : 'map';
+  game.settings.guns = gunMode;
+  weapons.setLoadout(gunMode, game.now || 0);
+  leftWeapons.setLoadout(gunMode, game.now || 0);
   modes.start(game.settings.mode || 'free', mapId); music.play(mapId);
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
@@ -255,7 +258,7 @@ function drawHud(now) {
     `L:${left.label()}  R:${right.label()}`,
     `DMG ${Math.round(pl.damage)}%  KO ${pl.ringOuts}  ${pl.hopChain > 1 ? 'HOP x' + pl.hopChain : ''}${pl.state === 'grind' ? ' GRIND ' + pl.grindSpeed.toFixed(0) : ''}`,
     events.active ? `EVENT: ${events.label(now)}` : `PROJ ${projectiles.length}`,
-    `GUN ${weapons.slot + 1}:${weapons.current.toUpperCase()}  ${modes.mode === 'free' ? 'DUMMY ' + MODES[dummy.mode] : modes.name}`,
+    `GUN ${weapons.current ? (weapons.slot + 1) + ':' + weapons.current.toUpperCase() : 'NONE'}  ${modes.mode === 'free' ? 'DUMMY ' + MODES[dummy.mode] : modes.name}`,
   ];
   lines.forEach((l, i) => c.fillText(l, 18, 34 + i * 29.5));
   // overdrive bar
@@ -395,10 +398,10 @@ function loop() {
   if (!player.arenaOut && frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }
   const menuBusy = !!commander.menu || game.menuEatT === now;
   weapons.tick(frame, dt, now, vr, !game.inLobby && !player.arenaOut);
-  blaster.tick(frame.right, !player.arenaOut && !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby && !menuBusy, now);
+  blaster.tick(frame.right, !player.arenaOut && !right.holding && !frame.right.grip.held && weapons.has('blaster') && weapons.current === 'blaster' && !weapons.active && !game.inLobby && !menuBusy, now);
   const dual = !!game.settings.dual && !game.inLobby && !player.arenaOut;
   leftWeapons.tick(frame, dt, now, vr, dual);
-  leftBlaster.tick(frame.left, dual && !player.arenaOut && !left.holding && !frame.left.grip.held && !leftWeapons.active && !menuBusy, now);
+  leftBlaster.tick(frame.left, dual && !player.arenaOut && !left.holding && !frame.left.grip.held && leftWeapons.has('blaster') && leftWeapons.current === 'blaster' && !leftWeapons.active && !menuBusy, now);
   if (!game.inLobby && !player.arenaOut && frame.armShot && frame.armShot.pressed) armShots.left.fire(camera.getWorldDirection(new THREE.Vector3()), now);
   armShots.left.tick(dt, now); armShots.right.tick(dt, now);
   overdrive.tick(dt, now, player.grounded);

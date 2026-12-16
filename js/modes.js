@@ -12,7 +12,7 @@
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
-import { GEO, mesh, hex } from './gfx.js?v=12151645';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12151645';
 import { fighters } from './combat.js?v=12151645';
 import { homingTargets, movers, ENV } from './world.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
@@ -22,6 +22,7 @@ import { CHARS, buildFigure } from './characters.js?v=12151645';
 import { Dummy } from './dummy.js?v=12151645';
 import { Siege } from './siege.js?v=12151645';
 import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151645';
+import { SLOTS, WEAPONS } from './weapons.js?v=12151647';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
@@ -53,7 +54,7 @@ export class Modes {
   constructor(game, scene, camera) {
     this.game = game; this.scene = scene; this.camera = camera;
     this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
-    this.objs = []; this.targets = []; this.rings = [];
+    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = [];
     // head-locked status line
     this.sc = document.createElement('canvas'); this.sc.width = 1024; this.sc.height = 112;
     this.stex = new THREE.CanvasTexture(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
@@ -93,6 +94,7 @@ export class Modes {
     else if (this.isBrawl) { d.setMode(4); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
+    if (g.settings.guns === 'map') this.spawnGunPickups();
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
     if (mode === 'combo') {
       this.comboSpawns = this.spots(48, 7, this.bigMap() ? 150 : 30, 1.6);
@@ -163,6 +165,7 @@ export class Modes {
 
   stop() {
     for (const o of this.objs) this.scene.remove(o);
+    for (const p of this.gunPickups) { if (p.label && p.label.material) { if (p.label.material.map) p.label.material.map.dispose(); p.label.material.dispose(); } }
     for (const t of this.targets) { const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1); const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1); }
     this.siege.stop();
     for (const cpu of this.extraDummies || []) { cpu.active = false; cpu.arenaOut = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); cpu.vel.set(0, 0, 0); cpu.teamName = ''; const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); } this.game.dummy.teamName = '';
@@ -170,7 +173,7 @@ export class Modes {
     this.arenaRoster = []; this.arenaStocks = new Map();
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
-    this.objs = []; this.targets = []; this.rings = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
+    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
@@ -206,6 +209,41 @@ export class Modes {
     return out;
   }
   bigMap() { return this.map !== 'park'; }
+
+  spawnGunPickups() {
+    const points = this.spots(SLOTS.length, this.bigMap() ? 11 : 6, this.bigMap() ? 150 : 30, 1.8);
+    this.gunPickups = SLOTS.map((id, i) => {
+      const W = WEAPONS[id], obj = new THREE.Group();
+      obj.position.copy(points[i]); this.scene.add(obj); this.objs.push(obj);
+      const orb = mesh(GEO.sphere, W.color, { parent: obj, emissive: 0.7 });
+      orb.scale.setScalar(0.38);
+      const ring = mesh(GEO.ring, 0xffffff, { parent: obj, emissive: 0.8, outline: false });
+      ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.62);
+      const label = textSprite(W.name, hex(W.color), 0.2);
+      label.position.y = 0.62; obj.add(label);
+      return { id, obj, orb, ring, label, homeY: points[i].y, phase: i * 0.73, respawnAt: 0 };
+    });
+  }
+
+  tickGunPickups(dt, now) {
+    const g = this.game;
+    for (const pickup of this.gunPickups) {
+      if (!pickup.obj.visible) {
+        if (now < pickup.respawnAt) continue;
+        pickup.obj.visible = true;
+      }
+      pickup.obj.position.y = pickup.homeY + Math.sin(now * 2.2 + pickup.phase) * 0.14;
+      pickup.ring.rotation.z += dt * 1.8;
+      if (!g.player || pickup.obj.position.distanceTo(g.player.center(new THREE.Vector3())) > 1.25) continue;
+      g.weapons.grant(pickup.id, now);
+      pickup.obj.visible = false; pickup.respawnAt = now + 16;
+      const W = WEAPONS[pickup.id];
+      impact(pickup.obj.position.clone(), W.color, W.name, 0.65);
+      play('catch', pickup.obj.position, 0.8);
+      this.say(W.name, hex(W.color), 0.8, 'PICKED UP');
+    }
+  }
+
 
   spawnTargets() {
     const pts = this.spots(this.bigMap() ? 12 : 8, this.bigMap() ? 16 : 6, this.bigMap() ? 150 : 30, 1.6);
@@ -422,6 +460,7 @@ export class Modes {
   tick(dt, now) {
     const g = this.game;
     if (this.banner.visible && now > this.bannerUntil) this.banner.visible = false;
+    this.tickGunPickups(dt, now);
     if (this.phase === 'idle' || this.mode === 'free') return;
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.cd); this.cd -= dt; const after = Math.ceil(this.cd);
