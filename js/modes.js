@@ -10,21 +10,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12151644';
-import * as P from './physics.js?v=12151644';
-import { GEO, mesh, hex } from './gfx.js?v=12151644';
-import { fighters } from './combat.js?v=12151644';
-import { homingTargets, movers, ENV } from './world.js?v=12151644';
-import { impact } from './fx.js?v=12151644';
-import { play } from './sfx.js?v=12151644';
-import { raceCourse } from './maps.js?v=12151644';
-import { CHARS, buildFigure } from './characters.js?v=12151644';
-import { Siege } from './siege.js?v=12151644';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151644';
+import * as THREE from '../vendor/three.module.min.js?v=12151645';
+import * as P from './physics.js?v=12151645';
+import { GEO, mesh, hex } from './gfx.js?v=12151645';
+import { fighters } from './combat.js?v=12151645';
+import { homingTargets, movers, ENV } from './world.js?v=12151645';
+import { impact } from './fx.js?v=12151645';
+import { play } from './sfx.js?v=12151645';
+import { raceCourse } from './maps.js?v=12151645';
+import { CHARS, buildFigure } from './characters.js?v=12151645';
+import { Dummy } from './dummy.js?v=12151645';
+import { Siege } from './siege.js?v=12151645';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151645';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
+  { id: 'team', name: 'TEAM BRAWL', desc: '2v2 · three stocks per fighter' },
+  { id: 'royale', name: 'BATTLE ROYALE', desc: '4 fighters · 3 stocks · last standing' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: '1 life, both at 150%. one hit kills' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
   { id: 'laststand', name: 'LAST STAND', desc: 'survive 60 seconds of rising bullet rain' },
@@ -67,10 +70,14 @@ export class Modes {
     const cone = mesh(GEO.cone, 0xffe14d, { parent: this.arrow, emissive: 0.8 }); cone.scale.set(0.05, 0.12, 0.05); cone.rotation.x = Math.PI / 2;
     this.lastStatus = '';
     this.siege = new Siege(game, scene, this);
+    this.extraDummies = [new Dummy(scene, game.dummy.spawn, game.player), new Dummy(scene, game.dummy.spawn, game.player)];
+    for (const cpu of this.extraDummies) { cpu.active = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); }
+    this.arenaRoster = []; this.arenaStocks = new Map();
   }
 
-  get dummyActive() { return this.mode === 'free' || this.isBrawl; }
+  get dummyActive() { return this.mode === 'free' || this.isBrawl || this.isArena; }
   get isBrawl() { return this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm'; }
+  get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
   get lives() { return this.mode === 'sudden' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
@@ -82,7 +89,8 @@ export class Modes {
     this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' ? 'live' : 'countdown'; this.cd = 2.4;
     this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts;
     this.lastStandKO = 0; this.stormT = 0; this.score = 0; this.combo = 0; this.comboUntil = 0; this.targetRespawns = [];
-    if (this.isBrawl) { d.setMode(4); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
+    if (this.isArena) this.setupArena(mode);
+    else if (this.isBrawl) { d.setMode(4); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
@@ -97,16 +105,75 @@ export class Modes {
     if (mode !== 'free') this.say('3', '#ffe14d', 0.8);
   }
 
+
+  setupArena(mode) {
+    const g = this.game, d = g.dummy, playerSpawn = g.player.spawn.clone(), cpuSpawn = d.spawn.clone();
+    const roster = mode === 'team'
+      ? [
+          { fighter: g.player, team: 0, spawn: playerSpawn, name: 'BLUE' },
+          { fighter: d, team: 1, spawn: cpuSpawn, name: 'RED 1' },
+          { fighter: this.extraDummies[0], team: 0, spawn: playerSpawn.clone().add(new THREE.Vector3(2.4, 0, 2.4)), name: 'BLUE 2' },
+          { fighter: this.extraDummies[1], team: 1, spawn: cpuSpawn.clone().add(new THREE.Vector3(-2.4, 0, 2.4)), name: 'RED 2' },
+        ]
+      : [
+          { fighter: g.player, team: 0, spawn: playerSpawn, name: 'YOU' },
+          { fighter: d, team: 1, spawn: cpuSpawn, name: 'CPU 1' },
+          { fighter: this.extraDummies[0], team: 2, spawn: playerSpawn.clone().add(new THREE.Vector3(2.8, 0, 2.5)), name: 'CPU 2' },
+          { fighter: this.extraDummies[1], team: 3, spawn: cpuSpawn.clone().add(new THREE.Vector3(-2.8, 0, 2.5)), name: 'CPU 3' },
+        ];
+    this.arenaRoster = roster.map((slot) => {
+      const f = slot.fighter;
+      f.team = slot.team; f.arenaOut = false; f.active = true; f.damage = 0; f.vel.set(0, 0, 0);
+      if (f === g.player) {
+        if (!fighters.includes(f)) fighters.push(f);
+        f.root.visible = true;
+      } else {
+        f.spawn.copy(slot.spawn); f.root.position.copy(slot.spawn); f.root.visible = true;
+        f.teamName = slot.name; f.target = g.player; f.setMode(4); f.lastLabel = '';
+        if (!fighters.includes(f)) fighters.push(f);
+      }
+      return f;
+    });
+    this.arenaStocks = new Map(this.arenaRoster.map((f) => [f, f.ringOuts]));
+    g.player.root.visible = true;
+  }
+
+  updateFighters(dt, now) {
+    const g = this.game, d = g.dummy;
+    if (g.inLobby) { d.active = false; return; }
+    if (this.isArena && this.arenaRoster.length) {
+      const roster = this.arenaRoster.filter((f) => !f.arenaOut);
+      for (const f of roster) {
+        if (f === g.player) continue;
+        let target = null, best = Infinity;
+        for (const other of roster) {
+          if (other === f || other.team === f.team) continue;
+          const dist = f.pos.distanceToSquared(other.pos);
+          if (dist < best) { best = dist; target = other; }
+        }
+        f.target = target || g.player;
+      }
+      for (const f of roster) if (f !== g.player && f.active) f.update(dt, now);
+      return;
+    }
+    d.active = this.dummyActive;
+    if (d.active) { d.target = g.player; d.update(dt, now); }
+    for (const cpu of this.extraDummies) cpu.active = false;
+  }
+
   stop() {
     for (const o of this.objs) this.scene.remove(o);
     for (const t of this.targets) { const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1); const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1); }
     this.siege.stop();
+    for (const cpu of this.extraDummies || []) { cpu.active = false; cpu.arenaOut = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); cpu.vel.set(0, 0, 0); cpu.teamName = ''; const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); } this.game.dummy.teamName = '';
+    if (this.game.player) { this.game.player.arenaOut = false; this.game.player.active = true; this.game.player.root.visible = true; if (!fighters.includes(this.game.player)) fighters.push(this.game.player); }
+    this.arenaRoster = []; this.arenaStocks = new Map();
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
     this.objs = []; this.targets = []; this.rings = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
-    if (d && !d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); }
+    if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
     this.phase = 'idle'; this.mode = 'free';
   }
 
@@ -359,12 +426,13 @@ export class Modes {
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.cd); this.cd -= dt; const after = Math.ceil(this.cd);
       if (after !== before && after > 0) this.say(String(after), '#ffe14d', 0.8);
-      if (this.cd <= 0) { this.phase = 'live'; this.say('GO!', '#4dff66', 0.8); play('overdrive', null, 0.8); }
+      if (this.cd <= 0) { this.phase = 'live'; if (this.isArena) this.arenaStocks = new Map(this.arenaRoster.map((f) => [f, f.ringOuts])); this.say('GO!', '#4dff66', 0.8); play('overdrive', null, 0.8); }
     } else if (this.phase === 'live') this.t += dt;
     if (this.mode === 'combo' && this.phase === 'live' && this.t >= 60) this.finishCombo();
     if (this.phase === 'done' && now > this.doneAt) { this.stop(); g.enterLobby(); return; }
 
     if (this.isBrawl) this.tickBrawl(now);
+    if (this.isArena) this.tickArena(now);
     if (this.mode === 'storm' && this.phase === 'live' && now > this.stormT) {
       // The sky throws bullets at the arena: free ammo for TRAJECTORY (Y), danger for everyone.
       this.stormT = now + 0.9;
@@ -459,6 +527,33 @@ export class Modes {
     }
   }
 
+
+  tickArena(now) {
+    if (this.phase !== 'live') return;
+    const g = this.game;
+    for (const f of this.arenaRoster) {
+      if (f.arenaOut) continue;
+      const start = this.arenaStocks.get(f) ?? f.ringOuts;
+      if (f.ringOuts - start < this.lives) continue;
+      f.arenaOut = true; f.active = false; f.root.visible = false; f.vel.set(0, 0, 0);
+      const i = fighters.indexOf(f); if (i >= 0) fighters.splice(i, 1);
+      const name = f === g.player ? 'YOU' : (f.teamName || 'CPU');
+      this.say(name + ' ELIMINATED', '#ff4d4d', 1.8); play('ringout', f.pos, 0.8);
+    }
+    const alive = this.arenaRoster.filter((f) => !f.arenaOut);
+    let winner = null, ended = false;
+    if (this.mode === 'team') {
+      const teams = [...new Set(alive.map((f) => f.team))];
+      if (teams.length <= 1) { ended = true; winner = teams.length ? teams[0] : null; }
+    } else if (alive.length <= 1) { ended = true; winner = alive[0] || null; }
+    if (!ended) return;
+    const won = this.mode === 'team' ? winner === g.player.team : winner === g.player;
+    this.phase = 'done'; this.doneAt = now + 5;
+    const title = winner === null ? 'DRAW!' : won ? (this.mode === 'team' ? 'YOUR TEAM WINS!' : 'YOU WIN!') : (this.mode === 'team' ? 'RIVAL TEAM WINS' : (g.player.arenaOut ? 'ELIMINATED' : 'CPU WINS'));
+    const sub = this.mode === 'team' ? alive.length + ' fighter' + (alive.length === 1 ? '' : 's') + ' left' : (winner === g.player ? 'last one standing' : (winner && winner.char ? winner.char.name + ' wins' : 'run it back'));
+    this.say(title, won ? '#4dff66' : '#ff4d4d', 4.8, sub); play(won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.5);
+  }
+
   finish() {
     const g = this.game, best = getBest(this.mode, this.map), nb = best === null || this.t < best;
     if (nb) setBest(this.mode, this.map, this.t);
@@ -496,6 +591,16 @@ export class Modes {
       const best = getBest('combo', this.map), chain = g.now < this.comboUntil ? this.combo : 0;
       const chainText = chain ? `CHAIN x${chain} · ${(this.comboUntil - g.now).toFixed(1)}s` : 'CHAIN READY';
       txt = `SCORE ${this.score}   ${chainText}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
+    } else if (this.isArena) {
+      const stocks = (f) => { const lost = Math.max(0, f.ringOuts - (this.arenaStocks.get(f) ?? f.ringOuts)); const left = Math.max(0, this.lives - lost); return '●'.repeat(left) + '○'.repeat(this.lives - left); };
+      if (this.mode === 'team') {
+        const blue = this.arenaRoster.filter((f) => f.team === g.player.team).map(stocks).join(' ');
+        const red = this.arenaRoster.filter((f) => f.team !== g.player.team).map(stocks).join(' ');
+        txt = 'TEAM BRAWL  BLUE ' + blue + '  vs  RED ' + red + '   ' + fmt(this.t);
+      } else {
+        const alive = this.arenaRoster.filter((f) => !f.arenaOut).length;
+        txt = 'BATTLE ROYALE  ' + alive + '/4 LEFT   YOU ' + stocks(g.player) + '   ' + fmt(this.t);
+      }
     } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       const L = this.lives, lives = (n) => '●'.repeat(Math.max(0, L - n)) + '○'.repeat(Math.min(L, n));

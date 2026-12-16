@@ -1,32 +1,32 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12151644';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12151644';
-import { Events } from './events.js?v=12151644';
-import { Juice } from './juice.js?v=12151644';
-import { updateBlocks } from './blocks.js?v=12151644';
-import { loadMap, MAPS } from './maps.js?v=12151644';
-import { Lobby } from './lobby.js?v=12151644';
-import { Player } from './player.js?v=12151644';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12151644';
-import { Hand } from './hands.js?v=12151644';
-import { Tricks } from './tricks.js?v=12151644';
-import { Commander } from './command.js?v=12151644';
-import { Pause } from './pause.js?v=12151644';
-import { CHARS } from './characters.js?v=12151644';
-import { updateSky } from './sky.js?v=12151644';
-import { ArmShot } from './armshot.js?v=12151644';
-import { drawLogo } from './logo.js?v=12151644';
-import { Music } from './music.js?v=12151644';
-import { Modes, GAME_MODES } from './modes.js?v=12151644';
-import { Weapons } from './weapons.js?v=12151644';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12151644';
-import { Dummy, MODES } from './dummy.js?v=12151644';
-import { Body } from './body.js?v=12151644';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12151644';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12151644';
-import { initFx, updateFx, impact } from './fx.js?v=12151644';
-import { initAudio, play } from './sfx.js?v=12151644';
-import { GEO, mesh, setColor } from './gfx.js?v=12151644';
+import * as THREE from '../vendor/three.module.min.js?v=12151645';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12151645';
+import { Events } from './events.js?v=12151645';
+import { Juice } from './juice.js?v=12151645';
+import { updateBlocks } from './blocks.js?v=12151645';
+import { loadMap, MAPS } from './maps.js?v=12151645';
+import { Lobby } from './lobby.js?v=12151645';
+import { Player } from './player.js?v=12151645';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12151645';
+import { Hand } from './hands.js?v=12151645';
+import { Tricks } from './tricks.js?v=12151645';
+import { Commander } from './command.js?v=12151645';
+import { Pause } from './pause.js?v=12151645';
+import { CHARS } from './characters.js?v=12151645';
+import { updateSky } from './sky.js?v=12151645';
+import { ArmShot } from './armshot.js?v=12151645';
+import { drawLogo } from './logo.js?v=12151645';
+import { Music } from './music.js?v=12151645';
+import { Modes, GAME_MODES } from './modes.js?v=12151645';
+import { Weapons } from './weapons.js?v=12151645';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12151645';
+import { Dummy, MODES } from './dummy.js?v=12151645';
+import { Body } from './body.js?v=12151645';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12151645';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12151645';
+import { initFx, updateFx, impact } from './fx.js?v=12151645';
+import { initAudio, play } from './sfx.js?v=12151645';
+import { GEO, mesh, setColor } from './gfx.js?v=12151645';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true } };
@@ -333,7 +333,7 @@ function pausedFrame(vr, now, dt) {
 }
 function menuFrame(vr) {
   commander.panel.visible = commander.tether.visible = true;
-  frame.confirm = frame.jump.pressed; frame.jump.pressed = false;
+  frame.confirm = vr ? frame.right.trigger.pressed : frame.jump.pressed;
   commander.tick(frame, [left, right], camera, vr);
   finishPaused();
 }
@@ -363,7 +363,7 @@ function loop() {
   player.rig.updateMatrixWorld(true);
 
   if (pause.open || (frame.menu.pressed && !game.inLobby)) { pausedFrame(vr, now, dt); return; }
-  // BULLET MENU = TIME STOP: nothing moves (you, bullets, enemies, timers) until you pick with right stick + A
+  // BULLET MENU = TIME STOP: nothing moves until a quick action or full-list move is chosen
   if (commander.menu && !game.inLobby) { menuFrame(vr); return; }
 
   // turning
@@ -379,30 +379,27 @@ function loop() {
 
   // B while reaching your LEFT hand out = grab the bullet you're looking at into the menu (instead of homing)
   let homingPress = frame.homing.pressed;
-  homing.tick(camera, player, homingPress, now);
-  tricks.gestures(frame, dt, vr);
+  if (!player.arenaOut) { homing.tick(camera, player, homingPress, now); tricks.gestures(frame, dt, vr); }
   frame.confirm = frame.jump.pressed;
   if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open
   // FREEZE-FRAME: while the bullet menu is up you hang right where you are (even mid-air).
   // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
-  if (!commander.menu) player.simulate(frame, camera, dt, now);
+  if (!commander.menu && !player.arenaOut) player.simulate(frame, camera, dt, now);
   tricks.tick(dt, camera);
   updateFlip(dt);
   player.root.updateMatrixWorld(true);
-  left.tick(frame.left, dt, now);
-  right.tick(frame.right, dt, now);
-  commander.tick(frame, [left, right], camera, vr);
+  if (!player.arenaOut) { left.tick(frame.left, dt, now); right.tick(frame.right, dt, now); commander.tick(frame, [left, right], camera, vr); }
   if (game.inLobby) lobby.tick(lobbyRays(vr), now);
   specials(now);
   updateBoostGauge(now);
-  if (frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }
+  if (!player.arenaOut && frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }
   const menuBusy = !!commander.menu || game.menuEatT === now;
-  weapons.tick(frame, dt, now, vr, !game.inLobby);
-  blaster.tick(frame.right, !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby && !menuBusy, now);
-  const dual = !!game.settings.dual && !game.inLobby;
+  weapons.tick(frame, dt, now, vr, !game.inLobby && !player.arenaOut);
+  blaster.tick(frame.right, !player.arenaOut && !right.holding && !frame.right.grip.held && !weapons.active && !game.inLobby && !menuBusy, now);
+  const dual = !!game.settings.dual && !game.inLobby && !player.arenaOut;
   leftWeapons.tick(frame, dt, now, vr, dual);
-  leftBlaster.tick(frame.left, dual && !left.holding && !frame.left.grip.held && !leftWeapons.active && !menuBusy, now);
-  if (!game.inLobby && frame.armShot && frame.armShot.pressed) armShots.left.fire(camera.getWorldDirection(new THREE.Vector3()), now);
+  leftBlaster.tick(frame.left, dual && !player.arenaOut && !left.holding && !frame.left.grip.held && !leftWeapons.active && !menuBusy, now);
+  if (!game.inLobby && !player.arenaOut && frame.armShot && frame.armShot.pressed) armShots.left.fire(camera.getWorldDirection(new THREE.Vector3()), now);
   armShots.left.tick(dt, now); armShots.right.tick(dt, now);
   overdrive.tick(dt, now, player.grounded);
   if (frame.debug.pressed) game.debugVisible = !game.debugVisible;
@@ -415,15 +412,14 @@ function loop() {
   updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);
-  dummy.active = !game.inLobby && modes.dummyActive;
-  if (dummy.active) dummy.update(wdt, now);
+  modes.updateFighters(wdt, now);
   updateBlocks(wdt, now);
   modes.tick(dt, now);
   events.tick(dt, now);
   ram(now); grindFx(dt, now);
   juice.tick(dt, wdt, now);
   music.poke();
-  const close = modes.isBrawl && (player.damage > 80 || dummy.damage > 80);
+  const close = (modes.isBrawl || modes.isArena) && (player.damage > 80 || dummy.damage > 80);
   music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close || events.active ? 1 : modes.mode === 'free' ? 0.6 : 0.82);
   body.update(dt);
   updateFx(dt);
