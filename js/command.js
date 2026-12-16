@@ -2,19 +2,13 @@
 //   - tap it with an OPEN hand (gently), or
 //   - hit it with your ARM SHOT (punch hard with a full fist: your fist rockets off and freezes what it touches)
 //   Desktop: Z tags the bullet nearest your crosshair; H fires the arm shot.
-// The frozen bullet hovers and waits. Pick an option:
-//   VR: A/B/X/Y are quick actions; point + trigger or right stick + trigger uses the full list
-//   Desktop: keys 1-9, or mouse wheel to highlight + left click / Z
-//   1 AIM     park it in your hand's queue: a laser shows where it'll go, squeeze GRIP to send (desktop: Z)
-//   2 RETURN  straight back at whoever shot it (homes in)
-//   3 BOOST   blast it where you're looking at double speed, +30% damage, charged up
-//   4 SPLIT   turns into 3 that fan out toward where you're looking
-//   5 SEEKER  locks onto the nearest enemy anywhere and chases them
-//   6 ORBIT   circles you as a shield for 8 s (hits anyone who touches it), then fires where you look
-//   7 MINE    parks right here; launches itself at the first enemy who comes within 5 m
-//   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
-//   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
-// Tapping another bullet while a menu is open parks the first one in AIM.
+// The frozen bullet hovers and waits. Pick one of four fast actions:
+//   A reflect: auto-aim at the shooter, or the nearest rival
+//   B orbit: circle you, then fire where you're looking
+//   X ride: turn the bullet into a surfboard
+//   Y explode early: detonate where it is
+//   VR uses A/B/X/Y; desktop uses 1-4. Left trigger + right-stick left/right chooses a volley.
+// Moving the right stick left/right still selects which bullet to control.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { active as projectiles, spawn } from './projectiles.js?v=12151650';
@@ -33,15 +27,10 @@ function segPointDist(a, b, p) {
 }
 
 export const OPTIONS = [
-  { id: 'aim', name: 'AIM', desc: 'laser + grip to send', color: 0xff66ff },
-  { id: 'return', name: 'REFLECT', desc: 'tracks an opponent', color: 0x33ccff },
-  { id: 'boost', name: 'BOOST', desc: '2x speed, +30% dmg', color: 0xffaa22 },
-  { id: 'split', name: 'SPLIT', desc: '3-way fan', color: 0x66ff66 },
-  { id: 'seeker', name: 'SEEKER', desc: 'hunts nearest enemy', color: 0xff4d4d },
-  { id: 'orbit', name: 'ORBIT', desc: 'shield ring for 8s', color: 0x9f7bff },
-  { id: 'mine', name: 'MINE', desc: 'waits, then pounces', color: 0xffe14d },
-  { id: 'ride', name: 'RIDE', desc: 'surf on it', color: 0x4dffd2 },
-  { id: 'boom', name: 'BOOM', desc: 'detonate now', color: 0xff7a1a },
+  { id: 'return', key: 'A', name: 'REFLECT', desc: 'auto-aim at target', color: 0x33ccff },
+  { id: 'orbit', key: 'B', name: 'ORBIT', desc: 'circle, then fire', color: 0x9f7bff },
+  { id: 'ride', key: 'X', name: 'RIDE', desc: 'surf the shot', color: 0x4dffd2 },
+  { id: 'boom', key: 'Y', name: 'EXPLODE EARLY', desc: 'detonate now', color: 0xff7a1a },
 ];
 // panel geometry (metres at arm's length; scaled up when the bullet is far away)
 const PW = 0.34, ROW = 0.052, HEAD = 0.07, PH = HEAD + ROW * OPTIONS.length + 0.02;
@@ -54,7 +43,7 @@ export class Commander {
     this.lasers = new Map();
     this.scene = scene;
     this.menu = null;
-    this.keyPrev = new Array(9).fill(false);
+    this.keyPrev = new Array(4).fill(false);
     // the dropdown panel
     this.canvas = document.createElement('canvas'); this.canvas.width = CW; this.canvas.height = CH;
     this.tex = new THREE.CanvasTexture(this.canvas); this.tex.colorSpace = THREE.SRGBColorSpace;
@@ -76,7 +65,7 @@ export class Commander {
 
   // ---------------------------------------------------------------- dropdown panel
   /** TRAJECTORY MODE (Y tap in VR, Z on desktop). Time stops; a screen locks in front of your face.
-   *  Right stick LEFT/RIGHT picks which bullet (nearest your gaze first, ringed in the world), UP/DOWN picks the move, A fires it. */
+   *  Right stick LEFT/RIGHT picks bullets. Press A/B/X/Y to instantly Reflect/Orbit/Ride/Explode Early; LT + LEFT/RIGHT picks a volley. */
   openTrajectory(hand) {
     const cam = this.game.camera, o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
     const list = projectiles.filter((p) => this.canTag(p) && p.pos.distanceTo(o) < 45)
@@ -107,17 +96,17 @@ export class Commander {
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
-    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 320);
-    x.textAlign = 'right'; x.font = '900 24px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
+    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 - 7, CW - 170);
+    x.textAlign = 'right'; x.font = '900 22px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
     const batch = Math.min(m.batchCount || 1, m.list.length - m.idx);
-    x.fillText(batch > 1 ? `VOLLEY x${batch} · ${m.idx + 1}-${m.idx + batch}/${m.list.length}` : (m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1'), CW - 28, HEAD * s / 2 - 6);
-    x.font = '700 14px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
-    x.fillText('LT+◀▶ volley · A reflect B orbit X boost Y split · RT pick', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
+    x.fillText(batch > 1 ? `VOLLEY x${batch} · ${m.idx + 1}-${m.idx + batch}/${m.list.length}` : (m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1'), CW - 28, HEAD * s / 2 - 7);
+    x.textAlign = 'left'; x.font = '700 13px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.72)';
+    x.fillText('A REFLECT · B ORBIT · X RIDE · Y EXPLODE · LT+◀▶ VOLLEY · PC 1–4', 28, HEAD * s - 13, CW - 56);
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
       x.fillStyle = on ? '#1a0b2e' : hex(o.color); x.beginPath(); x.roundRect(24, y + 8, 46, h - 16, 10); x.fill();
-      x.fillStyle = on ? hex(o.color) : '#1a0b2e'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(i + 1), 47, y + h / 2 + 1);
+      x.fillStyle = on ? hex(o.color) : '#1a0b2e'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(o.key, 47, y + h / 2 + 1);
       x.textAlign = 'left';
       x.fillStyle = on ? '#1a0b2e' : '#ffffff'; x.font = '900 32px "Arial Black", Impact, sans-serif'; x.fillText(o.name, 86, y + h / 2 + 1);
       x.fillStyle = on ? '#1a0b2e' : '#b8a8e8'; x.font = '600 22px system-ui, sans-serif'; x.textAlign = 'right'; x.fillText(o.desc, CW - 30, y + h / 2 + 2);
@@ -195,20 +184,19 @@ export class Commander {
     this.layoutMenu(camera);
     // TIME IS STOPPED while this is open (main.js). Face buttons quick-fire; trigger confirms the highlighted move.
     const g = this.game, dk = g.deskInput, ready = performance.now() - m.openedMs > 250;
-    // keys 1-9 pick directly (desktop)
+    // keys 1-4 pick directly (desktop)
     for (let i = 0; i < OPTIONS.length; i++) {
       const down = !vr && !!(dk && dk.k('Digit' + (i + 1)));
       if (down && !this.keyPrev[i]) { this.keyPrev[i] = true; this.choose(OPTIONS[i].id); return; }
       this.keyPrev[i] = down;
     }
-    // Common actions fire immediately from the face buttons in trajectory mode.
-    // The right trigger still confirms the highlighted move for the full nine-move list.
+    // A/B/X/Y choose a trajectory action immediately; number keys provide the same quick pick on desktop.
     if (ready && vr && m.trajectory) {
       const quick = [
-        ['return', frame.jump],
+        ['return', frame.aButton],
         ['orbit', frame.homing],
-        ['boost', frame.dash],
-        ['split', frame.traj],
+        ['ride', frame.xButton],
+        ['boom', frame.yButton],
       ];
       for (const [id, button] of quick) {
         if (button && button.pressed) {
@@ -264,7 +252,6 @@ export class Commander {
     const o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
     const opt = OPTIONS.find((x) => x.id === id) || OPTIONS[0];
     const say = (txt, s = 0.6) => impact(p.pos, opt.color, txt, s);
-    if (id === 'aim') { this.queue(hand).push(p); say('AIM', 0.45); return; }
     if (id === 'return') {
       // Prefer the original opponent, then fall back to the nearest live enemy.
       let target = p.shooter && p.shooter !== g.player && p.shooter.team !== g.player.team && p.shooter.active !== false && !p.shooter.arenaOut ? p.shooter : null;
@@ -281,37 +268,12 @@ export class Commander {
         p.command(t, target, 26, g.player, g.now);
       } else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 26, g.player, g.now); }
       say('REFLECT!'); play('swat', p.pos, 0.8);
-    } else if (id === 'boost') {
-      const t = new THREE.Vector3(); const f = this.aim(o, d, t);
-      p.charge = Math.min((p.cfg.maxCharge || 0) + 0.5, p.charge + 0.5);
-      p.command(t, f, Math.max(40, p.cfg.speed * 2), g.player, g.now); p.bonus = 1.3;
-      say('BOOST!'); play('whoosh', p.pos, 1);
-    } else if (id === 'split') {
-      const t = new THREE.Vector3(); const f = this.aim(o, d, t);
-      const spd = Math.max(26, p.cfg.speed);
-      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
-      const dist = t.distanceTo(p.pos);
-      for (const sgn of [-1, 1]) {
-        const c = spawn(p.cfg, p.pos.clone().addScaledVector(side, sgn * 0.1), new THREE.Vector3(), g.player.team, g.player, g.now);
-        c.lastInteract = g.now;
-        c.command(t.clone().addScaledVector(side, f ? 0 : sgn * dist * 0.12), f, spd, g.player, g.now);
-      }
-      p.command(t, f, spd, g.player, g.now);
-      say('SPLIT!'); play('pew', p.pos, 1);
-    } else if (id === 'seeker') {
-      let best = null, bd = 150;
-      for (const f of fighters) { if (f.team === g.player.team) continue; const dd = f.feet().distanceTo(p.pos); if (dd < bd) { bd = dd; best = f; } }
-      if (best) { p.command(best.feet().clone().setY(best.feet().y + best.height * 0.55), best, Math.max(24, p.cfg.speed), g.player, g.now); p.guide.t = -6; say('SEEKING!'); }
-      else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 24, g.player, g.now); say('NO TARGET', 0.5); }
-      play('homing', p.pos, 0.9);
     } else if (id === 'orbit') {
       p.startOrbit(g.player, g.now, 8, (q) => {
         const oo = cam.getWorldPosition(new THREE.Vector3()), dd = cam.getWorldDirection(new THREE.Vector3()), t = new THREE.Vector3();
         q.command(t, this.aim(oo, dd, t), Math.max(30, q.cfg.speed), g.player, g.now); impact(q.pos, opt.color, 'GO!', 0.5);
       });
       say('ORBIT!'); play('homing', p.pos, 0.7);
-    } else if (id === 'mine') {
-      p.startMine(g.player, g.now); say('MINE SET'); play('grab', p.pos, 0.8);
     } else if (id === 'ride') {
       p.tagHand = null; p.makeRideable(); p.deployAsBoard(g.player, g.now);
       say('RIDE!'); g.overdrive.register('surf');

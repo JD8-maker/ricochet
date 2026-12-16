@@ -5,22 +5,22 @@ import { Events } from './events.js?v=12151650';
 import { Juice } from './juice.js?v=12151650';
 import { updateBlocks } from './blocks.js?v=12151650';
 import { loadMap, MAPS } from './maps.js?v=12151650';
-import { Lobby } from './lobby.js?v=12161620';
+import { Lobby } from './lobby.js?v=12161622';
 import { Player } from './player.js?v=12161620';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12161620';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12161622';
 import { Hand } from './hands.js?v=12161621';
 import { Tricks } from './tricks.js?v=12161620';
-import { Commander } from './command.js?v=12151650';
+import { Commander } from './command.js?v=12161622';
 import { Pause } from './pause.js?v=12151645';
 import { CHARS } from './characters.js?v=12151650';
 import { updateSky } from './sky.js?v=12151645';
 import { ArmShot } from './armshot.js?v=12151650';
 import { drawLogo } from './logo.js?v=12151645';
 import { Music } from './music.js?v=12151645';
-import { Modes, GAME_MODES } from './modes.js?v=12161621';
+import { Modes, GAME_MODES } from './modes.js?v=12161622';
 import { Weapons } from './weapons.js?v=12161620';
 import { Overdrive, Homing, Blaster } from './systems.js?v=12161620';
-import { Dummy, MODES } from './dummy.js?v=12161621';
+import { Dummy, MODES } from './dummy.js?v=12161622';
 import { Body } from './body.js?v=12151650';
 import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12151650';
 import { fighters, makeHittable, ringOut } from './combat.js?v=12151650';
@@ -129,7 +129,7 @@ function enterLobby() {
 }
 let loadedMap = 'park';
 game.startMatch = (mapId) => {
-  const gm = GAME_MODES.find((m) => m.id === (game.settings.mode || 'free'));
+  const gm = GAME_MODES.find((m) => m.id === (game.settings.mode || 'shootout'));
   if (gm && gm.map) mapId = gm.map;   // SPIRE SIEGE always plays on TOPPLE TOWERS
   events.reset();
   if (mapId !== loadedMap) { loadMap(mapId, scene); loadedMap = mapId; }
@@ -143,7 +143,7 @@ game.startMatch = (mapId) => {
   const gunMode = game.settings.mode === 'sword' ? 'off' : selectedGunMode;
   weapons.setLoadout(gunMode, game.now || 0);
   leftWeapons.setLoadout(gunMode, game.now || 0);
-  modes.start(game.settings.mode || 'free', mapId); music.play(mapId);
+  modes.start(game.settings.mode || 'shootout', mapId); music.play(mapId);
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
@@ -382,7 +382,8 @@ function loop() {
   player.rig.updateMatrixWorld(true);
 
   // B while reaching your LEFT hand out = grab the bullet you're looking at into the menu (instead of homing)
-  let homingPress = frame.homing.pressed;
+  if (modes.mode === 'shootout' && !commander.menu && frame.homing.pressed) weapons.cycle(1, now);
+  const homingPress = frame.homing.pressed && modes.mode !== 'shootout' && !commander.menu;
   if (!player.arenaOut) { homing.tick(camera, player, homingPress, now); tricks.gestures(frame, dt, vr); }
   frame.confirm = frame.jump.pressed;
   if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open

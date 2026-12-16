@@ -3,7 +3,7 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12161621';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12161622';
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex } from './gfx.js?v=12151645';
@@ -12,7 +12,7 @@ import { MAPS, loadMap } from './maps.js?v=12151650';
 import { updateSky, SKIES } from './sky.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { GAME_MODES, bestText } from './modes.js?v=12161621';
+import { GAME_MODES, bestText } from './modes.js?v=12161622';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -179,7 +179,7 @@ export class Lobby {
 
     // Seven stages per page keeps the entire stage list readable.
     const perPage = 7, pageCount = Math.ceil(MAPS.length / perPage);
-    const forced = (GAME_MODES.find((g) => g.id === (S.mode || 'free')) || {}).map;
+    const forced = (GAME_MODES.find((g) => g.id === (S.mode || 'shootout')) || {}).map;
     const forcedIndex = forced ? MAPS.findIndex((m) => m.id === forced) : -1;
     const page = forcedIndex >= 0 ? Math.floor(forcedIndex / perPage) : Math.min(pageCount - 1, this.mapPage || 0);
     if (forcedIndex >= 0) this.mapPage = page;
@@ -262,7 +262,7 @@ export class Lobby {
     }
     {
       const oy = 958, hov = this.hoverId === 'opt:mode';
-      const M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
+      const M = GAME_MODES.find((m) => m.id === (S.mode || 'shootout')) || GAME_MODES[0];
       card(x, ox, oy, ow, 68, hov ? '#7566a8' : '#4b3a68', '#211735', true);
       x.fillStyle = '#ffe17a'; x.font = '900 15px system-ui, sans-serif'; x.fillText('MODE  ◀  CLICK TO CYCLE  ▶', ox + 14, oy + 21);
       x.fillStyle = '#ffffff'; x.font = '900 23px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 14, oy + 47, ow - 28);
@@ -295,7 +295,7 @@ export class Lobby {
       this.mapPage = (this.mapPage + (val === 'next' ? 1 : pages - 1)) % pages;
       play('catch', null, 0.6);
     }
-    if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
+    if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'shootout')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'guns') { const opts = ['map', 'all', 'off']; S.guns = opts[(opts.indexOf(S.guns) + 1) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'arenaPlayers') { const opts = [4, 8, 12, 16, 24], i = opts.indexOf(Number(S.arenaPlayers)); S.arenaPlayers = opts[(i + 1 + opts.length) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
