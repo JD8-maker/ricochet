@@ -15,13 +15,13 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12150613';
-import * as P from './physics.js?v=12150613';
-import { active as projectiles, spawn } from './projectiles.js?v=12150613';
-import { fighters } from './combat.js?v=12150613';
-import { GEO, mesh, hex } from './gfx.js?v=12150613';
-import { impact } from './fx.js?v=12150613';
-import { play } from './sfx.js?v=12150613';
+import * as THREE from '../vendor/three.module.min.js?v=12151642';
+import * as P from './physics.js?v=12151642';
+import { active as projectiles, spawn } from './projectiles.js?v=12151642';
+import { fighters } from './combat.js?v=12151642';
+import { GEO, mesh, hex } from './gfx.js?v=12151642';
+import { impact } from './fx.js?v=12151642';
+import { play } from './sfx.js?v=12151642';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -66,6 +66,12 @@ export class Commander {
     this.inv = new THREE.Matrix4();
     this.marker = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, fog: false, toneMapped: false }));
     this.marker.renderOrder = 998; this.marker.visible = false; scene.add(this.marker);
+    // Extra rings make a volley selection readable in the world.
+    this.groupMarkers = [];
+    for (let i = 0; i < 11; i++) {
+      const ring = new THREE.Mesh(this.marker.geometry, this.marker.material.clone());
+      ring.renderOrder = 998; ring.visible = false; scene.add(ring); this.groupMarkers.push(ring);
+    }
   }
 
   // ---------------------------------------------------------------- dropdown panel
@@ -76,17 +82,22 @@ export class Commander {
     const list = projectiles.filter((p) => this.canTag(p) && p.pos.distanceTo(o) < 45)
       .sort((a, b) => d.angleTo(_c.copy(a.pos).sub(o)) - d.angleTo(_c.copy(b.pos).sub(o)));
     if (!list.length) { impact(o.clone().addScaledVector(d, 1.5), 0xff66ff, 'NO BULLETS', 0.5); play('block', null, 0.4); return false; }
-    this.menu = { list, idx: 0, p: list[0], hand, hi: 0, drawn: '', openedMs: performance.now(), stickArmed: false };
+    this.menu = { list, idx: 0, p: list[0], hand, hi: 0, drawn: '', openedMs: performance.now(), stickArmed: false,
+      trajectory: true, batchSlot: 0, batchCount: 1 };
     this.panel.visible = this.tether.visible = this.marker.visible = true;
     play('slowin', null, 0.6); hand.pulse && hand.pulse(0.5, 40);
     this.game.overdrive.register('tag');
     return true;
   }
-  openMenu(p, hand) { this.menu = { list: [p], idx: 0, p, hand, hi: 0, drawn: '', openedMs: performance.now() }; this.panel.visible = this.tether.visible = this.marker.visible = true; }
-  closeMenu() { if (this.menu) this.game.menuEatT = this.game.now; this.menu = null; this.panel.visible = this.tether.visible = this.marker.visible = false; }
+  openMenu(p, hand) { this.menu = { list: [p], idx: 0, p, hand, hi: 0, drawn: '', openedMs: performance.now(), batchCount: 1 }; this.panel.visible = this.tether.visible = this.marker.visible = true; }
+  closeMenu() {
+    if (this.menu) this.game.menuEatT = this.game.now;
+    this.menu = null; this.panel.visible = this.tether.visible = this.marker.visible = false;
+    for (const ring of this.groupMarkers) ring.visible = false;
+  }
 
   drawPanel() {
-    const m = this.menu, key = m.idx + ':' + m.list.length + ':' + m.hi;
+    const m = this.menu, key = m.idx + ':' + m.list.length + ':' + m.hi + ':' + (m.batchCount || 1);
     if (m.drawn === key) return;
     m.drawn = key;
     const x = this.canvas.getContext('2d'), s = CW / PW;
@@ -98,9 +109,10 @@ export class Commander {
     x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
     x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 + 6, CW - 320);
     x.textAlign = 'right'; x.font = '900 24px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
-    x.fillText(m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1', CW - 28, HEAD * s / 2 - 6);
+    const batch = Math.min(m.batchCount || 1, m.list.length - m.idx);
+    x.fillText(batch > 1 ? `VOLLEY x${batch} · ${m.idx + 1}-${m.idx + batch}/${m.list.length}` : (m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1'), CW - 28, HEAD * s / 2 - 6);
     x.font = '700 16px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
-    x.fillText('◀▶ bullet  ▲▼ move  A go', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
+    x.fillText('L TRIGGER + ◀▶ size · ▲▼ move · A go', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -127,11 +139,16 @@ export class Commander {
     const edge = this.panel.position.clone().addScaledVector(right, -PW / 2);
     pos.setXYZ(1, edge.x, edge.y, edge.z); pos.needsUpdate = true;
     this.tether.material.color.set(p.cfg.color);
-    // ring around the chosen bullet, sized so it reads at any distance
-    const dist = head.distanceTo(p.pos);
-    this.marker.position.copy(p.pos); this.marker.quaternion.copy(q);
-    this.marker.scale.setScalar(Math.max(p.radius + 0.15, dist * 0.035) * (1 + 0.12 * Math.sin(performance.now() / 90)));
-    this.marker.material.color.set(p.cfg.color);
+    // Ring the selected bullets so the volley preview is clear at a glance.
+    for (const ring of this.groupMarkers) ring.visible = false;
+    const selected = m.trajectory ? m.list.slice(m.idx, m.idx + Math.min(m.batchCount || 1, m.list.length - m.idx)) : [p];
+    selected.forEach((bullet, i) => {
+      const ring = i === 0 ? this.marker : this.groupMarkers[i - 1];
+      const dist = head.distanceTo(bullet.pos);
+      ring.visible = true; ring.position.copy(bullet.pos); ring.quaternion.copy(q);
+      ring.scale.setScalar(Math.max(bullet.radius + 0.15, dist * 0.035) * (1 + 0.12 * Math.sin(performance.now() / 90 + i * 0.3)));
+      ring.material.color.set(bullet.cfg.color);
+    });
   }
 
   /** world point -> option row under it (or -1), plus how far in front of the panel it is */
@@ -146,9 +163,12 @@ export class Commander {
   updateMenu(frame, hands, camera, vr) {
     const m = this.menu;
     if (!m) return;
-    m.list = m.list.filter((q) => q.state === 'flying');
+    m.list = m.list.filter((q) => q.state === 'flying' && (!m.trajectory || !q.tagHand));
     if (!m.list.length) { this.closeMenu(); return; }
-    if (!m.list.includes(m.p)) { m.idx = Math.min(m.idx, m.list.length - 1); m.p = m.list[m.idx]; }
+    m.batchCount = Math.min(m.batchCount || 1, m.list.length);
+    if (!m.list.includes(m.p)) m.idx = Math.min(m.idx, Math.max(0, m.list.length - m.batchCount));
+    m.idx = Math.min(m.idx, Math.max(0, m.list.length - m.batchCount));
+    m.p = m.list[m.idx];
     // which bullet: right stick left/right (VR), A/D or arrows (desktop)
     let side = 0;
     const ax = vr ? frame.turnAxis : 0;
@@ -158,7 +178,20 @@ export class Commander {
       const dk0 = this.game.deskInput, l = dk0.k('KeyA') || dk0.k('ArrowLeft'), r = dk0.k('KeyD') || dk0.k('ArrowRight');
       if (l && !m.lHeld) side = -1; if (r && !m.rHeld) side = 1; m.lHeld = l; m.rHeld = r;
     }
-    if (side) { m.idx = (m.idx + side + m.list.length) % m.list.length; m.p = m.list[m.idx]; play('ui', null, 0.4); for (const h of hands) h && h.pulse && h.pulse(0.25, 15); }
+    if (side) {
+      if (m.trajectory && frame.left.trigger.held) {
+        const sizes = [1, 3, 5, 8, 12];
+        m.batchSlot = (m.batchSlot + (side > 0 ? 1 : -1) + sizes.length) % sizes.length;
+        m.batchCount = Math.min(sizes[m.batchSlot], m.list.length);
+        m.idx = Math.min(m.idx, Math.max(0, m.list.length - m.batchCount));
+      } else if (m.batchCount > 1) {
+        m.idx = Math.max(0, Math.min(m.list.length - m.batchCount, m.idx + side));
+      } else {
+        m.idx = (m.idx + side + m.list.length) % m.list.length;
+      }
+      m.p = m.list[m.idx]; m.drawn = '';
+      play('ui', null, 0.4); for (const h of hands) h && h.pulse && h.pulse(0.25, 15);
+    }
     this.layoutMenu(camera);
     // TIME IS STOPPED while this is open (main.js). No arms needed: right stick up/down + A.
     const g = this.game, dk = g.deskInput, ready = performance.now() - m.openedMs > 250;
@@ -195,6 +228,19 @@ export class Commander {
 
   choose(id) {
     const m = this.menu; if (!m) return;
+    const count = m.trajectory ? Math.min(m.batchCount || 1, m.list.length - m.idx) : 1;
+    if (count > 1) {
+      const hand = m.hand, openedMs = m.openedMs, hi = m.hi;
+      const selected = m.list.slice(m.idx, m.idx + count);
+      this.closeMenu();
+      // Reuse the single-bullet action path for every member of the volley.
+      for (const bullet of selected) {
+        if (bullet.state !== 'flying' || bullet.tagHand) continue;
+        this.menu = { list: [bullet], idx: 0, p: bullet, hand, hi, drawn: '', openedMs, batchCount: 1 };
+        this.choose(id);
+      }
+      return;
+    }
     this.closeMenu();
     const p = m.p, hand = m.hand, g = this.game, cam = g.camera;
     if (p.state !== 'flying') return;
