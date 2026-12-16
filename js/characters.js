@@ -37,6 +37,9 @@ export const CHARS = [
   { id: 'marcus', name: 'MARCUS', role: 'BIG-LIPPED BRAWLER', blurb: 'Big smile, bigger slam. Air-slide to unleash a ground-pound shockwave.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.1, punch: 1.25, boost: 30, boostRegen: 20, dash: 1.0, airDashes: 2, special: 'stomp',
     colors: { body: 0x542b43, accent: 0x9b6140, shoe: 0xe9e9f2, glove: 0xb87850, extra: 0xc75f70, extra2: 0x16110f }, style: 'marcus' },
+  { id: 'mako', name: 'MAKO', role: 'WAVE RIDER', blurb: 'Air-slide to surge forward on a tidal burst.',
+    jumps: 2, speed: 1.05, grav: 0.95, weight: 0.95, punch: 0.95, boost: 32, boostRegen: 23, dash: 1.1, airDashes: 2, special: 'surge',
+    colors: { body: 0x1f8f9a, accent: 0x174e67, shoe: 0xff785f, glove: 0xe8fbff, extra: 0x48f0d4, extra2: 0x173847 }, style: 'mako' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -334,6 +337,29 @@ export function buildFigure(c) {
       add(GEO.box, red, 0.05, 0.04, 0.4, -0.08, 1.2, 0.3, 0.5, -0.3, -0.2);
       break;
     }
+    case 'mako': { // MAKO: a bright reef-runner suit, oversized wave goggles, and finned sneakers.
+      legs(0.42, 0.065, 0.14, k.body, k.shoe, 0.95);
+      for (const side of [-1, 1]) {
+        add(GEO.cone, k.extra, 0.09, 0.34, 0.09, side * 0.14, 0.2, 0.12, -Math.PI / 2, 0, side * 0.08);
+        add(GEO.box, k.accent, 0.13, 0.12, 0.04, side * 0.23, 0.82, -0.2, 0, 0, side * -0.18);
+      }
+      add(GEO.capsule, k.body, 0.34, 0.34, 0.29, 0, 0.94, 0);
+      add(GEO.box, k.extra, 0.28, 0.11, 0.08, 0, 0.92, -0.27, 0, 0, Math.PI / 4, 0.2);
+      add(GEO.box, k.accent, 0.34, 0.05, 0.31, 0, 0.7, 0.02);
+      add(GEO.box, k.extra, 0.12, 0.44, 0.04, -0.27, 0.96, 0.05, 0, 0, 0.5);
+      add(GEO.box, k.extra, 0.12, 0.44, 0.04, 0.27, 0.96, 0.05, 0, 0, -0.5);
+      arms(1.08, 0.22, 0.38, 0.06, k.body, k.glove, 0.1, 0.2, k.accent);
+      add(GEO.sphere, k.accent, 0.33, 0.34, 0.3, 0, 1.48, 0);
+      add(GEO.sphere, k.body, 0.3, 0.2, 0.29, 0, 1.68, 0.01);
+      add(GEO.torus, k.extra, 0.255, 0.12, 0.06, 0, 1.51, -0.25, 0, 0, 0, 0.25);
+      for (const side of [-1, 1]) {
+        add(GEO.box, 0x153640, 0.12, 0.1, 0.07, side * 0.12, 1.5, -0.28, 0, 0, side * 0.08);
+        add(GEO.sphere, 0xa9ffff, 0.035, 0.035, 0.02, side * 0.12, 1.5, -0.32, 0, 0, 0, 0.7, false);
+      }
+      add(GEO.box, k.extra2, 0.24, 0.07, 0.12, 0, 1.3, 0.06, 0, 0, 0, 0.2);
+      add(SMILE, 0x173847, 0.09, 0.04, 0.03, 0, 1.38, -0.28, 0, 0, Math.PI, 0, false);
+      break;
+    }
     case 'marcus': { // MARCUS: warm smile, dark hair, plum jacket and his signature broad grin
       const skin = k.accent, hair = k.extra2 || 0x16110f;
       for (const side of [-1, 1]) {
@@ -373,6 +399,7 @@ export const BODY_STYLE = {
   robot: { torso: 'box', tScale: [0.44, 0.48, 0.32], glove: 'sphere', gloveSize: 0.14, armThick: 0.055, legThick: 0.07 },
   ninja: { torso: 'capsule', tScale: [0.28, 0.3, 0.26], glove: 'sphere', gloveSize: 0.11, armThick: 0.045, legThick: 0.06 },
   marcus: { torso: 'capsule', tScale: [0.34, 0.34, 0.3], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
+  mako:   { torso: 'capsule', tScale: [0.35, 0.33, 0.29], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
 };
 
 /** Extras glued to your torso in first person (you see them when you look down). */
@@ -388,7 +415,12 @@ export function buildTorsoExtras(c) {
     add(GEO.box, k.accent, 0.28, 0.1, 0.04, 0, 0.08, -0.17, 0, 0, 0, 0.6);
   }
   if (c.style === 'ninja') { add(GEO.box, k.extra, 0.3, 0.06, 0.22, 0, -0.12, 0); add(GEO.box, 0xbfc4d6, 0.03, 0.75, 0.05, 0.08, 0.12, 0.2, 0.2, 0, 0.6); }
-   if (c.style === 'marcus') {
+   if (c.style === 'mako') {
+    add(GEO.box, k.accent, 0.28, 0.12, 0.13, 0, 0.1, -0.17, 0, 0, Math.PI / 4);
+    add(GEO.box, k.extra, 0.1, 0.32, 0.05, -0.25, 0.25, 0.02, 0, 0, 0.5, 0.2);
+    add(GEO.box, k.extra, 0.1, 0.32, 0.05, 0.25, 0.25, 0.02, 0, 0, -0.5, 0.2);
+  }
+  if (c.style === 'marcus') {
      add(GEO.sphere, k.extra, 0.21, 0.085, 0.025, 0, 0.05, -0.18);
      add(GEO.box, 0x4a1d29, 0.14, 0.025, 0.012, 0, 0.055, -0.204);
      add(GEO.box, 0xffffff, 0.1, 0.02, 0.008, 0, 0.078, -0.215, 0, 0, 0, 0, false);

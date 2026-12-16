@@ -3,16 +3,16 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12151645';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12151648';
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex } from './gfx.js?v=12151645';
-import { CHARS, buildFigure } from './characters.js?v=12151645';
-import { MAPS, loadMap } from './maps.js?v=12151645';
+import { CHARS, buildFigure } from './characters.js?v=12151648';
+import { MAPS, loadMap } from './maps.js?v=12151648';
 import { updateSky, SKIES } from './sky.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { GAME_MODES, bestText } from './modes.js?v=12151647';
+import { GAME_MODES, bestText } from './modes.js?v=12151648';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -95,7 +95,9 @@ export class Lobby {
     if (!renderer) return;
     const VIEW = { park: [[0, 22, 44], [0, 0, 0]], sky: [[70, 55, 150], [0, 18, 0]], city: [[110, 80, 150], [0, 18, 0]],
       volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]],
-      rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]] };
+      rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
+      tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
+      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
     for (const m of MAPS) {
       try {
@@ -208,7 +210,7 @@ export class Lobby {
       const oy = rowTop + 4 * rowStep, hov = this.hoverId === 'opt:guns';
       const mode = ['map', 'all', 'off'].includes(S.guns) ? S.guns : 'map';
       const labels = { map: 'FIND ON MAP', all: 'ALL GUNS', off: 'NO GUNS' };
-      const subs = { map: 'default · pickups around the arena', all: 'start with every weapon', off: 'no handheld guns' };
+      const subs = { map: 'default · bots start unarmed and hunt pickups', all: 'start with every weapon', off: 'no handheld guns' };
       card(x, ox, oy, ow, rowH, hov ? '#ffe14d' : '#59458a', '#241a44', true);
       x.fillStyle = '#ffe14d'; x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillText('GUNS: ' + labels[mode], ox + 14, oy + 16);
       x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(subs[mode], ox + 16, oy + 30, ow - 30);
