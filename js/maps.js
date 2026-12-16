@@ -27,6 +27,7 @@ export const MAPS = [
   { id: 'pinball', name: 'PINBALL PIT', blurb: 'neon bumpers · launch-pad arena', sky: 'synth', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [100, 420], grav: 0.92, killY: -34 },
   { id: 'cloudline', name: 'CLOUDLINE CROSSING', blurb: 'high-altitude island circuit · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [130, 460], killY: -75 },
   { id: 'close', name: 'CLOSE QUARTERS', blurb: 'compact brawl arena · wall-run pillars · night', sky: 'night', spawn: [0, 0.1, 11], dummy: [0, 0.1, -11], fog: [75, 260], killY: -32 },
+  { id: 'causeway', name: "TITAN'S CAUSEWAY", blurb: '344 m of mesa routes · giant island chains · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [220, 700], killY: -95 },
 ];
 
 let root = null;
@@ -49,7 +50,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
@@ -839,4 +840,48 @@ function buildClose(scene) {
   for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-3 + i * 2, 0.38, 27), 0.7, C.crate, { mass: 6 });
   sign(scene, 'CLOSE IN · SWING BIG · STAY MOVING', new THREE.Vector3(0, 9, -27), '#ffdbf1', 1);
   seaAndClouds(scene, 560, 90, { sea: 0x151328, cloud: 0x684273, seaY: -32 });
+}
+
+
+// ------------------------------------------------------------ TITAN'S CAUSEWAY
+// A 340 m mesa network built for long routes and crowded free-for-alls, with launch pads between every island belt.
+function buildCauseway(scene) {
+  const colors = [0xc77b4a, 0xe6b15b, 0x8f6bba, 0x56b9ac];
+  const hub = island(scene, 0, 0, 0, 24, 0xd8a76c);
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 0, 0), 0xffe14d, { launchSpeed: 27 });
+  sign(scene, 'TITAN\'S CAUSEWAY · THE LONG WAY IS THE FAST WAY', new THREE.Vector3(0, 10, -16), '#ffe7bb', 1.1);
+  const ring = (count, radius, islandRadius, baseY, amplitude, offset) => Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2 + offset, y = baseY + Math.sin(i * 1.31 + offset) * amplitude;
+    const n = island(scene, Math.cos(a) * radius, y, Math.sin(a) * radius, islandRadius + (i % 3) * 1.5, colors[i % colors.length]);
+    if (i % 3 === 0) makeTrampoline(scene, scene, n.top, colors[(i + 1) % colors.length], { launchSpeed: 23 });
+    return n;
+  });
+  const inner = ring(8, 58, 17, 12, 5, 0.1);
+  const middle = ring(12, 101, 21, 25, 9, 0.2);
+  const outer = ring(16, 151, 24, 32, 12, 0.3);
+
+  let linkIndex = 0;
+  const link = (A, B) => {
+    const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize();
+    const from = new THREE.Vector3(A.x + dir.x * (A.r - 1.5), A.y, A.z + dir.z * (A.r - 1.5));
+    const to = new THREE.Vector3(B.x - dir.x * (B.r - 1.5), B.y, B.z - dir.z * (B.r - 1.5));
+    launchPad(scene, from, to, 10 + Math.abs(B.y - A.y) * 0.25);
+    if (linkIndex % 2 === 0) launchPad(scene, to, from, 10 + Math.abs(B.y - A.y) * 0.25);
+    const mid = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 12, 0));
+    if (linkIndex % 2 === 0) speedGate(scene, mid, dir, 3.2);
+    if (linkIndex % 4 === 0) makeRail(scene, [from.clone().add(new THREE.Vector3(0, 3, 0)), mid, to.clone().add(new THREE.Vector3(0, 3, 0))], colors[linkIndex % colors.length], { posts: false });
+    linkIndex++;
+  };
+  for (const belt of [inner, middle, outer]) for (let i = 0; i < belt.length; i++) link(belt[i], belt[(i + 1) % belt.length]);
+  for (let i = 0; i < inner.length; i++) link(hub, inner[i]);
+  for (let i = 0; i < middle.length; i++) link(inner[Math.floor(i * inner.length / middle.length)], middle[i]);
+  for (let i = 0; i < outer.length; i++) link(middle[Math.floor(i * middle.length / outer.length)], outer[i]);
+
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = Math.cos(a) * 39, z = Math.sin(a) * 39;
+    column(scene, x, z, 2.1, 0, 14 + (i % 2) * 4, colors[i % colors.length], { geo: GEO.hex, cap: 0xf0c37d, emissive: 0.2 });
+  }
+  for (let i = 0; i < 7; i++) makeBody(scene, 'crate', new THREE.Vector3(-8 + i * 2.6, 0.38, 12), 0.7, C.crate, { mass: 6 });
+  bumperChain(scene, [[0, 4, 0], [0, 9, 0], [0, 15, 0]]);
+  seaAndClouds(scene, 1800, 280, { sea: 0x3a2851, cloud: 0xf3c58f, seaY: -95 });
 }
