@@ -3,7 +3,7 @@
 //   - hit it with your ARM SHOT (punch hard with a full fist: your fist rockets off and freezes what it touches)
 //   Desktop: Z tags the bullet nearest your crosshair; H fires the arm shot.
 // The frozen bullet hovers and waits. Pick an option:
-//   VR: poke the option with a finger, or point at it and pull the trigger (right stick up/down scrolls)
+//   VR: A/B/X/Y are quick actions; point + trigger or right stick + trigger uses the full list
 //   Desktop: keys 1-9, or mouse wheel to highlight + left click / Z
 //   1 AIM     park it in your hand's queue: a laser shows where it'll go, squeeze GRIP to send (desktop: Z)
 //   2 RETURN  straight back at whoever shot it (homes in)
@@ -15,13 +15,13 @@
 //   8 RIDE    slips under your feet as a surfboard (any bullet: small ones get blown up to board size)
 //   9 BOOM    detonates on the spot: splash damage + knockback (stand close for a free rocket jump)
 // Tapping another bullet while a menu is open parks the first one in AIM.
-import * as THREE from '../vendor/three.module.min.js?v=12151644';
-import * as P from './physics.js?v=12151644';
-import { active as projectiles, spawn } from './projectiles.js?v=12151644';
-import { fighters } from './combat.js?v=12151644';
-import { GEO, mesh, hex } from './gfx.js?v=12151644';
-import { impact } from './fx.js?v=12151644';
-import { play } from './sfx.js?v=12151644';
+import * as THREE from '../vendor/three.module.min.js?v=12151645';
+import * as P from './physics.js?v=12151645';
+import { active as projectiles, spawn } from './projectiles.js?v=12151645';
+import { fighters } from './combat.js?v=12151645';
+import { GEO, mesh, hex } from './gfx.js?v=12151645';
+import { impact } from './fx.js?v=12151645';
+import { play } from './sfx.js?v=12151645';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -111,8 +111,8 @@ export class Commander {
     x.textAlign = 'right'; x.font = '900 24px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
     const batch = Math.min(m.batchCount || 1, m.list.length - m.idx);
     x.fillText(batch > 1 ? `VOLLEY x${batch} · ${m.idx + 1}-${m.idx + batch}/${m.list.length}` : (m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1'), CW - 28, HEAD * s / 2 - 6);
-    x.font = '700 16px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
-    x.fillText('L TRIGGER + ◀▶ size · ▲▼ move · A go', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
+    x.font = '700 14px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
+    x.fillText('LT+◀▶ volley · A return B seeker X boost Y split · RT pick', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -193,13 +193,29 @@ export class Commander {
       play('ui', null, 0.4); for (const h of hands) h && h.pulse && h.pulse(0.25, 15);
     }
     this.layoutMenu(camera);
-    // TIME IS STOPPED while this is open (main.js). No arms needed: right stick up/down + A.
+    // TIME IS STOPPED while this is open (main.js). Face buttons quick-fire; trigger confirms the highlighted move.
     const g = this.game, dk = g.deskInput, ready = performance.now() - m.openedMs > 250;
     // keys 1-9 pick directly (desktop)
     for (let i = 0; i < OPTIONS.length; i++) {
       const down = !vr && !!(dk && dk.k('Digit' + (i + 1)));
       if (down && !this.keyPrev[i]) { this.keyPrev[i] = true; this.choose(OPTIONS[i].id); return; }
       this.keyPrev[i] = down;
+    }
+    // Common actions fire immediately from the face buttons in trajectory mode.
+    // The right trigger still confirms the highlighted move for the full nine-move list.
+    if (ready && vr && m.trajectory) {
+      const quick = [
+        ['return', frame.jump],
+        ['seeker', frame.homing],
+        ['boost', frame.dash],
+        ['split', frame.traj],
+      ];
+      for (const [id, button] of quick) {
+        if (button && button.pressed) {
+          for (const h of hands) h && h.pulse && h.pulse(0.7, 50);
+          this.choose(id); return;
+        }
+      }
     }
     // scroll: right stick up/down (VR) / mouse wheel, W/S or arrows (desktop)
     let step = 0;
@@ -213,7 +229,7 @@ export class Commander {
       m.upHeld = up; m.dnHeld = dn;
     }
     if (step) { m.hi = (m.hi + step + OPTIONS.length) % OPTIONS.length; for (const h of hands) h && h.pulse && h.pulse(0.2, 12); play('ui', null, 0.3); }
-    // A (Space / click / Z on desktop) confirms whatever's highlighted
+    // Trigger (Space / click / Z on desktop) confirms whatever's highlighted
     const go = frame.confirm || (!vr && (frame.right.trigger.pressed || (frame.command && frame.command.pressed)));
     if (ready && go) { for (const h of hands) h && h.pulse && h.pulse(0.7, 50); this.choose(OPTIONS[m.hi].id); return; }
     this.drawPanel();
