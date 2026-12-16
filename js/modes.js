@@ -10,23 +10,25 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12150613';
-import * as P from './physics.js?v=12150613';
-import { GEO, mesh, hex } from './gfx.js?v=12150613';
-import { fighters } from './combat.js?v=12150613';
-import { homingTargets, movers, ENV } from './world.js?v=12150613';
-import { impact } from './fx.js?v=12150613';
-import { play } from './sfx.js?v=12150613';
-import { raceCourse } from './maps.js?v=12150613';
-import { CHARS, buildFigure } from './characters.js?v=12150613';
-import { Siege } from './siege.js?v=12150613';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12150613';
+import * as THREE from '../vendor/three.module.min.js?v=12151644';
+import * as P from './physics.js?v=12151644';
+import { GEO, mesh, hex } from './gfx.js?v=12151644';
+import { fighters } from './combat.js?v=12151644';
+import { homingTargets, movers, ENV } from './world.js?v=12151644';
+import { impact } from './fx.js?v=12151644';
+import { play } from './sfx.js?v=12151644';
+import { raceCourse } from './maps.js?v=12151644';
+import { CHARS, buildFigure } from './characters.js?v=12151644';
+import { Siege } from './siege.js?v=12151644';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151644';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: '1 life, both at 150%. one hit kills' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
+  { id: 'laststand', name: 'LAST STAND', desc: 'survive 60 seconds of rising bullet rain' },
+  { id: 'combo', name: 'COMBO RUSH', desc: '60 seconds · chain target smashes for points' },
   { id: 'targets', name: 'TARGET SMASH', desc: 'break every target, fast' },
   { id: 'rings', name: 'RING RUSH', desc: 'fly the ring course, fast' },
   { id: 'race', name: 'GRAND PRIX', desc: '3 laps vs 3 rivals + your ghost' },
@@ -40,14 +42,14 @@ const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')
 const bestKey = (mode, map) => `ricochet.best.${mode}.${map}`;
 const getBest = (mode, map) => { try { const v = parseFloat(localStorage.getItem(bestKey(mode, map))); return isFinite(v) ? v : null; } catch (e) { return null; } };
 const setBest = (mode, map, t) => { try { localStorage.setItem(bestKey(mode, map), String(t)); } catch (e) {} };
-export function bestText(mode, map) { const b = getBest(mode, map); return b === null ? '' : 'best ' + fmt(b); }
+export function bestText(mode, map) { const v = getBest(mode, map); return v === null ? '' : mode === 'combo' ? 'best ' + Math.round(v) + ' pts' : 'best ' + fmt(v); }
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 export class Modes {
   constructor(game, scene, camera) {
     this.game = game; this.scene = scene; this.camera = camera;
-    this.mode = 'free'; this.map = null; this.phase = 'idle';
+    this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.objs = []; this.targets = []; this.rings = [];
     // head-locked status line
     this.sc = document.createElement('canvas'); this.sc.width = 1024; this.sc.height = 112;
@@ -79,10 +81,15 @@ export class Modes {
     const g = this.game, d = g.dummy;
     this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' ? 'live' : 'countdown'; this.cd = 2.4;
     this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts;
+    this.lastStandKO = 0; this.stormT = 0; this.score = 0; this.combo = 0; this.comboUntil = 0; this.targetRespawns = [];
     if (this.isBrawl) { d.setMode(4); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
-    if (mode === 'targets') this.spawnTargets();
+    if (mode === 'targets' || mode === 'combo') this.spawnTargets();
+    if (mode === 'combo') {
+      this.comboSpawns = this.spots(48, 7, this.bigMap() ? 150 : 30, 1.6);
+      this.comboSpawnIdx = 0;
+    }
     if (mode === 'rings') this.spawnRings();
     if (mode === 'race') this.spawnRace();
     if (this.isSiege) this.siege.start((GAME_MODES.find((m) => m.id === mode) || {}).teams || 4);
@@ -96,7 +103,7 @@ export class Modes {
     this.siege.stop();
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
-    this.objs = []; this.targets = []; this.rings = []; this.rivals = []; this.course = null; this.ghost = null;
+    this.objs = []; this.targets = []; this.rings = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d && !d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); }
@@ -142,9 +149,9 @@ export class Modes {
       const dot = mesh(GEO.sphere, 0xffffff, { parent: g, emissive: 0.8, outline: false }); dot.scale.setScalar(0.35); dot.position.y = 0.45;
       const base = p.clone().setY(p.y - 0.6);
       const t = { team: 2, damage: 0, ringOuts: 0, radius: 0.6, height: 1.2, weight: 99, g, broken: false,
-        feet: () => base, knockback: () => {}, center: (o) => o.copy(p) };
+        home: p, base, feet: () => base, knockback: () => {}, center: (o) => o.copy(t.home) };
       t.hit = () => this.breakTarget(t);
-      t.homing = { kind: 'opponent', ref: t, range: 30, bounceUp: 10, arriveRadius: 0.9, owner: t, point: (o) => o.copy(p) };
+      t.homing = { kind: 'opponent', ref: t, range: 30, bounceUp: 10, arriveRadius: 0.9, owner: t, point: (o) => o.copy(t.home) };
       fighters.push(t); homingTargets.push(t.homing);
       this.targets.push(t);
     }
@@ -155,10 +162,35 @@ export class Modes {
     t.broken = true; t.g.visible = false;
     const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1);
     const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1);
+    if (this.mode === 'combo') {
+      const now = this.game.now;
+      this.combo = now < this.comboUntil ? Math.min(10, this.combo + 1) : 1;
+      this.comboUntil = now + 4;
+      const points = 100 * this.combo; this.score += points;
+      this.targetRespawns.push({ target: t, at: now + 0.7 });
+      impact(t.g.position, 0xff3355, `+${points} · x${this.combo}`, 1.1); play('pop', t.g.position, 0.9);
+      this.game.overdrive.register('trick');
+      return;
+    }
     const left = this.targets.filter((x) => !x.broken).length;
     impact(t.g.position, 0xff3355, left ? 'SMASH!' : 'LAST ONE!', 1.2); play('pop', t.g.position, 1);
     this.game.overdrive.register('trick');
     if (!left) this.finish();
+  }
+
+  tickCombo(now) {
+    for (let i = this.targetRespawns.length - 1; i >= 0; i--) {
+      const item = this.targetRespawns[i];
+      if (now < item.at) continue;
+      const t = item.target, p = this.comboSpawns[this.comboSpawnIdx++ % Math.max(1, this.comboSpawns.length)];
+      if (p) {
+        t.home.copy(p); t.base.copy(p).setY(p.y - 0.6); t.g.position.copy(p);
+      }
+      t.broken = false; t.g.visible = true;
+      if (!fighters.includes(t)) fighters.push(t);
+      if (!homingTargets.includes(t.homing)) homingTargets.push(t.homing);
+      this.targetRespawns.splice(i, 1);
+    }
   }
 
   spawnRings() {
@@ -329,20 +361,35 @@ export class Modes {
       if (after !== before && after > 0) this.say(String(after), '#ffe14d', 0.8);
       if (this.cd <= 0) { this.phase = 'live'; this.say('GO!', '#4dff66', 0.8); play('overdrive', null, 0.8); }
     } else if (this.phase === 'live') this.t += dt;
+    if (this.mode === 'combo' && this.phase === 'live' && this.t >= 60) this.finishCombo();
     if (this.phase === 'done' && now > this.doneAt) { this.stop(); g.enterLobby(); return; }
 
     if (this.isBrawl) this.tickBrawl(now);
-    if (this.mode === 'storm' && this.phase === 'live' && now > (this.stormT || 0)) {
-      // the sky throws bullets at the arena: free ammo for TRAJECTORY (Y), danger for everyone
+    if (this.mode === 'storm' && this.phase === 'live' && now > this.stormT) {
+      // The sky throws bullets at the arena: free ammo for TRAJECTORY (Y), danger for everyone.
       this.stormT = now + 0.9;
       const c = g.player.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 24, 16, (Math.random() - 0.5) * 24));
       const cfg = [BOLT, ORB, ROCKET][Math.floor(Math.random() * 3)];
       const aim = (Math.random() < 0.5 ? g.player.pos : g.dummy.pos).clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6));
       spawn(cfg, c, aim.sub(c).normalize().multiplyScalar(Math.min(cfg.speed, 16)), 97, null, now);
     }
+    if (this.mode === 'laststand' && this.phase === 'live' && now > this.stormT) {
+      // A denser, player-focused barrage escalates over one minute; every shot can be caught and redirected.
+      const intensity = Math.min(3, 1 + Math.floor(this.t / 20));
+      this.stormT = now + Math.max(0.55, 0.95 - this.t * 0.0067);
+      for (let i = 0; i < intensity; i++) {
+        const a = Math.random() * Math.PI * 2, radius = 10 + Math.random() * 16;
+        const c = g.player.pos.clone().add(new THREE.Vector3(Math.cos(a) * radius, 12 + Math.random() * 10, Math.sin(a) * radius));
+        const cfg = [BOLT, ORB, ROCKET][Math.floor(Math.random() * 3)];
+        const aim = g.player.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 5));
+        spawn(cfg, c, aim.sub(c).normalize().multiplyScalar(Math.min(cfg.speed, 12 + this.t * 0.2)), 97, null, now);
+      }
+    }
+    if (this.mode === 'laststand' && this.phase === 'live') this.tickLastStand(now);
+    if (this.mode === 'combo' && this.phase === 'live') this.tickCombo(now);
     if (this.mode === 'race' && this.course) this.tickRace(dt, now);
     if (this.isSiege) this.siege.tick(dt, now);
-    if (this.mode === 'targets') {
+    if (this.mode === 'targets' || this.mode === 'combo') {
       for (const t of this.targets) if (!t.broken) { t.g.rotation.y += dt * 1.5; t.g.position.y += Math.sin(now * 2 + t.g.position.x) * 0.004; }
       // touching a target also smashes it (body slam!)
       const pc = g.player.center(new THREE.Vector3());
@@ -364,6 +411,34 @@ export class Modes {
       this.point(R ? R.p : null);
     }
     this.drawStatus();
+  }
+
+  finishCombo() {
+    const best = getBest('combo', this.map), isBest = best === null || this.score > best;
+    if (isBest) setBest('combo', this.map, this.score);
+    this.phase = 'done'; this.doneAt = this.game.now + 5;
+    this.say(`${this.score} PTS`, '#ffe14d', 4.9, isBest ? 'NEW HIGH SCORE!' : `BEST ${best} PTS`);
+    play('overdrive', null, 1); this.game.bulletTime(1.2);
+  }
+
+  finishLastStand() {
+    const survived = Math.min(60, this.t), best = getBest('laststand', this.map), isBest = best === null || survived > best;
+    if (isBest) setBest('laststand', this.map, survived);
+    this.phase = 'done'; this.doneAt = this.game.now + 5;
+    this.say(survived >= 60 ? 'YOU SURVIVED!' : 'WAVE GOT YOU', survived >= 60 ? '#4dff66' : '#ff4d4d', 4.9,
+      `${fmt(survived)}${isBest ? ' · NEW BEST' : ' · best ' + fmt(best)}`);
+    play(survived >= 60 ? 'overdrive' : 'ringout', null, 1);
+    if (survived >= 60) this.game.bulletTime(1.2);
+  }
+
+  tickLastStand(now) {
+    const lost = this.game.player.ringOuts - this.playerKO0;
+    if (lost !== this.lastStandKO) {
+      this.lastStandKO = lost;
+      if (lost >= this.lives) { this.finishLastStand(); return; }
+      this.say(`RING OUT · ${this.lives - lost} LEFT`, '#ff4d4d', 1.5);
+    }
+    if (this.t >= 60) this.finishLastStand();
   }
 
   tickBrawl(now) {
@@ -414,7 +489,14 @@ export class Modes {
   drawStatus() {
     const g = this.game;
     let txt = '';
-    if (this.isBrawl) {
+    if (this.mode === 'laststand') {
+      const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
+      txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}`;
+    } else if (this.mode === 'combo') {
+      const best = getBest('combo', this.map), chain = g.now < this.comboUntil ? this.combo : 0;
+      const chainText = chain ? `CHAIN x${chain} · ${(this.comboUntil - g.now).toFixed(1)}s` : 'CHAIN READY';
+      txt = `SCORE ${this.score}   ${chainText}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
+    } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       const L = this.lives, lives = (n) => '●'.repeat(Math.max(0, L - n)) + '○'.repeat(Math.min(L, n));
       txt = `YOU ${Math.round(g.player.damage)}% ${lives(pk)}   ${fmt(this.t)}   ${lives(ck)} ${Math.round(g.dummy.damage)}% ${g.dummy.char ? g.dummy.char.name : 'CPU'}`;

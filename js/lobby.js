@@ -3,16 +3,16 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12150613';
-import * as THREE from '../vendor/three.module.min.js?v=12150613';
-import * as P from './physics.js?v=12150613';
-import { GEO, mesh, hex } from './gfx.js?v=12150613';
-import { CHARS, buildFigure } from './characters.js?v=12150613';
-import { MAPS, loadMap } from './maps.js?v=12150613';
-import { updateSky, SKIES } from './sky.js?v=12150613';
-import { drawLogo } from './logo.js?v=12150613';
-import { play } from './sfx.js?v=12150613';
-import { GAME_MODES, bestText } from './modes.js?v=12150613';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12151644';
+import * as THREE from '../vendor/three.module.min.js?v=12151644';
+import * as P from './physics.js?v=12151644';
+import { GEO, mesh, hex } from './gfx.js?v=12151644';
+import { CHARS, buildFigure } from './characters.js?v=12151644';
+import { MAPS, loadMap } from './maps.js?v=12151644';
+import { updateSky, SKIES } from './sky.js?v=12151644';
+import { drawLogo } from './logo.js?v=12151644';
+import { play } from './sfx.js?v=12151644';
+import { GAME_MODES, bestText } from './modes.js?v=12151644';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -126,17 +126,23 @@ export class Lobby {
     x.fillStyle = '#b8a8e8'; x.font = '600 26px system-ui, sans-serif';
     x.fillText('point + trigger to click (or poke the screen) · in a match, hold Y to come back', 682, 154);
 
-    // fighter cards 3x2
+    // Roster cards compress into four columns when the roster grows past six fighters.
     const c0 = CHARS.find((c) => c.id === this.charId) || CHARS[0];
+    const compactRoster = CHARS.length > 6, cols = compactRoster ? 4 : 3;
+    const cardW = compactRoster ? 232 : 312, portraitW = compactRoster ? 126 : 178, portraitH = compactRoster ? 158 : 222;
+    const textX = compactRoster ? 132 : 180, textW = compactRoster ? 94 : 126;
     CHARS.forEach((c, i) => {
-      const cx = 40 + (i % 3) * 330, cy = 220 + Math.floor(i / 3) * 290, w = 312, h = 274, id = 'char:' + c.id;
+      const cx = 40 + (i % cols) * (compactRoster ? 242 : 330), cy = 220 + Math.floor(i / cols) * 290, w = cardW, h = 274, id = 'char:' + c.id;
       const sel = c.id === this.charId, hov = this.hoverId === id;
       card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#8a7ad8' : '#3d3266', sel ? '#3b2a6a' : '#241a44', sel);
-      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 8, cy + 6, 178, 222);
-      x.fillStyle = charColor(c); x.font = '900 44px "Arial Black", Impact, sans-serif'; x.fillText(c.name, cx + 180, cy + 60, 126);
-      x.fillStyle = '#ffffff'; x.font = '700 21px system-ui, sans-serif'; wrapText(x, c.role, cx + 182, cy + 92, 120, 24);
-      x.fillStyle = '#ffe14d'; x.font = '900 24px system-ui, sans-serif'; x.fillText('JUMPS ' + c.jumps, cx + 182, cy + 180);
-      pips(x, cx + 176, cy + 192, c.jumps, 6, '#ffe14d');
+      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 6, cy + 6, portraitW, portraitH);
+      x.fillStyle = charColor(c); x.font = compactRoster ? '900 34px "Arial Black", Impact, sans-serif' : '900 44px "Arial Black", Impact, sans-serif';
+      x.fillText(c.name, cx + textX, cy + 60, textW);
+      x.fillStyle = '#ffffff'; x.font = compactRoster ? '700 16px system-ui, sans-serif' : '700 21px system-ui, sans-serif';
+      wrapText(x, c.role, cx + textX + 2, cy + 92, textW, compactRoster ? 19 : 24);
+      x.fillStyle = '#ffe14d'; x.font = compactRoster ? '900 18px system-ui, sans-serif' : '900 24px system-ui, sans-serif';
+      x.fillText('JUMPS ' + c.jumps, cx + textX, cy + (compactRoster ? 185 : 180));
+      pips(x, cx + textX, cy + (compactRoster ? 197 : 192), c.jumps, 6, '#ffe14d', compactRoster ? 0.7 : 1);
       R.push({ id, x: cx, y: cy, w, h });
     });
 
@@ -294,8 +300,8 @@ function bar(x, bx, by, w, h, f, color) {
   x.fillStyle = color; x.beginPath(); x.roundRect(bx, by, Math.max(h, w * f), h, h / 2); x.fill();
   x.lineWidth = 3; x.strokeStyle = INK; x.beginPath(); x.roundRect(bx, by, w, h, h / 2); x.stroke();
 }
-function pips(x, px, py, n, max, color) {
-  for (let i = 0; i < max; i++) { x.fillStyle = i < n ? color : '#3d3266'; x.beginPath(); x.arc(px + 10 + i * 20, py + 12, 8, 0, Math.PI * 2); x.fill(); }
+function pips(x, px, py, n, max, color, scale = 1) {
+  for (let i = 0; i < max; i++) { x.fillStyle = i < n ? color : '#3d3266'; x.beginPath(); x.arc(px + 10 * scale + i * 20 * scale, py + 12 * scale, 8 * scale, 0, Math.PI * 2); x.fill(); }
 }
 function wrapText(ctx, text, x, y, maxW, lh) {
   let line = '';
