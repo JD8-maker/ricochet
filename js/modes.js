@@ -17,18 +17,18 @@ import { fighters } from './combat.js?v=12151645';
 import { homingTargets, movers, ENV } from './world.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { raceCourse } from './maps.js?v=12151648';
+import { raceCourse } from './maps.js?v=12151649';
 import { CHARS, buildFigure } from './characters.js?v=12151648';
 import { Dummy } from './dummy.js?v=12151648';
-import { Siege } from './siege.js?v=12151648';
+import { Siege } from './siege.js?v=12151649';
 import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151645';
 import { SLOTS, WEAPONS } from './weapons.js?v=12151647';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
-  { id: 'team', name: 'TEAM BRAWL', desc: '2v2 · three stocks per fighter' },
-  { id: 'royale', name: 'BATTLE ROYALE', desc: '4 fighters · 3 stocks · last standing' },
+  { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · balanced teams · three stocks each' },
+  { id: 'royale', name: 'BATTLE ROYALE', desc: '4–24 fighters · 3 stocks · last standing' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: '1 life, both at 150%. one hit kills' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
   { id: 'laststand', name: 'LAST STAND', desc: 'survive 60 seconds of rising bullet rain' },
@@ -113,29 +113,35 @@ export class Modes {
   }
 
 
+  ensureExtraDummies(count) {
+    while (this.extraDummies.length < count) {
+      const cpu = new Dummy(this.scene, this.game.dummy.spawn, this.game.player);
+      cpu.active = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0);
+      const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1);
+      this.extraDummies.push(cpu);
+    }
+  }
+
   setupArena(mode) {
     const g = this.game, d = g.dummy, playerSpawn = g.player.spawn.clone(), cpuSpawn = d.spawn.clone();
-    const roster = mode === 'team'
-      ? [
-          { fighter: g.player, team: 0, spawn: playerSpawn, name: 'BLUE' },
-          { fighter: d, team: 1, spawn: cpuSpawn, name: 'RED 1' },
-          { fighter: this.extraDummies[0], team: 0, spawn: playerSpawn.clone().add(new THREE.Vector3(2.4, 0, 2.4)), name: 'BLUE 2' },
-          { fighter: this.extraDummies[1], team: 1, spawn: cpuSpawn.clone().add(new THREE.Vector3(-2.4, 0, 2.4)), name: 'RED 2' },
-        ]
-      : [
-          { fighter: g.player, team: 0, spawn: playerSpawn, name: 'YOU' },
-          { fighter: d, team: 1, spawn: cpuSpawn, name: 'CPU 1' },
-          { fighter: this.extraDummies[0], team: 2, spawn: playerSpawn.clone().add(new THREE.Vector3(2.8, 0, 2.5)), name: 'CPU 2' },
-          { fighter: this.extraDummies[1], team: 3, spawn: cpuSpawn.clone().add(new THREE.Vector3(-2.8, 0, 2.5)), name: 'CPU 3' },
-        ];
+    const count = [4, 8, 12, 16, 24].includes(Number(g.settings.arenaPlayers)) ? Number(g.settings.arenaPlayers) : 8;
+    this.ensureExtraDummies(count - 2);
+    const center = playerSpawn.clone().add(cpuSpawn).multiplyScalar(0.5);
+    const radius = Math.min(11, 6.25 + (count - 4) * 0.2), teamCounts = [0, 0];
+    const roster = Array.from({ length: count }, (_, i) => {
+      const angle = -Math.PI / 2 + i * Math.PI * 2 / count;
+      const spawn = new THREE.Vector3(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius);
+      const team = mode === 'team' ? i % 2 : i;
+      const name = mode === 'team' ? (team === 0 ? 'BLUE ' : 'RED ') + (++teamCounts[team]) : i === 0 ? 'YOU' : 'CPU ' + i;
+      return { fighter: i === 0 ? g.player : i === 1 ? d : this.extraDummies[i - 2], team, spawn, name };
+    });
     this.arenaRoster = roster.map((slot) => {
       const f = slot.fighter;
       f.team = slot.team; f.arenaOut = false; f.active = true; f.damage = 0; f.vel.set(0, 0, 0);
+      f.spawn.copy(slot.spawn); f.root.position.copy(slot.spawn); f.root.visible = true;
       if (f === g.player) {
         if (!fighters.includes(f)) fighters.push(f);
-        f.root.visible = true;
       } else {
-        f.spawn.copy(slot.spawn); f.root.position.copy(slot.spawn); f.root.visible = true;
         f.teamName = slot.name; f.target = g.player; f.setMode(4); f.lastLabel = '';
         if (!fighters.includes(f)) fighters.push(f);
       }
@@ -231,18 +237,28 @@ export class Modes {
   bigMap() { return this.map !== 'park'; }
 
   spawnGunPickups() {
-    const points = this.spots(SLOTS.length, this.bigMap() ? 11 : 6, this.bigMap() ? 150 : 30, 1.8);
-    this.gunPickups = SLOTS.map((id, i) => {
-      const W = WEAPONS[id], obj = new THREE.Group();
-      obj.position.copy(points[i]); this.scene.add(obj); this.objs.push(obj);
+    // Every gun type is always available, with duplicates so the lobby's weapon hunt doesn't feel sparse.
+    const copies = this.map === 'park' || this.map === 'close' ? 2 : 3;
+    const range = ({ park: 32, close: 44, pinball: 52, cloudline: 72, causeway: 210, spires: 90 })[this.map] || 170;
+    const total = SLOTS.length * copies;
+    const points = this.spots(total, this.bigMap() ? 9 : 4.5, range, 1.8);
+    // Preserve a visible spawn for every slot even on maps with very few collidable surfaces.
+    const origin = this.game.player.spawn;
+    for (let i = points.length; i < total; i++) {
+      const a = i * 2.399963, r = 14 + (i % 4) * 2.5;
+      points.push(new THREE.Vector3(origin.x + Math.cos(a) * r, origin.y + 3 + (i % 3) * 2, origin.z + Math.sin(a) * r));
+    }
+    this.gunPickups = SLOTS.flatMap((id, i) => Array.from({ length: copies }, (_, copy) => {
+      const index = i * copies + copy, W = WEAPONS[id], obj = new THREE.Group();
+      obj.position.copy(points[index]); this.scene.add(obj); this.objs.push(obj);
       const orb = mesh(GEO.sphere, W.color, { parent: obj, emissive: 0.7 });
-      orb.scale.setScalar(0.38);
+      orb.scale.setScalar(0.4);
       const ring = mesh(GEO.ring, 0xffffff, { parent: obj, emissive: 0.8, outline: false });
-      ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.62);
+      ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.68);
       const label = textSprite(W.name, hex(W.color), 0.2);
-      label.position.y = 0.62; obj.add(label);
-      return { id, obj, orb, ring, label, homeY: points[i].y, phase: i * 0.73, respawnAt: 0 };
-    });
+      label.position.y = 0.66; obj.add(label);
+      return { id, obj, orb, ring, label, homeY: points[index].y, phase: index * 0.73, respawnAt: 0 };
+    }));
   }
 
   tickGunPickups(dt, now) {
@@ -709,12 +725,15 @@ export class Modes {
     } else if (this.isArena) {
       const stocks = (f) => { const lost = Math.max(0, f.ringOuts - (this.arenaStocks.get(f) ?? f.ringOuts)); const left = Math.max(0, this.lives - lost); return '●'.repeat(left) + '○'.repeat(this.lives - left); };
       if (this.mode === 'team') {
-        const blue = this.arenaRoster.filter((f) => f.team === g.player.team).map(stocks).join(' ');
-        const red = this.arenaRoster.filter((f) => f.team !== g.player.team).map(stocks).join(' ');
-        txt = 'TEAM BRAWL  BLUE ' + blue + '  vs  RED ' + red + '   ' + fmt(this.t);
+        const teamStocks = (team) => {
+          const squad = this.arenaRoster.filter((f) => f.team === team);
+          const remaining = squad.reduce((sum, f) => sum + Math.max(0, this.lives - Math.max(0, f.ringOuts - (this.arenaStocks.get(f) ?? f.ringOuts))), 0);
+          return remaining + '/' + (squad.length * this.lives);
+        };
+        txt = 'TEAM BRAWL  BLUE ' + teamStocks(0) + '  vs  RED ' + teamStocks(1) + '   ' + fmt(this.t);
       } else {
         const alive = this.arenaRoster.filter((f) => !f.arenaOut).length;
-        txt = 'BATTLE ROYALE  ' + alive + '/4 LEFT   YOU ' + stocks(g.player) + '   ' + fmt(this.t);
+        txt = 'BATTLE ROYALE  ' + alive + '/' + this.arenaRoster.length + ' LEFT   YOU ' + stocks(g.player) + '   ' + fmt(this.t);
       }
     } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;

@@ -8,11 +8,11 @@ import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex } from './gfx.js?v=12151645';
 import { CHARS, buildFigure } from './characters.js?v=12151648';
-import { MAPS, loadMap } from './maps.js?v=12151648';
+import { MAPS, loadMap } from './maps.js?v=12151649';
 import { updateSky, SKIES } from './sky.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { GAME_MODES, bestText } from './modes.js?v=12151648';
+import { GAME_MODES, bestText } from './modes.js?v=12151649';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -30,6 +30,7 @@ export class Lobby {
     this.hoverId = null; this.dirty = true;
     game.settings = game.settings || {};
     if (!['map', 'all', 'off'].includes(game.settings.guns)) game.settings.guns = 'map';
+    if (![4, 8, 12, 16, 24].includes(Number(game.settings.arenaPlayers))) game.settings.arenaPlayers = 8;
 
     // platform
     const floor = mesh(GEO.cyl, 0x2b2840, { parent: this.root }); floor.scale.set(14, 0.6, 14); floor.position.set(0, -0.3, 3);
@@ -97,7 +98,7 @@ export class Lobby {
       volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]],
       rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
-      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]] };
+      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], causeway: [[250, 180, 270], [0, 18, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
     for (const m of MAPS) {
       try {
@@ -196,15 +197,21 @@ export class Lobby {
       R.push({ id, x: ox, y: oy, w: ow, h: rowH });
     });
     {
-      const oy = rowTop + 3 * rowStep, hov = this.hoverId === 'opt:cpu', lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
-      card(x, ox, oy, ow, rowH, hov ? '#ffffff' : col, '#241a44', true);
-      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 14, oy + 6, 52, 22, 11); x.fill();
-      x.fillStyle = '#14081e'; x.font = '900 12px system-ui, sans-serif'; x.textAlign = 'center';
-      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 40, oy + 17); x.textAlign = 'left';
-      x.fillStyle = '#ffffff'; x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 78, oy + 16);
-      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif';
-      x.fillText({ easy: 'sparring partner', hard: 'strafes, dodges, leads shots', brutal: 'swats your shots back' }[lv], ox + 80, oy + 30, ow - 92);
-      R.push({ id: 'opt:cpu', x: ox, y: oy, w: ow, h: rowH });
+      const oy = rowTop + 3 * rowStep, lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
+      const cpuW = 182, countX = ox + 190, countW = ow - 190, count = [4, 8, 12, 16, 24].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
+      const cpuHover = this.hoverId === 'opt:cpu', countHover = this.hoverId === 'opt:arenaPlayers';
+      card(x, ox, oy, cpuW, rowH, cpuHover ? '#ffffff' : col, '#241a44', true);
+      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 10, oy + 6, 43, 22, 11); x.fill();
+      x.fillStyle = '#14081e'; x.font = '900 11px system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 31, oy + 17); x.textAlign = 'left';
+      x.fillStyle = '#ffffff'; x.font = '900 16px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 60, oy + 16);
+      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif';
+      x.fillText({ easy: 'sparring', hard: 'dodges + leads', brutal: 'swats shots' }[lv], ox + 62, oy + 30, cpuW - 70);
+      card(x, countX, oy, countW, rowH, countHover ? '#ffe14d' : '#3d3266', '#241a44', true);
+      x.fillStyle = '#ffffff'; x.font = '900 15px "Arial Black", Impact, sans-serif'; x.fillText('FIGHTERS: ' + count, countX + 10, oy + 16);
+      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif'; x.fillText('TEAM / ROYALE', countX + 12, oy + 30, countW - 20);
+      R.push({ id: 'opt:cpu', x: ox, y: oy, w: cpuW, h: rowH });
+      R.push({ id: 'opt:arenaPlayers', x: countX, y: oy, w: countW, h: rowH });
     }
     {
       const oy = rowTop + 4 * rowStep, hov = this.hoverId === 'opt:guns';
@@ -248,6 +255,7 @@ export class Lobby {
     if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
     if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'guns') { const opts = ['map', 'all', 'off']; S.guns = opts[(opts.indexOf(S.guns) + 1) % opts.length]; play('catch', null, 0.6); }
+    else if (kind === 'opt' && val === 'arenaPlayers') { const opts = [4, 8, 12, 16, 24], i = opts.indexOf(Number(S.arenaPlayers)); S.arenaPlayers = opts[(i + 1 + opts.length) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
     else if (kind === 'opt' && val === 'cpu') { setCpuLevel(CPU_ORDER[(CPU_ORDER.indexOf(getCpuLevel()) + 1) % CPU_ORDER.length]); play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'events') { S.events = S.events === false; play('catch', null, 0.6); }
