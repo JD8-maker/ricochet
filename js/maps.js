@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12151642';
-import * as P from './physics.js?v=12151642';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12151642';
-import { applySky } from './sky.js?v=12151642';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12151642';
+import * as THREE from '../vendor/three.module.min.js?v=12151643';
+import * as P from './physics.js?v=12151643';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12151643';
+import { applySky } from './sky.js?v=12151643';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12151643';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12151642';
+  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12151643';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },

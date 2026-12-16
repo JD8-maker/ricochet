@@ -10,17 +10,17 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12151642';
-import * as P from './physics.js?v=12151642';
-import { GEO, mesh, hex } from './gfx.js?v=12151642';
-import { fighters } from './combat.js?v=12151642';
-import { homingTargets, movers, ENV } from './world.js?v=12151642';
-import { impact } from './fx.js?v=12151642';
-import { play } from './sfx.js?v=12151642';
-import { raceCourse } from './maps.js?v=12151642';
-import { CHARS, buildFigure } from './characters.js?v=12151642';
-import { Siege } from './siege.js?v=12151642';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151642';
+import * as THREE from '../vendor/three.module.min.js?v=12151643';
+import * as P from './physics.js?v=12151643';
+import { GEO, mesh, hex } from './gfx.js?v=12151643';
+import { fighters } from './combat.js?v=12151643';
+import { homingTargets, movers, ENV } from './world.js?v=12151643';
+import { impact } from './fx.js?v=12151643';
+import { play } from './sfx.js?v=12151643';
+import { raceCourse } from './maps.js?v=12151643';
+import { CHARS, buildFigure } from './characters.js?v=12151643';
+import { Siege } from './siege.js?v=12151643';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151643';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
@@ -493,8 +493,9 @@ export class Modes {
       const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
       txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}`;
     } else if (this.mode === 'combo') {
-      const best = getBest('combo', this.map);
-      txt = `SCORE ${this.score}   COMBO x${Math.max(1, this.combo)}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
+      const best = getBest('combo', this.map), chain = g.now < this.comboUntil ? this.combo : 0;
+      const chainText = chain ? `CHAIN x${chain} · ${(this.comboUntil - g.now).toFixed(1)}s` : 'CHAIN READY';
+      txt = `SCORE ${this.score}   ${chainText}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
     } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       const L = this.lives, lives = (n) => '●'.repeat(Math.max(0, L - n)) + '○'.repeat(Math.min(L, n));
