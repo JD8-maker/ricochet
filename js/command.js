@@ -34,7 +34,7 @@ function segPointDist(a, b, p) {
 
 export const OPTIONS = [
   { id: 'aim', name: 'AIM', desc: 'laser + grip to send', color: 0xff66ff },
-  { id: 'return', name: 'RETURN', desc: 'back at the shooter', color: 0x33ccff },
+  { id: 'return', name: 'REFLECT', desc: 'tracks an opponent', color: 0x33ccff },
   { id: 'boost', name: 'BOOST', desc: '2x speed, +30% dmg', color: 0xffaa22 },
   { id: 'split', name: 'SPLIT', desc: '3-way fan', color: 0x66ff66 },
   { id: 'seeker', name: 'SEEKER', desc: 'hunts nearest enemy', color: 0xff4d4d },
@@ -112,7 +112,7 @@ export class Commander {
     const batch = Math.min(m.batchCount || 1, m.list.length - m.idx);
     x.fillText(batch > 1 ? `VOLLEY x${batch} · ${m.idx + 1}-${m.idx + batch}/${m.list.length}` : (m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1'), CW - 28, HEAD * s / 2 - 6);
     x.font = '700 14px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
-    x.fillText('LT+◀▶ volley · A return B seeker X boost Y split · RT pick', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
+    x.fillText('LT+◀▶ volley · A reflect B orbit X boost Y split · RT pick', CW - 28, HEAD * s / 2 + 20); x.textAlign = 'left';
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6, on = i === m.hi;
       x.fillStyle = on ? hex(o.color) : 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
@@ -206,7 +206,7 @@ export class Commander {
     if (ready && vr && m.trajectory) {
       const quick = [
         ['return', frame.jump],
-        ['seeker', frame.homing],
+        ['orbit', frame.homing],
         ['boost', frame.dash],
         ['split', frame.traj],
       ];
@@ -266,10 +266,21 @@ export class Commander {
     const say = (txt, s = 0.6) => impact(p.pos, opt.color, txt, s);
     if (id === 'aim') { this.queue(hand).push(p); say('AIM', 0.45); return; }
     if (id === 'return') {
-      const s = p.shooter;
-      if (s && s !== g.player && s.feet) { const t = s.feet().clone().setY(s.feet().y + s.height * 0.55); p.command(t, s, 26, g.player, g.now); }
-      else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 26, g.player, g.now); }
-      say('RETURN!'); play('swat', p.pos, 0.8);
+      // Prefer the original opponent, then fall back to the nearest live enemy.
+      let target = p.shooter && p.shooter !== g.player && p.shooter.team !== g.player.team && p.shooter.active !== false && !p.shooter.arenaOut ? p.shooter : null;
+      if (!target) {
+        let best = Infinity;
+        for (const f of fighters) {
+          if (f === g.player || f.team === g.player.team || f.active === false || f.arenaOut || !f.feet) continue;
+          const dist = f.feet().distanceToSquared(p.pos);
+          if (dist < best) { best = dist; target = f; }
+        }
+      }
+      if (target) {
+        const t = target.feet().clone().setY(target.feet().y + (target.height || 1.2) * 0.55);
+        p.command(t, target, 26, g.player, g.now);
+      } else { const t = new THREE.Vector3(); p.command(t, this.aim(o, d, t), 26, g.player, g.now); }
+      say('REFLECT!'); play('swat', p.pos, 0.8);
     } else if (id === 'boost') {
       const t = new THREE.Vector3(); const f = this.aim(o, d, t);
       p.charge = Math.min((p.cfg.maxCharge || 0) + 0.5, p.charge + 0.5);
