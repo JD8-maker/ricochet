@@ -352,7 +352,8 @@ export class Hand {
       }
       const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.9;
       if (sword ? gap > 0.22 : gap > 0.3 && !magnetHit) continue;
-      const mult = this.punchCharged ? (sword ? 1.6 : 2.5) : 1;
+      const charged = this.punchCharged;
+      const mult = charged ? (sword ? 1.85 : 2.5) : 1;
       const dir = _b.copy(this.vel).divideScalar(hs).add(_c.set(0, 0.35, 0)).normalize();
       const assistMul = magnetHit && gap > 0.3 ? 0.8 : 1;
       const damage = sword ? Math.min(6 + hs * 1.25, 16) : Math.min(3 + hs * 1.2, 12);
@@ -360,7 +361,14 @@ export class Hand {
         growth: sword ? 9 : 8, dir: dir.clone(),
         point: sword ? hp.clone().addScaledVector(bladeDir, 0.55) : hp.clone(), source: this.game.player });
       this.punchCharged = false; this.chargeT = 0; this.punchReady = this.now + (sword ? 0.48 : 0.35);
-      if (sword) impact(hp.clone().addScaledVector(bladeDir, 0.75), 0xd7e7f0, 'SLASH!', 0.8);
+      if (sword) {
+        const strike = hp.clone().addScaledVector(bladeDir, 0.75);
+        impact(strike, charged ? 0xffe17a : 0xd7e7f0, charged ? 'POWER SLASH!' : 'SLASH!', charged ? 1.1 : 0.8);
+        if (charged) {
+          this.game.player.vel.addScaledVector(bladeDir, 2.4);
+          this.game.player.addBoost(8);
+        }
+      }
       this.pulse(1, 100);
       this.game.overdrive.register('hit');
       return;

@@ -152,11 +152,17 @@ export class Dummy {
       if (now >= this.nextFire) {
         const n = this.shot;
         const picked = this.mapGun;
-        const cfg = picked === 'rocket' || picked === 'bomb' ? ROCKET :
-          picked === 'shotgun' || picked === 'bouncer' || picked === 'vortex' ? ORB :
-          L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
-        this.fire(now, cfg === ORB, L.lead, cfg);
-        this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
+        if (picked === 'clasher') {
+          const desired = Math.min(18, 8 + flat * 0.35), toward = this.vel.dot(dir);
+          if (toward < desired) this.vel.addScaledVector(dir, desired - toward);
+          this.nextFire = now + 2.4;
+        } else {
+          const cfg = picked === 'rocket' || picked === 'bomb' ? ROCKET :
+            picked === 'shotgun' || picked === 'bouncer' || picked === 'vortex' ? ORB :
+            L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
+          this.fire(now, cfg === ORB, L.lead, cfg);
+          this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
+        }
       }
     }
   }
@@ -231,7 +237,11 @@ export class Dummy {
 
     const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
     const txt = this.teamName ? `${this.teamName} ${Math.round(this.damage)}%${gunTag}` : `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;
-    if (txt !== this.lastLabel) { setSpriteText(this.label, txt, this.damage > 100 ? '#ff6655' : '#ffffff', 0.22); this.lastLabel = txt; }
+    if (txt !== this.lastLabel) {
+      const teamTint = this.teamName?.startsWith('BLUE') ? '#55dcff' : this.teamName?.startsWith('RED') ? '#ff8294' : '#ffffff';
+      setSpriteText(this.label, txt, this.teamName ? teamTint : this.damage > 100 ? '#ff6655' : '#ffffff', 0.22);
+      this.lastLabel = txt;
+    }
 
     if (cpu) { this.think(dt, now); return; }
     if (this.mode === 0) { setColor(this.body, 0xff7333); return; }

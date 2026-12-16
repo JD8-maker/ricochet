@@ -8,6 +8,7 @@
 //   7 BOOMERANG - spinning disc that curves out, slices through everything, and flies back to you
 //   8 VORTEX  - a black hole grenade: drags enemies/props/bullets in for 2.6 s, then bursts
 //   9 BOMB    - lobbed, bouncy, 2.2 s fuse, giant blast: wrecks tower blocks. Drop one at your feet = BOMB JUMP
+//  10 CLASHER- non-damaging lock-on burst that closes distance for a melee follow-up
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
@@ -31,8 +32,9 @@ export const WEAPONS = {
   boomerang: { name: 'BOOMERANG', ammo: 2, regen: 3.0, cooldown: 0.35, color: 0xffd23a, recoil: [3, 5] },
   vortex:    { name: 'VORTEX',    ammo: 2, regen: 4.5, cooldown: 1.0,  color: 0xa04dff, recoil: [7, 12] },
   bomb:      { name: 'BOMB',      ammo: 3, regen: 1.8, cooldown: 0.45, color: 0xff2e63, recoil: [1.5, 3] },
+  clasher:   { name: 'CLASHER',   ammo: 3, regen: 3.0, cooldown: 0.9, color: 0x55dcff },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher'];
 const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -86,6 +88,11 @@ function gunModel(id, parent) {
     add(GEO.cyl, 0x8a7a6a, 0.03, 0.08, 0.03, 0, 0.16, -0.08);
     const sp = add(GEO.sphere, 0xffb03a, 0.04, 0.04, 0.04, 0, 0.21, -0.08); sp.userData.spin = true;
     add(GEO.ring, W.color, 0.18, 0.18, 0.18, 0, 0.05, -0.08, Math.PI / 2);
+  } else if (id === 'clasher') {
+    add(GEO.box, 0x243747, 0.09, 0.11, 0.22, 0, 0.02, -0.02);
+    add(GEO.cyl, 0x5b6475, 0.07, 0.17, 0.07, 0, 0.04, -0.15, Math.PI / 2);
+    const ring = add(GEO.ring, W.color, 0.17, 0.17, 0.17, 0, 0.07, -0.17, Math.PI / 2);
+    ring.userData.spin = true;
   } else {
     add(GEO.box, 0x333344, 0.06, 0.08, 0.16, 0, 0.01, -0.02);
     add(GEO.cyl, W.color, 0.06, 0.12, 0.06, 0, 0.04, -0.15, Math.PI / 2);
@@ -244,9 +251,44 @@ export class Weapons {
       const p = shoot(BOMB, d.clone().add(new THREE.Vector3(0, d.y < -0.5 ? 0 : 0.22, 0)).normalize());
       p.vel.y -= Math.min(0, inherit.y);
       play('whoosh', pos, 0.6); this.hand.pulse(0.5, 60);
+    } else if (id === 'clasher') {
+      this.fireClasher(pl, pos, d);
     }
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');
+  }
+
+  fireClasher(pl, origin, aim) {
+    const maxRange = 26, cone = THREE.MathUtils.degToRad(32);
+    let target = null, targetPoint = null, best = Infinity;
+    for (const f of fighters) {
+      if (!f || f === pl || f.team === pl.team || f.dead || f.active === false || f.arenaOut || !f.feet) continue;
+      const point = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.55);
+      const to = point.clone().sub(origin), dist = to.length();
+      if (dist < 4.5 || dist > maxRange) continue;
+      const angle = aim.angleTo(to);
+      if (angle > cone) continue;
+      const blocked = P.raycast(origin, to.clone().divideScalar(dist), dist - 0.9,
+        (c) => c.tags.body !== f && !c.tags.projectile, 0.35);
+      if (blocked) continue;
+      const score = angle / cone + dist / maxRange * 0.3;
+      if (score < best) { best = score; target = f; targetPoint = point; }
+    }
+    if (!target) {
+      impact(origin.clone().addScaledVector(aim, 3), WEAPONS.clasher.color, 'NO LOCK', 0.55);
+      play('block', origin, 0.45); this.hand.pulse(0.25, 35); return;
+    }
+    const to = targetPoint.sub(pl.center(new THREE.Vector3()));
+    const dist = to.length(); to.normalize();
+    // Change only the toward-target component so the approach keeps its lateral momentum.
+    const desired = Math.min(22, 9 + dist * 0.5);
+    const towardSpeed = pl.vel.dot(to);
+    if (towardSpeed < desired) pl.vel.addScaledVector(to, desired - towardSpeed);
+    if (pl.state === 'ground' || pl.state === 'slide' || pl.state === 'wall') {
+      pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true;
+    }
+    impact(targetPoint, WEAPONS.clasher.color, 'CLOSING!', 0.8);
+    play('whoosh', origin, 0.7); this.hand.pulse(0.8, 90);
   }
 
   // ---- grapple

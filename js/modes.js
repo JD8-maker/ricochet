@@ -19,10 +19,10 @@ import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 import { raceCourse } from './maps.js?v=12151650';
 import { CHARS, buildFigure } from './characters.js?v=12151650';
-import { Dummy } from './dummy.js?v=12151650';
-import { Siege } from './siege.js?v=12151650';
+import { Dummy } from './dummy.js?v=12161620';
+import { Siege } from './siege.js?v=12161620';
 import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151650';
-import { SLOTS, WEAPONS } from './weapons.js?v=12151650';
+import { SLOTS, WEAPONS } from './weapons.js?v=12161620';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
@@ -62,6 +62,11 @@ export class Modes {
     this.stex = new THREE.CanvasTexture(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
     this.status = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.061), new THREE.MeshBasicMaterial({ map: this.stex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
     this.status.renderOrder = 1000; this.status.position.set(0, 0.2, -0.85); this.status.visible = false; camera.add(this.status);
+    this.rc = document.createElement('canvas'); this.rc.width = 1024; this.rc.height = 160;
+    this.rtex = new THREE.CanvasTexture(this.rc); this.rtex.colorSpace = THREE.SRGBColorSpace;
+    this.radar = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.112), new THREE.MeshBasicMaterial({ map: this.rtex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
+    this.radar.renderOrder = 999; this.radar.position.set(0, 0.11, -0.86); this.radar.visible = false; camera.add(this.radar);
+    this.radarAt = 0;
     // banner
     this.bc = document.createElement('canvas'); this.bc.width = 1024; this.bc.height = 320;
     this.btex = new THREE.CanvasTexture(this.bc); this.btex.colorSpace = THREE.SRGBColorSpace;
@@ -148,6 +153,13 @@ export class Modes {
         f.teamName = slot.name; f.target = g.player; f.setMode(4); f.lastLabel = '';
         if (!fighters.includes(f)) fighters.push(f);
       }
+      const color = slot.team === 0 ? 0x35d9ff : 0xff526c;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.48, 0.62, 32),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
+      );
+      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; ring.renderOrder = 3;
+      f.root.add(ring); f.teamRing = ring;
       return f;
     });
     this.arenaStocks = new Map(this.arenaRoster.map((f) => [f, f.ringOuts]));
@@ -196,6 +208,9 @@ export class Modes {
     for (const p of this.gunPickups) { if (p.label && p.label.material) { if (p.label.material.map) p.label.material.map.dispose(); p.label.material.dispose(); } }
     if (this.hill && this.hill.label && this.hill.label.material) { if (this.hill.label.material.map) this.hill.label.material.map.dispose(); this.hill.label.material.dispose(); }
     for (const t of this.targets) { const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1); const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1); }
+    for (const f of this.arenaRoster || []) if (f.teamRing) {
+      f.root.remove(f.teamRing); f.teamRing.geometry.dispose(); f.teamRing.material.dispose(); f.teamRing = null;
+    }
     this.siege.stop();
     for (const cpu of this.extraDummies || []) { cpu.active = false; cpu.arenaOut = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); cpu.vel.set(0, 0, 0); cpu.teamName = ''; const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); } this.game.dummy.teamName = '';
     if (this.game.player) { this.game.player.arenaOut = false; this.game.player.active = true; this.game.player.root.visible = true; if (!fighters.includes(this.game.player)) fighters.push(this.game.player); }
@@ -203,7 +218,7 @@ export class Modes {
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
     this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0; this.hill = null; this.hillScore = [0, 0];
-    this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
+    this.arrow.visible = false; this.status.visible = false; this.radar.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
     if (this.swordRestoreChar) {
@@ -557,6 +572,7 @@ export class Modes {
     const g = this.game;
     if (this.banner.visible && now > this.bannerUntil) this.banner.visible = false;
     this.tickGunPickups(dt, now);
+    this.drawRadar(now);
     if (this.phase === 'idle' || this.mode === 'free') return;
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.cd); this.cd -= dt; const after = Math.ceil(this.cd);
@@ -715,6 +731,59 @@ export class Modes {
     if (sub) { x.font = '900 52px "Arial Black", Impact, sans-serif'; x.lineWidth = 12; x.strokeText(sub, 512, 268); x.fillStyle = '#ffffff'; x.fillText(sub, 512, 268); }
     this.btex.needsUpdate = true;
     this.banner.visible = true; this.bannerUntil = this.game.now + secs;
+  }
+
+  drawRadar(now) {
+    const g = this.game, player = g.player;
+    let roster = this.isArena ? (this.arenaRoster || []) : [g.dummy, ...(this.extraDummies || [])];
+    roster = roster.filter((f) => f && f !== player && f.mode === 4 && f.active !== false && !f.arenaOut && f.root?.visible && f.pos);
+    if (!roster.length) { this.radar.visible = false; return; }
+    const wasHidden = !this.radar.visible;
+    this.radar.visible = true;
+    if (!wasHidden && now < this.radarAt) return;
+    this.radarAt = now + 0.1;
+    const facing = this.camera.getWorldDirection(new THREE.Vector3());
+    const yaw = Math.atan2(facing.x, -facing.z);
+    const points = roster.map((f) => {
+      const dx = f.pos.x - player.pos.x, dz = f.pos.z - player.pos.z;
+      let angle = Math.atan2(dx, -dz) - yaw;
+      while (angle > Math.PI) angle -= Math.PI * 2;
+      while (angle < -Math.PI) angle += Math.PI * 2;
+      return { f, angle, dist: Math.hypot(dx, dz), ally: this.mode === 'team' && f.team === player.team };
+    }).sort((a, b) => a.dist - b.dist);
+    const x = this.rc.getContext('2d');
+    x.clearRect(0, 0, 1024, 160);
+    x.fillStyle = 'rgba(18,10,34,0.78)'; x.beginPath(); x.roundRect(4, 4, 1016, 152, 24); x.fill();
+    x.font = '900 19px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#b8a8e8'; x.fillText('FACING', 512, 31);
+    x.strokeStyle = 'rgba(220,210,255,0.42)'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, 82); x.lineTo(944, 82); x.stroke();
+    for (let i = 0; i <= 8; i++) {
+      const tx = 80 + i * 108;
+      x.strokeStyle = i === 4 ? '#ffffff' : 'rgba(220,210,255,0.34)';
+      x.lineWidth = i === 4 ? 4 : 2; x.beginPath(); x.moveTo(tx, i === 4 ? 55 : 69); x.lineTo(tx, 94); x.stroke();
+    }
+    const rivalColor = '#ff536c', allyColor = '#55dcff', stacks = [];
+    points.forEach((p, i) => {
+      const px = 512 + p.angle / Math.PI * 420;
+      const stack = stacks.filter((q) => Math.abs(q.x - px) < 18 && q.ally === p.ally).length;
+      stacks.push({ x: px, ally: p.ally });
+      const py = 73 - (stack % 3) * 14;
+      x.fillStyle = p.ally ? allyColor : rivalColor;
+      x.beginPath(); x.arc(px, py, i < 2 ? 9 : 6, 0, Math.PI * 2); x.fill();
+      if (i < 2) {
+        const tag = p.ally ? (p.f.teamName || 'ALLY') : (p.f.teamName || 'RIVAL');
+        x.font = '800 15px system-ui, sans-serif'; x.fillStyle = p.ally ? allyColor : '#ff9aaa';
+        x.fillText(tag, px, py - 16);
+      }
+    });
+    const ally = points.find((p) => p.ally), rival = points.find((p) => !p.ally);
+    x.fillStyle = allyColor; x.font = '800 18px system-ui, sans-serif'; x.textAlign = 'left';
+    x.fillText(ally ? 'ALLY ' + (ally.f.teamName || '') + ' · ' + Math.round(ally.dist) + 'm' : 'CYAN = TEAMMATE', 20, 132, 440);
+    x.fillStyle = '#ff8294'; x.textAlign = 'right';
+    x.fillText(rival ? 'RIVAL ' + (rival.f.teamName || '') + ' · ' + Math.round(rival.dist) + 'm' : 'RED = RIVAL', 1004, 132, 440);
+    x.textAlign = 'center'; x.fillStyle = '#ffffff';
+    x.font = '900 23px system-ui, sans-serif'; x.beginPath(); x.moveTo(512, 47); x.lineTo(500, 64); x.lineTo(524, 64); x.closePath(); x.fill();
+    this.rtex.needsUpdate = true;
   }
 
   drawStatus() {
