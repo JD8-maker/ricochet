@@ -24,6 +24,7 @@ export class InputFrame {
     this.left = new HandInput(); this.right = new HandInput();
     this.move = new THREE.Vector2(); this.turnAxis = 0; this.turnDegrees = 0; this.sprint = false;
     this.jump = new Button(); this.dash = new Button(); this.homing = new Button(); this.slide = new Button();
+    this.aButton = new Button(); this.xButton = new Button(); this.yButton = new Button();
     this.debug = new Button(); this.dummy = new Button();
     this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button();
     this.armShot = new Button(); this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); this.traj = new Button(); // filled from arm gestures in VR, keys on desktop
@@ -67,7 +68,8 @@ export class XRInput {
     f.flipBtn = false;
     f.sprint = stick;
     f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); f.dash.set(b(lg, 4) || stick); f.slide.set(b(rg, 3));
-    // Y: tap = cycle dummy mode, hold 0.8s = toggle debug HUD
+    f.aButton.set(b(rg, 4)); f.xButton.set(b(lg, 4));
+    // Y tap opens trajectory control; holding Y opens the pause menu.
     const y = b(lg, 5);
     let tap = false, long = false;
     if (y) { this.yHeldTime += dt; if (this.yHeldTime > 0.8 && !this.yLong) { this.yLong = true; long = true; } }
@@ -76,7 +78,7 @@ export class XRInput {
     let spare = false;
     for (const g of [lg, rg]) if (g) for (let i = 6; i < g.buttons.length; i++) if (g.buttons[i] && g.buttons[i].pressed) spare = true;
     if (lg && b(lg, 2)) spare = true;
-    f.traj.set(tap); f.dummy.set(false); f.menu.set(long || spare); f.debug.set(false); // Y hold / ≡ = pause menu
+    f.traj.set(tap); f.yButton.set(tap); f.dummy.set(false); f.menu.set(long || spare); f.debug.set(false); // Y hold / ≡ = pause menu
   }
 
   pose(entry, h) {
@@ -124,7 +126,7 @@ export class DesktopInput {
     f.move.set((this.k('KeyD') ? 1 : 0) - (this.k('KeyA') ? 1 : 0), (this.k('KeyW') ? 1 : 0) - (this.k('KeyS') ? 1 : 0));
     if (f.move.length() > 1) f.move.normalize();
     f.sprint = this.k('ShiftLeft') || this.k('ShiftRight');
-    f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ'));
+    f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ')); f.aButton.set(false); f.xButton.set(false); f.yButton.set(false);
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
     f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(false); f.traj.set(this.k('KeyZ')); f.armShot.set(this.k('KeyH')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
     f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;

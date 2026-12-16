@@ -80,6 +80,7 @@ export class Dummy {
 
   think(dt, now) {
     const pos = this.root.position, ch = this.char, L = CPU_LEVELS[cpuLevel];
+    const shooterMode = globalThis.RICOCHET?.modes?.mode === 'shootout';
     const huntingGun = this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
     const tp = huntingGun ? this.gunTarget.obj.position : this.target.pos;
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
@@ -103,14 +104,14 @@ export class Dummy {
     if (L.dodge || L.swat) this.react(now, L);
     if (this.grounded) {
       this.jumpsLeft = ch.jumps; this.lastGround.copy(pos);
-      let want = flat > 1.3 ? 1 : 0;
+      let want = shooterMode && !huntingGun ? (flat > 10 ? 1 : flat < 5 ? -1 : 0) : flat > 1.3 ? 1 : 0;
       if (this.targetOff && flat < 9) want = 0;                // you're off the edge: hold the ledge and shoot you down
       if (want && this.edgeAhead) {
         // gap ahead: jump it if the player is across and reachable, else hold the edge
         if (flat < 14 && tp.y > pos.y - 3 && !this.targetOff) this.jump(dir); else want = 0;
       } else if (tp.y > pos.y + 2.5 && flat < 6 && Math.random() < dt * (2 + L.lunge * 2)) this.jump(dir);  // chase upward
       // LUNGE: a burst dash straight into punch range
-      if (L.lunge && want && !this.edgeAhead && flat > 2.6 && flat < 7.5 && now > (this.lungeT || 0) && Math.random() < dt * L.lunge * 1.5) {
+      if (!shooterMode && L.lunge && want && !this.edgeAhead && flat > 2.6 && flat < 7.5 && now > (this.lungeT || 0) && Math.random() < dt * L.lunge * 1.5) {
         this.lungeT = now + 1.4;
         this.vel.x = dir.x * 17 * ch.speed; this.vel.z = dir.z * 17 * ch.speed; this.vel.y = 3.5;
         play('whoosh', pos, 0.5);
@@ -134,7 +135,7 @@ export class Dummy {
       if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
     }
     // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
-    if (!huntingGun) {
+    if (!huntingGun && !shooterMode) {
       const d3 = pos.distanceTo(tp), sword = ch.special === 'sword', reach = L.reach + (sword ? 0.65 : 0);
       if (!this.windup && d3 < reach && now > this.nextPunch) { this.windup = now + L.wind; }
       if (this.windup && now >= this.windup) {
@@ -147,7 +148,7 @@ export class Dummy {
     }
     if (this.fig) this.fig.scale.setScalar(this.windup ? 1.12 : 1.05);
     // CPU ranged attacks follow the same lobby weapon rule as the player.
-    if (!huntingGun && this.canShoot() && flat > (L.lead ? 4 : 6)) {
+    if (!huntingGun && this.canShoot() && flat > (shooterMode ? 2.5 : L.lead ? 4 : 6)) {
       if (!this.nextFire) this.nextFire = now + Math.min(1.5, L.fire);
       if (now >= this.nextFire) {
         const n = this.shot;
@@ -236,10 +237,12 @@ export class Dummy {
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
     const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
-    const txt = this.teamName ? `${this.teamName} ${Math.round(this.damage)}%${gunTag}` : `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;
+    const shootout = this.mode === CPU && globalThis.RICOCHET?.modes?.mode === 'shootout';
+    const damageLabel = shootout ? `HP ${Math.ceil(this.health ?? 100)}` : `${Math.round(this.damage)}%`;
+    const txt = this.teamName ? `${this.teamName} ${damageLabel}${gunTag}` : `${damageLabel}  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;
     if (txt !== this.lastLabel) {
       const teamTint = this.teamName?.startsWith('BLUE') ? '#55dcff' : this.teamName?.startsWith('RED') ? '#ff8294' : '#ffffff';
-      setSpriteText(this.label, txt, this.teamName ? teamTint : this.damage > 100 ? '#ff6655' : '#ffffff', 0.22);
+      setSpriteText(this.label, txt, this.teamName ? teamTint : shootout && this.health < 35 ? '#ff6655' : this.damage > 100 ? '#ff6655' : '#ffffff', 0.22);
       this.lastLabel = txt;
     }
 

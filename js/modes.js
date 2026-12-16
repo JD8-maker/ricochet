@@ -1,4 +1,5 @@
 // Game modes (picked on the menu screen):
+//   SHOOTOUT     - default gunfight: health, reduced launch, respawns, first to ten eliminations
 //   FREE PLAY    - the sandbox: practice dummy (tap Y to cycle its behaviour, incl. the CPU fighter)
 //   STOCK BRAWL  - you vs a CPU fighter (random character), 3 lives each. Ring them out 3 times.
 //   TARGET SMASH - targets are scattered across the map. Break them all (shoot, punch, arm shot, homing,
@@ -13,18 +14,19 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex, textSprite } from './gfx.js?v=12151645';
-import { fighters } from './combat.js?v=12151650';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12151650';
 import { homingTargets, movers, ENV } from './world.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 import { raceCourse } from './maps.js?v=12151650';
 import { CHARS, buildFigure } from './characters.js?v=12151650';
-import { Dummy } from './dummy.js?v=12161621';
+import { Dummy } from './dummy.js?v=12161622';
 import { Siege } from './siege.js?v=12161620';
 import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151650';
 import { SLOTS, WEAPONS } from './weapons.js?v=12161620';
 
 export const GAME_MODES = [
+  { id: 'shootout', name: 'SHOOTOUT', desc: 'first to 10 eliminations · respawn · gun pickups' },
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
   { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · balanced teams · three stocks each' },
@@ -57,6 +59,17 @@ export class Modes {
     this.game = game; this.scene = scene; this.camera = camera;
     this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.objs = []; this.targets = []; this.rings = []; this.gunPickups = [];
+    this.shooterHitHook = (f, h, kb) => {
+      if (this.mode !== 'shootout' || kb <= 0 || !f.vel) return;
+      const dir = h.dir && h.dir.lengthSq() > 1e-6 ? h.dir.clone().normalize() : new THREE.Vector3(0, 1, 0);
+      dir.y = Math.max(dir.y, 0.25); dir.normalize();
+      const appliedAlongHit = Math.max(0, f.vel.dot(dir));
+      if (appliedAlongHit > 0) f.vel.addScaledVector(dir, -appliedAlongHit * 0.7);
+      const now = this.game.now || 0;
+      if (f.t) f.t.hitstunUntil = Math.min(f.t.hitstunUntil || now, now + 0.1);
+      else if (f.stunT > now) f.stunT = now + 0.1;
+    };
+    hitHooks.push(this.shooterHitHook);
     // head-locked status line
     this.sc = document.createElement('canvas'); this.sc.width = 1024; this.sc.height = 112;
     this.stex = new THREE.CanvasTexture(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
@@ -84,7 +97,7 @@ export class Modes {
   }
 
   get dummyActive() { return this.mode === 'free' || this.isBrawl || this.isArena || this.mode === 'hill'; }
-  get isBrawl() { return this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
+  get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
   get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
   get lives() { return this.mode === 'sudden' || this.mode === 'sword' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
@@ -94,10 +107,11 @@ export class Modes {
   start(mode, mapId) {
     this.stop();
     const g = this.game, d = g.dummy;
-    this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' ? 'live' : 'countdown'; this.cd = 2.4;
+    this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' || mode === 'shootout' ? 'live' : 'countdown'; this.cd = 2.4;
     const bladeChar = mode === 'sword' ? CHARS.find((c) => c.special === 'sword') : null;
     if (bladeChar) { this.swordRestoreChar = g.player.char; g.pickCharacter(bladeChar); }
-    this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts;
+    this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts; this.lastPK = 0; this.lastCK = 0;
+    if (mode === 'shootout') { g.player.health = 100; d.health = 100; g.player.damage = 0; d.damage = 0; }
     this.lastStandKO = 0; this.stormT = 0; this.score = 0; this.combo = 0; this.comboUntil = 0; this.targetRespawns = []; this.hillScore = [0, 0];
     if (this.isArena) this.setupArena(mode);
     else if (this.isBrawl) { d.setMode(4, bladeChar); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
@@ -119,7 +133,8 @@ export class Modes {
     if (mode === 'race') this.spawnRace();
     if (this.isSiege) this.siege.start((GAME_MODES.find((m) => m.id === mode) || {}).teams || 4);
     this.status.visible = mode !== 'free';
-    if (mode !== 'free') this.say('3', '#ffe14d', 0.8);
+    if (mode === 'shootout') this.say('GO!', '#4dff66', 0.8, 'FIRST TO 10 · FIND A GUN');
+    else if (mode !== 'free') this.say('3', '#ffe14d', 0.8);
   }
 
 
@@ -663,8 +678,43 @@ export class Modes {
     if (this.t >= 60) this.finishLastStand();
   }
 
+  respawnShooter(f, now) {
+    const g = this.game;
+    f.root.position.copy(f.spawn); f.vel.set(0, 0, 0); f.damage = 0; f.health = 100;
+    if (f === g.player) {
+      f.rig.position.set(0, 0, 0); f.rig.rotation.set(0, 0, 0); f.state = 'air';
+      f.platformVel.set(0, 0, 0); f.rail = null; f.homingTarget = null; f.surfing = false; f.wasSurfing = false; f.gliding = false;
+      f.refill(); f.boost = 100; f.boosting = false; f.t.hitstunUntil = now; f.t.dashReady = now + 0.35; f.t.homingReady = now + 1;
+    } else {
+      f.stunT = now; f.windup = 0; f.nextPunch = now + 0.6; f.nextFire = now + 1;
+      f.jumpsLeft = f.char ? f.char.jumps : 1; f.root.visible = true;
+    }
+    impact(f.center(new THREE.Vector3()).add(new THREE.Vector3(0, 0.6, 0)), 0x4dffd2, 'RESPAWN', 0.65);
+  }
+
   tickBrawl(now) {
-    const g = this.game, pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
+    const g = this.game;
+    if (this.mode === 'shootout') {
+      const resolveHitPoints = (f) => {
+        if (f.damage > 0) { f.health = Math.max(0, (f.health ?? 100) - f.damage * 2); f.damage = 0; }
+        if (f.health <= 0) ringOut(f);
+      };
+      resolveHitPoints(g.player); resolveHitPoints(g.dummy);
+      const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
+      if (pk > this.lastPK) this.respawnShooter(g.player, now);
+      if (ck > this.lastCK) this.respawnShooter(g.dummy, now);
+      const changed = pk !== this.lastPK || ck !== this.lastCK;
+      this.lastPK = pk; this.lastCK = ck;
+      if (changed && this.phase === 'live') this.say(`SCORE  ${ck} — ${pk}`, '#ffe17a', 1.1, 'YOU — CPU');
+      if (this.phase === 'live' && (pk >= 10 || ck >= 10)) {
+        const draw = pk >= 10 && ck >= 10, won = ck >= 10 && pk < 10;
+        this.phase = 'done'; this.doneAt = now + 4.5;
+        this.say(draw ? 'DRAW!' : won ? 'YOU WIN!' : 'CPU WINS', draw || won ? '#4dff66' : '#ff4d4d', 4.4, `FINAL SCORE  ${ck} — ${pk}`);
+        play(draw || won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.2);
+      }
+      return;
+    }
+    const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
     if (pk !== this.lastPK || ck !== this.lastCK) {
       if (this.lastPK !== undefined && this.phase === 'live') {
         if (pk > this.lastPK) this.say(pk >= this.lives ? 'YOU GOT WRECKED' : `YOU'RE OUT · ${this.lives - pk} LEFT`, '#ff4d4d', 1.6);
@@ -809,7 +859,10 @@ export class Modes {
   drawStatus() {
     const g = this.game;
     let txt = '';
-    if (this.mode === 'laststand') {
+    if (this.mode === 'shootout') {
+      const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
+      txt = `SHOOTOUT  ${ck} — ${pk} YOU—CPU · YOU ${Math.ceil(g.player.health ?? 100)} HP · CPU ${Math.ceil(g.dummy.health ?? 100)} HP · FIRST TO 10`;
+    } else if (this.mode === 'laststand') {
       const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
       txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}`;
     } else if (this.mode === 'combo') {
