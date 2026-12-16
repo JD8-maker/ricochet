@@ -43,7 +43,6 @@ export class XRInput {
       grip.addEventListener('connected', (e) => { entry.source = e.data; this.hands[e.data.handedness] = entry; });
       grip.addEventListener('disconnected', () => { if (entry.source) this.hands[entry.source.handedness] = null; entry.source = null; });
     }
-    this.sprintLatched = false; this.lastStick = false;
     this.yHeldTime = 0; this.yLong = false;
   }
   get active() { return this.renderer.xr.isPresenting; }
@@ -65,12 +64,9 @@ export class XRInput {
     const ry = ax(rg, 3), vert = Math.abs(ry) > 0.75 && Math.abs(rx) < 0.45;
     f.weaponNext.set(vert && ry < 0); f.weaponPrev.set(vert && ry > 0); f.weaponSlot = -1;
     const stick = b(lg, 3);
-    f.flipBtn = stick && !this.lastStick; // in the air, left-stick click = flip (backup for the arm gesture)
-    if (stick && !this.lastStick) this.sprintLatched = !this.sprintLatched;
-    this.lastStick = stick;
-    if (f.move.lengthSq() < 0.04) this.sprintLatched = false;
-    f.sprint = this.sprintLatched;
-    f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); f.dash.set(b(lg, 4)); f.slide.set(b(rg, 3));
+    f.flipBtn = false;
+    f.sprint = stick;
+    f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); f.dash.set(b(lg, 4) || stick); f.slide.set(b(rg, 3));
     // Y: tap = cycle dummy mode, hold 0.8s = toggle debug HUD
     const y = b(lg, 5);
     let tap = false, long = false;
@@ -101,7 +97,7 @@ export class XRInput {
 export class DesktopInput {
   constructor(canvas) {
     this.keys = new Set(); this.mouse = { l: false, r: false, dx: 0, dy: 0 };
-    this.pitch = 0; this.punchT = 1; this.wheel = 0; this.digitHeld = [false, false, false, false, false];
+    this.pitch = 0; this.punchT = 1; this.wheel = 0; this.digitHeld = Array(10).fill(false);
     addEventListener('wheel', (e) => { this.wheel = Math.sign(e.deltaY); }, { passive: true });
     this.locked = false;
     addEventListener('keydown', (e) => { this.keys.add(e.code); if (e.code === 'Tab') e.preventDefault(); if (e.code === 'KeyF') this.punchT = 0; });
@@ -133,7 +129,9 @@ export class DesktopInput {
     f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(false); f.traj.set(this.k('KeyZ')); f.armShot.set(this.k('KeyH')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
     f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;
     f.weaponSlot = -1; for (let i = 0; i < 9; i++) if (this.k('Digit' + (i + 1)) && !this.digitHeld[i]) f.weaponSlot = i;
+    if (this.k('Digit0') && !this.digitHeld[9]) f.weaponSlot = 9;
     for (let i = 0; i < 9; i++) this.digitHeld[i] = this.k('Digit' + (i + 1));
+    this.digitHeld[9] = this.k('Digit0');
 
     this.punchT = Math.min(1, this.punchT + dt / 0.18);
     const ext = Math.sin(this.punchT * Math.PI) * 0.45;

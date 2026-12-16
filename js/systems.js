@@ -1,5 +1,5 @@
 // Overdrive meter, homing lock-on, blaster.
-import { recoil } from './weapons.js?v=12151650';
+import { recoil } from './weapons.js?v=12161620';
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh } from './gfx.js?v=12151645';
@@ -62,28 +62,34 @@ export class Homing {
       player.onEvent('surfstrike'); return;
     }
     if (pressed && this.candidate && now >= this.ready && player.beginHoming(this.candidate)) {
-      this.last = this.candidate; this.lastTime = now; this.ready = now + 0.15;
+      this.last = this.candidate; this.lastTime = now; this.ready = now + 0.95;
     }
   }
   find(head, hp, player, now) {
-    // COMBO LOCK: anyone you just hit is the homing target, wherever they are (within 40 m). Shoot -> B -> punch.
+    // Combo lock still closes distance, but leaves sword-range exchanges to melee.
     const tnow = performance.now() / 1000;
+    const pt = new THREE.Vector3();
     for (const t of homingTargets) {
       const f = t.ref;
-      if (t.kind === 'opponent' && !t.dead && f && f.comboUntil > tnow && f.comboBy && f.comboBy.team === player.team && f.team !== player.team) {
-        const pt = t.point(new THREE.Vector3()); if (pt.distanceTo(hp) < 40) return t;
+      if (t.kind !== 'opponent' || t.dead || !f || f.arenaOut || f.team === player.team) continue;
+      if (t === this.last && now - this.lastTime < 1.05) continue;
+      if (f.comboUntil > tnow && f.comboBy && f.comboBy.team === player.team) {
+        const d = t.point(pt).distanceTo(hp);
+        if (d >= 4.5 && d < 40) return t;
       }
     }
     const fwd = head.getWorldDirection(new THREE.Vector3());
     const maxAng = THREE.MathUtils.degToRad(28);
     let best = null, bestScore = Infinity;
-    const pt = new THREE.Vector3(), to = new THREE.Vector3();
+    const to = new THREE.Vector3();
     for (const t of homingTargets) {
       if (t.dead || t.owner === player || (player.board && t.ref === player.board && player.surfing)) continue;
-      if (t === this.last && now - this.lastTime < 0.6) continue;
+      if (t.kind === 'opponent' && (!t.ref || t.ref.arenaOut || t.ref.team === player.team)) continue;
+      if (t === this.last && now - this.lastTime < 1.05) continue;
       t.point(pt); to.subVectors(pt, hp);
       const d = to.length();
-      if (d < 1.5 || d > t.range) continue;
+      const minDistance = t.kind === 'opponent' ? 4.5 : 1.5;
+      if (d < minDistance || d > t.range) continue;
       const ang = fwd.angleTo(to);
       if (ang > maxAng) continue;
       const score = ang / maxAng + (d / t.range) * 0.6;

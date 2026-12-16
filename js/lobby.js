@@ -3,7 +3,7 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12151650';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12161620';
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex } from './gfx.js?v=12151645';
@@ -12,7 +12,7 @@ import { MAPS, loadMap } from './maps.js?v=12151650';
 import { updateSky, SKIES } from './sky.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { GAME_MODES, bestText } from './modes.js?v=12151650';
+import { GAME_MODES, bestText } from './modes.js?v=12161620';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -26,7 +26,7 @@ export class Lobby {
     this.game = game; this.scene = scene;
     this.root = new THREE.Group(); this.root.position.copy(ORIGIN); scene.add(this.root);
     this.spawn = new THREE.Vector3(0, LOBBY_Y + 0.1, 3.5);
-    this.charId = game.player.char.id; this.mapId = 'park';
+    this.charId = game.player.char.id; this.mapId = 'park'; this.mapPage = 0;
     this.hoverId = null; this.dirty = true;
     game.settings = game.settings || {};
     if (!['map', 'all', 'off'].includes(game.settings.guns)) game.settings.guns = 'map';
@@ -119,126 +119,163 @@ export class Lobby {
     const x = this.ctx, R = [];
     const S = this.game.settings;
     x.clearRect(0, 0, CW, CH);
-    // backdrop: deep purple with diagonal speed stripes
-    const bg = x.createLinearGradient(0, 0, CW, CH); bg.addColorStop(0, '#2a1450'); bg.addColorStop(1, '#120a26');
+    const bg = x.createLinearGradient(0, 0, CW, CH);
+    bg.addColorStop(0, '#28134b'); bg.addColorStop(1, '#10091f');
     x.fillStyle = bg; x.fillRect(0, 0, CW, CH);
-    x.save(); x.globalAlpha = 0.06; x.fillStyle = '#ffffff';
-    for (let i = -10; i < 40; i++) { x.beginPath(); x.moveTo(i * 90, 0); x.lineTo(i * 90 + 40, 0); x.lineTo(i * 90 - 360, CH); x.lineTo(i * 90 - 400, CH); x.fill(); }
+    x.save(); x.globalAlpha = 0.045; x.fillStyle = '#ffffff';
+    for (let i = -10; i < 40; i++) {
+      x.beginPath(); x.moveTo(i * 90, 0); x.lineTo(i * 90 + 40, 0);
+      x.lineTo(i * 90 - 360, CH); x.lineTo(i * 90 - 400, CH); x.fill();
+    }
     x.restore();
-    drawLogo(x, 30, 8, 600, { t: now });
-    x.fillStyle = '#ffffff'; x.font = '900 46px "Arial Black", Impact, sans-serif'; x.fillText('PICK YOUR FIGHTER', 680, 110);
-    x.fillStyle = '#b8a8e8'; x.font = '600 26px system-ui, sans-serif';
-    x.fillText('point + trigger to click (or poke the screen) · in a match, hold Y to come back', 682, 154);
 
-    // Roster cards compress into four columns when the roster grows past six fighters.
+    drawLogo(x, 30, 8, 600, { t: now });
+    x.fillStyle = '#ffffff'; x.font = '900 48px "Arial Black", Impact, sans-serif';
+    x.fillText('BUILD YOUR FIGHT', 680, 106);
+    x.fillStyle = '#b8a8e8'; x.font = '600 24px system-ui, sans-serif';
+    x.fillText('Pick a fighter, stage and rules, then jump straight in.', 682, 151);
+
     const c0 = CHARS.find((c) => c.id === this.charId) || CHARS[0];
-    const compactRoster = CHARS.length > 6, cols = compactRoster ? 4 : 3;
-    const cardW = compactRoster ? 232 : 312, portraitW = compactRoster ? 126 : 178, portraitH = compactRoster ? 158 : 222;
-    const textX = compactRoster ? 132 : 180, textW = compactRoster ? 94 : 126;
+    x.fillStyle = '#4dffd2'; x.font = '900 26px system-ui, sans-serif'; x.fillText('FIGHTERS', 42, 184);
     CHARS.forEach((c, i) => {
-      const cx = 40 + (i % cols) * (compactRoster ? 242 : 330), cy = 220 + Math.floor(i / cols) * 290, w = cardW, h = 274, id = 'char:' + c.id;
-      const sel = c.id === this.charId, hov = this.hoverId === id;
-      card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#8a7ad8' : '#3d3266', sel ? '#3b2a6a' : '#241a44', sel);
-      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 6, cy + 6, portraitW, portraitH);
-      x.fillStyle = charColor(c); x.font = compactRoster ? '900 34px "Arial Black", Impact, sans-serif' : '900 44px "Arial Black", Impact, sans-serif';
-      x.fillText(c.name, cx + textX, cy + 60, textW);
-      x.fillStyle = '#ffffff'; x.font = compactRoster ? '700 16px system-ui, sans-serif' : '700 21px system-ui, sans-serif';
-      wrapText(x, c.role, cx + textX + 2, cy + 92, textW, compactRoster ? 19 : 24);
-      x.fillStyle = '#ffe14d'; x.font = compactRoster ? '900 18px system-ui, sans-serif' : '900 24px system-ui, sans-serif';
-      x.fillText('JUMPS ' + c.jumps, cx + textX, cy + (compactRoster ? 185 : 180));
-      pips(x, cx + textX, cy + (compactRoster ? 197 : 192), c.jumps, 6, '#ffe14d', compactRoster ? 0.7 : 1);
+      const cx = 40 + (i % 4) * 242, cy = 195 + Math.floor(i / 4) * 150;
+      const w = 232, h = 140, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
+      card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#7566a8' : '#30234b', sel ? '#d6c5ff' : '#211735', sel);
+      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 5, cy + 5, 76, 130);
+      x.fillStyle = sel ? '#ffffff' : charColor(c); x.font = '900 28px "Arial Black", Impact, sans-serif';
+      x.fillText(c.name, cx + 88, cy + 38, 136);
+      x.fillStyle = '#e8ddff'; x.font = '700 14px system-ui, sans-serif';
+      wrapText(x, c.role, cx + 89, cy + 63, 132, 17);
+      x.fillStyle = '#ffe14d'; x.font = '900 15px system-ui, sans-serif';
+      x.fillText(c.special === 'sword' ? 'TWIN BLADES' : c.jumps + ' JUMPS', cx + 89, cy + 112, 132);
+      pips(x, cx + 89, cy + 128, Math.min(c.jumps, 6), 6, '#ffe14d', 0.7);
       R.push({ id, x: cx, y: cy, w, h });
     });
 
-    // detail panel
+    // Selected fighter profile
     {
-      const px = 1040, py = 220, w = 968, h = 564;
+      const px = 1040, py = 195, w = 968, h = 440;
       card(x, px, py, w, h, charColor(c0), '#1d1438', true);
-      if (this.portraits[c0.id]) x.drawImage(this.portraits[c0.id], px + 14, py + 40, 384, 480);
-      const tx = px + 420;
-      x.fillStyle = charColor(c0); x.font = '900 92px "Arial Black", Impact, sans-serif'; x.fillText(c0.name, tx, py + 108);
-      x.fillStyle = '#ffffff'; x.font = '800 30px system-ui, sans-serif'; x.fillText(c0.role.toUpperCase(), tx + 4, py + 150);
-      x.fillStyle = '#e8ddff'; x.font = '500 25px system-ui, sans-serif'; const yEnd = wrapText(x, c0.blurb, tx + 4, py + 196, 520, 32);
+      x.fillStyle = 'rgba(15,10,28,0.45)'; x.beginPath(); x.roundRect(px + 8, py + 8, w - 16, h - 16, 18); x.fill();
+      if (this.portraits[c0.id]) x.drawImage(this.portraits[c0.id], px + 20, py + 18, 280, 404);
+      const tx = px + 320;
+      x.fillStyle = '#4dffd2'; x.font = '900 20px system-ui, sans-serif'; x.fillText('FIGHTER PROFILE', tx + 4, py + 38);
+      x.fillStyle = charColor(c0); x.font = '900 68px "Arial Black", Impact, sans-serif'; x.fillText(c0.name, tx, py + 102);
+      x.fillStyle = '#ffffff'; x.font = '800 26px system-ui, sans-serif'; x.fillText(c0.role.toUpperCase(), tx + 4, py + 138);
+      x.fillStyle = '#e8ddff'; x.font = '500 22px system-ui, sans-serif';
+      const yEnd = wrapText(x, c0.blurb, tx + 4, py + 178, 600, 27);
       const stats = [['SPEED', c0.speed, 1.3], ['WEIGHT', c0.weight, 1.6], ['POWER', c0.punch, 1.6], ['FLOATY', 1 / c0.grav, 1.7], ['BOOST', c0.boost, 42]];
-      const sy0 = Math.max(yEnd + 30, py + 330);
+      const sy0 = Math.max(yEnd + 18, py + 260);
       stats.forEach(([n, v, max], i) => {
-        const sy = sy0 + i * 42;
-        x.fillStyle = '#b8a8e8'; x.font = '900 24px system-ui, sans-serif'; x.fillText(n, tx + 4, sy + 22);
-        bar(x, tx + 130, sy, 380, 26, Math.min(1, v / max), charColor(c0));
+        const sy = sy0 + i * 31;
+        x.fillStyle = '#b8a8e8'; x.font = '900 17px system-ui, sans-serif'; x.fillText(n, tx + 4, sy + 17);
+        bar(x, tx + 116, sy, 365, 19, Math.min(1, v / max), charColor(c0));
       });
+      if (c0.special === 'sword') {
+        x.fillStyle = '#ffe17a'; x.font = '800 16px system-ui, sans-serif';
+        x.fillText('Charged blade hits add a quick follow-through burst.', tx + 4, py + h - 18);
+      }
     }
 
-    // map cards
-    x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.fillText('MAP', 42, 838);
-    const step = Math.floor(1580 / MAPS.length), forced = (GAME_MODES.find((g) => g.id === (S.mode || 'free')) || {}).map;
-    MAPS.forEach((m, i) => {
-      const mx = 40 + i * step, my = 856, w = step - 10, h = 262, id = 'map:' + m.id;
+    // Seven stages per page keeps the entire stage list readable.
+    const perPage = 7, pageCount = Math.ceil(MAPS.length / perPage);
+    const forced = (GAME_MODES.find((g) => g.id === (S.mode || 'free')) || {}).map;
+    const forcedIndex = forced ? MAPS.findIndex((m) => m.id === forced) : -1;
+    const page = forcedIndex >= 0 ? Math.floor(forcedIndex / perPage) : Math.min(pageCount - 1, this.mapPage || 0);
+    if (forcedIndex >= 0) this.mapPage = page;
+    x.fillStyle = '#4dffd2'; x.font = '900 26px system-ui, sans-serif'; x.fillText('STAGES', 42, 697);
+    x.fillStyle = '#b8a8e8'; x.font = '600 17px system-ui, sans-serif';
+    x.fillText(forced ? 'This mode uses a fixed stage.' : 'Choose a stage · ' + (page + 1) + ' / ' + pageCount, 162, 697);
+    if (forced) {
+      card(x, 1370, 670, 238, 40, '#30234b', '#211735', false);
+      x.fillStyle = '#ffe17a'; x.font = '800 15px system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText('LOCKED: ' + (MAPS[forcedIndex]?.name || forced).toUpperCase(), 1489, 695, 218); x.textAlign = 'left';
+    } else {
+      [['prev', 1390, '◀ PREV'], ['next', 1502, 'NEXT ▶']].forEach(([id, px, label]) => {
+        const hov = this.hoverId === 'mapPage:' + id;
+        card(x, px, 670, 106, 40, hov ? '#7566a8' : '#30234b', '#211735', false);
+        x.fillStyle = '#ffffff'; x.font = '900 15px system-ui, sans-serif'; x.textAlign = 'center';
+        x.fillText(label, px + 53, 696); x.textAlign = 'left';
+        R.push({ id: 'mapPage:' + id, x: px, y: 670, w: 106, h: 40 });
+      });
+    }
+    MAPS.slice(page * perPage, page * perPage + perPage).forEach((m, i) => {
+      const mx = 40 + i * 225, my = 716, w = 215, h = 224, id = 'map:' + m.id;
       const sel = forced ? m.id === forced : m.id === this.mapId, hov = this.hoverId === id;
-      card(x, mx, my, w, h, sel ? '#4dffd2' : hov ? '#8a7ad8' : '#3d3266', '#241a44', sel);
+      card(x, mx, my, w, h, sel ? '#4dffd2' : hov ? '#7566a8' : '#30234b', sel ? '#d6c5ff' : '#211735', sel);
       const th = this.thumbs[m.id];
-      if (th) x.drawImage(th, mx + 8, my + 8, w - 16, (w - 16) * 0.625);
-      else { const sk = SKIES[m.sky] || SKIES.noon; const g = x.createLinearGradient(0, my, 0, my + 150); g.addColorStop(0, hex(sk.top)); g.addColorStop(1, hex(sk.horizon)); x.fillStyle = g; x.fillRect(mx + 8, my + 8, w - 16, 146); }
-      x.fillStyle = sel ? '#4dffd2' : '#ffffff'; x.font = '900 21px "Arial Black", Impact, sans-serif'; wrapText(x, m.name, mx + 10, my + 142, w - 16, 24);
-      x.fillStyle = '#c8b8f0'; x.font = '600 15px system-ui, sans-serif'; wrapText(x, m.blurb, mx + 10, my + 222, w - 16, 18);
-      R.push({ id, x: mx, y: my, w, h });
+      if (th) x.drawImage(th, mx + 8, my + 8, w - 16, 104);
+      else {
+        const sk = SKIES[m.sky] || SKIES.noon;
+        const g = x.createLinearGradient(0, my + 8, 0, my + 112);
+        g.addColorStop(0, hex(sk.top)); g.addColorStop(1, hex(sk.horizon));
+        x.fillStyle = g; x.fillRect(mx + 8, my + 8, w - 16, 104);
+      }
+      x.fillStyle = sel ? '#4dffd2' : '#ffffff'; x.font = '900 18px "Arial Black", Impact, sans-serif';
+      wrapText(x, m.name, mx + 10, my + 137, w - 20, 21);
+      x.fillStyle = '#c8b8f0'; x.font = '600 13px system-ui, sans-serif';
+      wrapText(x, m.blurb, mx + 10, my + 184, w - 20, 17);
+      if (forcedIndex < 0) R.push({ id, x: mx, y: my, w, h });
     });
 
-    // options + play
-    const ox = 1630, ow = 378, rowTop = 818, rowStep = 37, rowH = 34;
-    [['opt:dual', 'DUAL WIELD', !!S.dual, 'a gun in each hand'],
-      ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : ''],
-      ['opt:events', 'EVENTS', S.events !== false, 'random chaos mid-match']].forEach(([id, label, on, sub], i) => {
+    // Match setup panel
+    const ox = 1630, ow = 378;
+    x.fillStyle = '#4dffd2'; x.font = '900 26px system-ui, sans-serif'; x.fillText('MATCH SETUP', ox, 697);
+    const rowTop = 716, rowStep = 44, rowH = 40;
+    [['opt:dual', 'DUAL WIELD', !!S.dual, 'carry a gun in each hand'],
+      ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : 'map soundtrack'],
+      ['opt:events', 'EVENTS', S.events !== false, 'map-wide chaos during a match']].forEach(([id, label, on, sub], i) => {
       const oy = rowTop + i * rowStep, hov = this.hoverId === id;
-      card(x, ox, oy, ow, rowH, on ? '#4dff66' : hov ? '#8a7ad8' : '#3d3266', '#241a44', on);
-      x.fillStyle = on ? '#4dff66' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 14, oy + 6, 52, 22, 11); x.fill();
-      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 52 : ox + 28, oy + 17, 8, 0, Math.PI * 2); x.fill();
-      x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff'; x.fillText(label, ox + 78, oy + 16);
-      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(sub, ox + 80, oy + 30, ow - 92);
+      card(x, ox, oy, ow, rowH, on ? '#347c5a' : hov ? '#7566a8' : '#30234b', on ? '#4dff8a' : '#211735', on);
+      x.fillStyle = on ? '#4dff8a' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 12, oy + 8, 48, 24, 12); x.fill();
+      x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 48 : ox + 24, oy + 20, 8, 0, Math.PI * 2); x.fill();
+      x.font = '900 17px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff'; x.fillText(label, ox + 72, oy + 18);
+      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(sub, ox + 74, oy + 34, ow - 88);
       R.push({ id, x: ox, y: oy, w: ow, h: rowH });
     });
     {
-      const oy = rowTop + 3 * rowStep, lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
-      const cpuW = 182, countX = ox + 190, countW = ow - 190, count = [4, 8, 12, 16, 24].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
+      const oy = 856, lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
+      const cpuW = 190, countX = ox + 198, countW = ow - 198;
+      const count = [4, 8, 12, 16, 24].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
       const cpuHover = this.hoverId === 'opt:cpu', countHover = this.hoverId === 'opt:arenaPlayers';
-      card(x, ox, oy, cpuW, rowH, cpuHover ? '#ffffff' : col, '#241a44', true);
-      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 10, oy + 6, 43, 22, 11); x.fill();
+      card(x, ox, oy, cpuW, 42, cpuHover ? '#ffffff' : col, '#211735', true);
+      x.fillStyle = col; x.beginPath(); x.roundRect(ox + 9, oy + 9, 42, 23, 11); x.fill();
       x.fillStyle = '#14081e'; x.font = '900 11px system-ui, sans-serif'; x.textAlign = 'center';
-      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 31, oy + 17); x.textAlign = 'left';
-      x.fillStyle = '#ffffff'; x.font = '900 16px "Arial Black", Impact, sans-serif'; x.fillText('CPU: ' + CPU_LEVELS[lv].name, ox + 60, oy + 16);
-      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif';
-      x.fillText({ easy: 'sparring', hard: 'dodges + leads', brutal: 'swats shots' }[lv], ox + 62, oy + 30, cpuW - 70);
-      card(x, countX, oy, countW, rowH, countHover ? '#ffe14d' : '#3d3266', '#241a44', true);
-      x.fillStyle = '#ffffff'; x.font = '900 15px "Arial Black", Impact, sans-serif'; x.fillText('FIGHTERS: ' + count, countX + 10, oy + 16);
-      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif'; x.fillText('TEAM / ROYALE', countX + 12, oy + 30, countW - 20);
-      R.push({ id: 'opt:cpu', x: ox, y: oy, w: cpuW, h: rowH });
-      R.push({ id: 'opt:arenaPlayers', x: countX, y: oy, w: countW, h: rowH });
+      x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 30, oy + 25); x.textAlign = 'left';
+      x.fillStyle = '#ffffff'; x.font = '900 15px "Arial Black", Impact, sans-serif'; x.fillText('CPU ' + CPU_LEVELS[lv].name, ox + 58, oy + 20);
+      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif'; x.fillText({ easy: 'sparring', hard: 'leads + dodges', brutal: 'swats shots' }[lv], ox + 60, oy + 35, cpuW - 68);
+      card(x, countX, oy, countW, 42, countHover ? '#655329' : '#30234b', '#211735', true);
+      x.fillStyle = '#ffffff'; x.font = '900 15px "Arial Black", Impact, sans-serif'; x.fillText('FIGHTERS: ' + count, countX + 9, oy + 20);
+      x.fillStyle = '#c8b8f0'; x.font = '600 11px system-ui, sans-serif'; x.fillText('TEAM / ROYALE', countX + 11, oy + 35, countW - 18);
+      R.push({ id: 'opt:cpu', x: ox, y: oy, w: cpuW, h: 42 });
+      R.push({ id: 'opt:arenaPlayers', x: countX, y: oy, w: countW, h: 42 });
     }
     {
-      const oy = rowTop + 4 * rowStep, hov = this.hoverId === 'opt:guns';
-      const mode = ['map', 'all', 'off'].includes(S.guns) ? S.guns : 'map';
-      const labels = { map: 'FIND ON MAP', all: 'ALL GUNS', off: 'NO GUNS' };
-      const subs = { map: 'default · bots start unarmed and hunt pickups', all: 'start with every weapon', off: 'no handheld guns' };
-      card(x, ox, oy, ow, rowH, hov ? '#ffe14d' : '#59458a', '#241a44', true);
-      x.fillStyle = '#ffe14d'; x.font = '900 18px "Arial Black", Impact, sans-serif'; x.fillText('GUNS: ' + labels[mode], ox + 14, oy + 16);
-      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(subs[mode], ox + 16, oy + 30, ow - 30);
-      R.push({ id: 'opt:guns', x: ox, y: oy, w: ow, h: rowH });
+      const oy = 904, mode = ['map', 'all', 'off'].includes(S.guns) ? S.guns : 'map';
+      const label = { map: 'FIND ON MAP', all: 'ALL GUNS', off: 'NO GUNS' }[mode];
+      const sub = { map: 'everyone starts unarmed', all: 'start with every weapon', off: 'no handheld guns' }[mode];
+      const hov = this.hoverId === 'opt:guns';
+      card(x, ox, oy, ow, 42, hov ? '#665329' : '#30234b', '#211735', true);
+      x.fillStyle = '#ffe17a'; x.font = '900 17px "Arial Black", Impact, sans-serif'; x.fillText('GUNS: ' + label, ox + 12, oy + 20);
+      x.fillStyle = '#c8b8f0'; x.font = '600 12px system-ui, sans-serif'; x.fillText(sub, ox + 14, oy + 36, ow - 28);
+      R.push({ id: 'opt:guns', x: ox, y: oy, w: ow, h: 42 });
     }
     {
-      const oy = 1004, hov = this.hoverId === 'opt:mode', M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
-      card(x, ox, oy, ow, 54, hov ? '#ffe14d' : '#c8a83a', '#2e2244', true);
-      x.fillStyle = '#ffe14d'; x.font = '900 16px system-ui, sans-serif'; x.fillText('MODE ◀ ▶', ox + 16, oy + 21);
-      x.font = '900 26px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 120, oy + 25);
-      const bt = bestText(M.id, M.map || this.mapId);
-      x.fillStyle = '#c8b8f0'; x.font = '600 15px system-ui, sans-serif'; x.fillText(M.desc + (bt ? ' · ' + bt : ''), ox + 16, oy + 46, ow - 30);
-      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 54 });
+      const oy = 958, hov = this.hoverId === 'opt:mode';
+      const M = GAME_MODES.find((m) => m.id === (S.mode || 'free')) || GAME_MODES[0];
+      card(x, ox, oy, ow, 68, hov ? '#7566a8' : '#4b3a68', '#211735', true);
+      x.fillStyle = '#ffe17a'; x.font = '900 15px system-ui, sans-serif'; x.fillText('MODE  ◀  CLICK TO CYCLE  ▶', ox + 14, oy + 21);
+      x.fillStyle = '#ffffff'; x.font = '900 23px "Arial Black", Impact, sans-serif'; x.fillText(M.name, ox + 14, oy + 47, ow - 28);
+      x.fillStyle = '#c8b8f0'; x.font = '600 13px system-ui, sans-serif'; wrapText(x, M.desc, ox + 14, oy + 64, ow - 28, 15);
+      R.push({ id: 'opt:mode', x: ox, y: oy, w: ow, h: 68 });
     }
     {
-      const py = 1066, ph = 78, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.02;
+      const py = 1040, ph = 78, hov = this.hoverId === 'play', pulse = 1 + Math.sin(now * 4) * 0.015;
       x.save(); x.translate(ox + ow / 2, py + ph / 2); x.scale(pulse, pulse);
-      x.fillStyle = INK; x.beginPath(); x.roundRect(-ow / 2 + 8, -ph / 2 + 8, ow, ph, 20); x.fill();
-      x.fillStyle = hov ? '#7dff8f' : '#2ee65a'; x.beginPath(); x.roundRect(-ow / 2, -ph / 2, ow, ph, 20); x.fill();
+      x.fillStyle = INK; x.beginPath(); x.roundRect(-ow / 2 + 8, -ph / 2 + 8, ow, ph, 18); x.fill();
+      x.fillStyle = hov ? '#7dff8f' : '#2ee65a'; x.beginPath(); x.roundRect(-ow / 2, -ph / 2, ow, ph, 18); x.fill();
       x.lineWidth = 6; x.strokeStyle = INK; x.stroke();
-      x.fillStyle = INK; x.font = '900 54px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PLAY ▶', 0, 4);
+      x.fillStyle = INK; x.font = '900 50px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('PLAY ▶', 0, 4);
       x.restore();
       R.push({ id: 'play', x: ox, y: py, w: ow, h: ph });
     }
@@ -252,7 +289,12 @@ export class Lobby {
     const [kind, val] = id.split(':');
     const S = this.game.settings;
     if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
-    if (kind === 'map') { this.mapId = val; play('grab', null, 0.7); }
+    if (kind === 'map') { this.mapId = val; this.mapPage = Math.floor(MAPS.findIndex((m) => m.id === val) / 7); play('grab', null, 0.7); }
+    if (kind === 'mapPage') {
+      const pages = Math.ceil(MAPS.length / 7);
+      this.mapPage = (this.mapPage + (val === 'next' ? 1 : pages - 1)) % pages;
+      play('catch', null, 0.6);
+    }
     if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'free')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'guns') { const opts = ['map', 'all', 'off']; S.guns = opts[(opts.indexOf(S.guns) + 1) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'arenaPlayers') { const opts = [4, 8, 12, 16, 24], i = opts.indexOf(Number(S.arenaPlayers)); S.arenaPlayers = opts[(i + 1 + opts.length) % opts.length]; play('catch', null, 0.6); }

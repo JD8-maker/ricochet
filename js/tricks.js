@@ -38,7 +38,7 @@ export class Tricks {
     for (const s of this.hist) { minL = Math.min(minL, s.l); minR = Math.min(minR, s.r); }
     const flip = this.flipCool <= 0 && L.pos.y - minL > 0.4 && R.pos.y - minR > 0.4 && L.pos.y > h.y - 0.3 && R.pos.y > h.y - 0.3;
     if (flip) { this.flipCool = 0.6; this.hist.length = 0; }
-    frame.flip.set(flip || (frame.flipBtn && !this.game.player.grounded));
+    frame.flip.set(flip);
     this.prevL.copy(L.pos); this.prevR.copy(R.pos); this.havePrev = true;
   }
 

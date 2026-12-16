@@ -37,7 +37,7 @@ export class Player {
     this.state = 'air';
     this.height = 1.7; this.radius = T.radius; this.team = 0;
     this.statMul = 1; this.bonusDashes = 0;
-    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0 };
+    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, homingReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0 };
     this.rail = null; this.railS = 0; this.railDir = 1; this.grindSpeed = 0; this.lastRail = null; this.hopChain = 0; this.preVy = 0; this.skipMove = false;
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
@@ -510,7 +510,7 @@ export class Player {
 
   // ------------------------------------------------------------ homing
   beginHoming(t) {
-    if (!t || this.state === 'anchor') return false;
+    if (!t || this.state === 'anchor' || this.now < this.t.homingReady) return false;
     this.homingTarget = t; this.state = 'homing'; this.homingTime = 0; this.homingStart = this.vel.length() * 0.9;
     this.onEvent('homing');
     return true;
@@ -518,7 +518,15 @@ export class Player {
 
   arriveHoming() {
     const t = this.homingTarget; this.homingTarget = null;
-    this.state = 'air'; this.refill(); this.t.dashReady = 0;
+    const opponentHit = t && t.kind === 'opponent';
+    this.state = 'air';
+    if (opponentHit) {
+      this.t.homingReady = this.now + 1.1;
+      this.t.dashReady = Math.max(this.t.dashReady, this.now + 0.45);
+    } else {
+      this.refill();
+      this.t.dashReady = 0;
+    }
     const flat = v1.set(this.vel.x, 0, this.vel.z).normalize();
     const inSpeed = this.vel.length();
     if (t.kind === 'trampoline') { trampolineLaunch(t.ref, this.vel, true, this.vel); this.onEvent('trampoline'); return; }

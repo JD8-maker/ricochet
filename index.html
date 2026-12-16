@@ -35,25 +35,25 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12151650</span></div>
+    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12161620</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
       <summary>Quest controls</summary>
       <table>
-        <tr><td>Left stick</td><td>Move (click = sprint toggle)</td></tr>
+        <tr><td>Left stick</td><td>Move · click = dash · hold = sprint / BOOST</td></tr>
         <tr><td>Right stick</td><td>Turn (snap) · click = slide</td></tr>
-        <tr><td>A / X</td><td>Jump (again in the air = multi-jump, 1–6 per character) / Dash. HOLD dash = BOOST (meter on your left glove)</td></tr>
+        <tr><td>A / X / L3</td><td>A = jump (again in air = multi-jump) · X or left-stick click = dash. Hold dash = BOOST (meter on your left glove)</td></tr>
         <tr><td>B</td><td>Homing attack (look at the green reticle) · <b>riding a bullet?</b> B = SURF STRIKE: the board rockets you into the target and you keep the speed</td></tr>
-        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb). Big guns have RECOIL that adds to your speed: shoot the floor to launch, shoot behind you to rocket forward</td></tr>
+        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb, Clasher). Clasher locks a visible rival in front and speeds you toward them without damage. Big guns add recoil to your speed</td></tr>
         <tr><td>Grips</td><td>Catch projectiles · grab stuff · make a fist (swing = punch)</td></tr>
         <tr><td>Swing open hand</td><td>Swat projectiles back</td></tr>
         <tr><td>Left trigger</td><td>Fist + trigger: charge your punch. Swing at a nearby opponent to lunge in. Open-hand swings still swat shots. (DUAL WIELD: fires your left gun)</td></tr>
         <tr><td>ARM SHOT</td><td>Full fist (grip + trigger) and punch HARD: your fist rockets off on a stretchy arm. Any bullet it touches is STOPPED and the bullet menu opens. Hits enemies too.</td></tr>
         <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
-        <tr><td>GUNS</td><td>Default: FIND ON MAP. Every gun type has several glowing pickups around the map. You and CPU fighters start unarmed; bots hunt pickups too. Touch one to pick it up; it respawns after a short wait. Lobby toggle: ALL GUNS or NO GUNS. Owned guns cycle with right stick up/down. Ammo refills over time. Shotgun/rocket recoil can launch you; grapple hooks walls and yanks enemies.</td></tr>
+        <tr><td>GUNS</td><td>Default: FIND ON MAP. Each gun has several glowing pickups around the map. You and CPU fighters start unarmed; bots hunt pickups too. Touch one to pick it up; it respawns after a short wait. The CLASHER pulls you toward a rival without damaging them. Lobby toggle: ALL GUNS or NO GUNS. Owned guns cycle with right stick up/down. Ammo refills over time. Shotgun/rocket recoil can launch you; grapple hooks walls and yanks enemies.</td></tr>
         <tr><td>SELECTION SCREEN</td><td>You start in the lobby: pick one of 9 fighters, including Marcus, Mako, and Ronin, and a map (try TITAN'S CAUSEWAY for a huge arena or CLOSE QUARTERS for a compact fight), then hit PLAY. Hold Y in game to return</td></tr>
-        <tr><td>MODES</td><td>Pick on the menu screen: FREE PLAY · STOCK BRAWL · TEAM BRAWL · BATTLE ROYALE · HILL CLASH and more. Team/Royale fighter count cycles 4, 8, 12, 16, or 24 total fighters (you plus CPUs). · BULLET STORM · LAST STAND · COMBO RUSH · TARGET SMASH · RING RUSH · GRAND PRIX · SPIRE SIEGE · HILL CLASH · BLADE DUEL. Bests save per map</td></tr>
+        <tr><td>MODES</td><td>Pick on the menu screen: FREE PLAY · STOCK BRAWL · TEAM BRAWL · BATTLE ROYALE · HILL CLASH and more. Team/Royale fighter count cycles 4, 8, 12, 16, or 24 total fighters (you plus CPUs). Team fights use cyan rings/nameplates for allies and red for rivals; a compass marks their direction and distance. · BULLET STORM · LAST STAND · COMBO RUSH · TARGET SMASH · RING RUSH · GRAND PRIX · SPIRE SIEGE · BLADE DUEL. Bests save per map</td></tr>
         <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Every block can be blown up: blast out a level and everything above it falls. Smash every enemy core to win. If your core is gone, your next KO (void, or 150%+ damage) knocks you out. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
         <tr><td>MAKO</td><td>Air-slide to spend boost on a forward TIDE SURGE. Her special has a short cooldown.</td></tr>
         <tr><td>RONIN</td><td>Both controller hands carry blades. Point a blade at an opponent and swing for a longer-reach slash; Ronin skips the punch magnet.</td></tr>
@@ -67,7 +67,7 @@
         <tr><td>TRAJECTORY</td><td><b>Tap Y</b> (desktop: Z). Time stops; right stick <b>◀▶ picks bullets</b>. Hold left trigger + ◀▶ to set a 1/3/5/8/12 volley. Quick actions: <b>A REFLECT</b> (tracks the shooter or nearest opponent) · <b>B ORBIT</b> · <b>X BOOST</b> · <b>Y SPLIT</b>. Right trigger confirms the highlighted move; stick up/down browses all 9 moves. Your momentum is kept when time restarts.</td></tr>
         <tr><td>CLIMB</td><td>Grip any wall or ledge, pull down to climb, let go while pulling to launch</td></tr>
         <tr><td>GLIDE</td><td>In the air, hold both arms out wide. Look down to dive, look up to pull up</td></tr>
-        <tr><td>FLIP</td><td>Throw both hands up over your head (from the ground = jump + flip), or click the left stick in the air. 2 per jump</td></tr>
+        <tr><td>FLIP</td><td>Throw both hands up over your head (from the ground = jump + flip). 2 per jump</td></tr>
         <tr><td>TRICKS</td><td>Flip + spin 360 (turn) before landing = LANDED combo, speed boost + Overdrive</td></tr>
         <tr><td>Y</td><td>Tap = <b>TRAJECTORY</b> (time stop bullet menu) · hold = <b>PAUSE</b> (or the ≡ menu button if your browser passes it through): resume · restart · quit to menu</td></tr>
       </table>
@@ -79,7 +79,7 @@
         <tr><td>Space Shift C</td><td>Jump, sprint, slide</td></tr>
         <tr><td>E / Q</td><td>Dash / homing</td></tr>
         <tr><td>V / X</td><td>Glide (hold) / flip</td></tr>
-        <tr><td>K</td><td>Next character · hold E = boost · mouse wheel / 1-9 = switch gun · Esc or M = <b>PAUSE</b> (W/S + Space or click to pick)</td></tr>
+        <tr><td>K</td><td>Next character · hold E = boost · mouse wheel / 1-9, 0 = switch gun · Esc or M = <b>PAUSE</b> (W/S + Space or click to pick)</td></tr>
         <tr><td>Z / H</td><td>Tag bullet under crosshair / ARM SHOT. Bullet menu: A/D browse bullets; hold G + A/D to set volley size; W/S or wheel picks move; keys 1-9 apply</td></tr>
         <tr><td>LMB</td><td>Fire / pick in the selection screen</td></tr>
         <tr><td>RMB hold</td><td>Left hand reach + grip (catch/grab)</td></tr>
@@ -94,6 +94,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12151650"></script>
+<script type="module" src="js/main.js?v=12161620"></script>
 </body>
 </html>
