@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12151645';
-import { CHARS } from './characters.js?v=12151648';
+import { CHARS } from './characters.js?v=12151650';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),

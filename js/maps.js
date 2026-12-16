@@ -10,7 +10,7 @@ import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12151645';
 import { applySky } from './sky.js?v=12151645';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12151645';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12151650';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
   makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12151645';
 

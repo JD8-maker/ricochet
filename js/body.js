@@ -1,7 +1,7 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import { GEO, mesh, span, setColor } from './gfx.js?v=12151645';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12151648';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12151650';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -34,6 +34,19 @@ export class Body {
     this.thR = part(GEO.limb, C.accent); this.shR = part(GEO.limb, C.accent);
     this.footL = part(GEO.box, C.shoe); this.footR = part(GEO.box, C.shoe);
     this.footL.scale.set(0.14, 0.1, 0.28); this.footR.scale.set(0.14, 0.1, 0.28);
+    this.swords = [0, 1].map(() => {
+      const sword = new THREE.Group(); scene.add(sword);
+      const blade = mesh(GEO.box, 0xd7e7f0, { parent: sword, emissive: 0.2, outline: false });
+      blade.scale.set(0.055, 0.78, 0.035); blade.position.y = 0.47;
+      const edge = mesh(GEO.box, 0xffffff, { parent: sword, emissive: 0.35, outline: false });
+      edge.scale.set(0.012, 0.7, 0.012); edge.position.set(0.026, 0.48, -0.02);
+      const guard = mesh(GEO.box, 0xd3aa55, { parent: sword });
+      guard.scale.set(0.2, 0.045, 0.085); guard.position.y = 0.08;
+      const grip = mesh(GEO.cyl, 0x4a3028, { parent: sword });
+      grip.scale.set(0.045, 0.22, 0.045); grip.position.y = -0.055;
+      sword.visible = false;
+      return sword;
+    });
     this.yaw = 0;
     this.feet = [
       { planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, stepping: false },
@@ -52,6 +65,7 @@ export class Body {
     if (this.extras) this.torso.parent.remove(this.extras);
     this.extras = buildTorsoExtras(ch); this.torso.parent.add(this.extras);
     this.gloveColor = ch.colors.glove;
+    this.showSwords = ch.special === 'sword';
     this.setColors(ch.colors);
   }
 
@@ -88,6 +102,12 @@ export class Body {
     this.arm(sL, L, right, -1, fwd, this.upL, this.loL, elbow, tmp);
     this.arm(sR, R, right, 1, fwd, this.upR, this.loR, elbow, tmp);
     this.gloveL.position.copy(L); this.gloveR.position.copy(R);
+    for (let i = 0; i < this.swords.length; i++) {
+      const sword = this.swords[i], hand = i ? g.hands.right : g.hands.left;
+      sword.visible = this.showSwords;
+      sword.position.copy(i ? R : L);
+      if (sword.visible) sword.quaternion.setFromUnitVectors(UP, hand.forward(tmp).normalize());
+    }
     const od = g.overdrive.active;
     const gc = this.gloveColor ?? 0xffffff;
     setColor(this.gloveL, g.hands.left.punchCharged ? 0xfff24d : od ? 0xff661a : gc, g.hands.left.punchCharged || od ? 0.7 : 0);

@@ -3,11 +3,11 @@ import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12151645';
 import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12151645';
-import { makeHittable, ringOut } from './combat.js?v=12151645';
-import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12151645';
+import { makeHittable, ringOut } from './combat.js?v=12151650';
+import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12151650';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { CHARS, buildFigure } from './characters.js?v=12151648';
+import { CHARS, buildFigure } from './characters.js?v=12151650';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -49,16 +49,17 @@ export class Dummy {
   center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
   knockback(dv, stun = 0) { if (this.mode === CPU && this.char) stun *= CPU_LEVELS[cpuLevel].stun; this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
   setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'all'; this.mapGun = null; this.gunTarget = null; this.nextFire = 0; }
-  cycleMode() {
+  canShoot() { return this.gunMode === 'all' || (this.gunMode === 'map' && !!this.mapGun); }
+  cycleMode(character = null) {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;
-    if (this.mode === CPU) this.becomeCPU(); else this.becomeDummy();
+    if (this.mode === CPU) this.becomeCPU(character); else this.becomeDummy();
   }
-  setMode(m) { this.mode = (m + MODES.length - 1) % MODES.length; this.cycleMode(); }
+  setMode(m, character = null) { this.mode = (m + MODES.length - 1) % MODES.length; this.cycleMode(character); }
 
   // CPU opponent: a real fighter with a random character's body, jumps, speed and weight
-  becomeCPU() {
+  becomeCPU(character = null) {
     const pool = CHARS.filter((c) => c.id !== (this.target.char && this.target.char.id));
-    this.char = pool[Math.floor(Math.random() * pool.length)];
+    this.char = character || pool[Math.floor(Math.random() * pool.length)];
     if (this.fig) this.root.remove(this.fig);
     this.fig = buildFigure(this.char); this.fig.scale.setScalar(1.05); this.root.add(this.fig);
     this.vis.visible = false;
@@ -134,20 +135,19 @@ export class Dummy {
     }
     // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
     if (!huntingGun) {
-      const d3 = pos.distanceTo(tp);
-      if (!this.windup && d3 < L.reach && now > this.nextPunch) { this.windup = now + L.wind; }
+      const d3 = pos.distanceTo(tp), sword = ch.special === 'sword', reach = L.reach + (sword ? 0.65 : 0);
+      if (!this.windup && d3 < reach && now > this.nextPunch) { this.windup = now + L.wind; }
       if (this.windup && now >= this.windup) {
-        this.windup = 0; this.nextPunch = now + L.cool;
-        if (pos.distanceTo(tp) < L.reach + 0.4) {
+        this.windup = 0; this.nextPunch = now + L.cool * (sword ? 1.05 : 1);
+        if (pos.distanceTo(tp) < reach + 0.4) {
           const k = dir.clone().setY(0.45);
-          this.target.hit({ damage: 7 * ch.punch * L.dmg, base: 7 * (0.85 + L.dmg * 0.15), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
+          this.target.hit({ damage: 7 * ch.punch * L.dmg * (sword ? 1.1 : 1), base: 7 * (0.85 + L.dmg * 0.15) * (sword ? 1.2 : 1), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
         }
       }
     }
     if (this.fig) this.fig.scale.setScalar(this.windup ? 1.12 : 1.05);
     // CPU ranged attacks follow the same lobby weapon rule as the player.
-    const canFire = this.gunMode === 'all' || (this.gunMode === 'map' && !!this.mapGun);
-    if (!huntingGun && canFire && flat > (L.lead ? 4 : 6)) {
+    if (!huntingGun && this.canShoot() && flat > (L.lead ? 4 : 6)) {
       if (!this.nextFire) this.nextFire = now + Math.min(1.5, L.fire);
       if (now >= this.nextFire) {
         const n = this.shot;
@@ -242,6 +242,7 @@ export class Dummy {
   }
 
   fire(now, forceOrb, lead = 0, forceCfg = null) {
+    if (this.mode === CPU && !this.canShoot()) return false;
     this.nextFire = now + 3.5;
     const orb = forceOrb ?? (this.mode === 2 || (this.mode === 3 && this.shot % 2 === 1));
     this.shot++;
@@ -255,5 +256,6 @@ export class Dummy {
     const dir = aim.sub(muzzle).normalize();
     spawn(cfg, muzzle, dir.multiplyScalar(speed), this.team, this, now);
     play(cfg === ROCKET ? 'whoosh' : cfg === ORB ? 'orb' : 'pew', muzzle, 0.8);
+    return true;
   }
 }

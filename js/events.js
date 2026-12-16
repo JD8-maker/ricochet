@@ -6,8 +6,8 @@
 //   METEOR SHOWER   rockets rain from the sky near every fighter. Keep moving.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import { ENV } from './world.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
-import { spawn, ROCKET } from './projectiles.js?v=12151645';
+import { fighters } from './combat.js?v=12151650';
+import { spawn, ROCKET } from './projectiles.js?v=12151650';
 import { play } from './sfx.js?v=12151645';
 
 const METEOR = { ...ROCKET, name: 'Meteor', speed: 30, radius: 0.35, explode: 4.2, color: 0xff7a1a, homable: false, canCatch: true, lifetime: 5 };

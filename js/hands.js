@@ -5,9 +5,9 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { mesh } from './gfx.js?v=12151645';
-import { active as projectiles, pushback } from './projectiles.js?v=12151645';
+import { active as projectiles, pushback } from './projectiles.js?v=12151650';
 import { bodies } from './world.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
+import { fighters } from './combat.js?v=12151650';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 
@@ -337,18 +337,30 @@ export class Hand {
   tryPunch() {
     const hs = this.vel.length();
     if (hs < 2 || this.now < this.punchReady) return;
-    const hp = this.worldPos(_a);
-    const magnetTarget = this.magnet(hs, hp);
+    const sword = this.game.player.char?.special === 'sword';
+    const hp = this.worldPos(_a), bladeDir = sword ? this.forward(_d).normalize() : null;
+    const magnetTarget = sword ? null : this.magnet(hs, hp);
     for (const f of fighters) {
       if (f.team === this.team || f.dead) continue;
-      const fistGap = P.capsulePointDist(f.feet(), f.radius, f.height, hp);
+      let gap = P.capsulePointDist(f.feet(), f.radius, f.height, hp);
+      if (sword) {
+        gap = Infinity;
+        for (const reach of [0.18, 0.4, 0.62, 0.84, 1.06]) {
+          const point = _c.copy(hp).addScaledVector(bladeDir, reach);
+          gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, point));
+        }
+      }
       const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.9;
-      if (fistGap > 0.3 && !magnetHit) continue;   // generous fist
-      const mult = this.punchCharged ? 2.5 : 1;
+      if (sword ? gap > 0.22 : gap > 0.3 && !magnetHit) continue;
+      const mult = this.punchCharged ? (sword ? 1.6 : 2.5) : 1;
       const dir = _b.copy(this.vel).divideScalar(hs).add(_c.set(0, 0.35, 0)).normalize();
-      const assistMul = magnetHit && fistGap > 0.3 ? 0.8 : 1;
-      f.hit({ damage: Math.min(3 + hs * 1.2, 12) * mult * assistMul, base: 4 * mult * assistMul, growth: 8, dir: dir.clone(), point: hp.clone(), source: this.game.player });
-      this.punchCharged = false; this.chargeT = 0; this.punchReady = this.now + 0.35;
+      const assistMul = magnetHit && gap > 0.3 ? 0.8 : 1;
+      const damage = sword ? Math.min(6 + hs * 1.25, 16) : Math.min(3 + hs * 1.2, 12);
+      f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 : 4) * mult * assistMul,
+        growth: sword ? 9 : 8, dir: dir.clone(),
+        point: sword ? hp.clone().addScaledVector(bladeDir, 0.55) : hp.clone(), source: this.game.player });
+      this.punchCharged = false; this.chargeT = 0; this.punchReady = this.now + (sword ? 0.48 : 0.35);
+      if (sword) impact(hp.clone().addScaledVector(bladeDir, 0.75), 0xd7e7f0, 'SLASH!', 0.8);
       this.pulse(1, 100);
       this.game.overdrive.register('hit');
       return;

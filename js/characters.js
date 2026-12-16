@@ -11,6 +11,7 @@
 //              'float'      SPROING:hold jump while falling = drift down like a cloud
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
+//              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import { GEO, mesh } from './gfx.js?v=12151645';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
@@ -40,6 +41,9 @@ export const CHARS = [
   { id: 'mako', name: 'MAKO', role: 'WAVE RIDER', blurb: 'Air-slide to surge forward on a tidal burst.',
     jumps: 2, speed: 1.05, grav: 0.95, weight: 0.95, punch: 0.95, boost: 32, boostRegen: 23, dash: 1.1, airDashes: 2, special: 'surge',
     colors: { body: 0x1f8f9a, accent: 0x174e67, shoe: 0xff785f, glove: 0xe8fbff, extra: 0x48f0d4, extra2: 0x173847 }, style: 'mako' },
+  { id: 'ronin', name: 'RONIN', role: 'TWIN-BLADE', blurb: 'Long-reach slashes reward committed swings. No punch magnet.',
+    jumps: 2, speed: 1.0, grav: 1.0, weight: 1.0, punch: 1.1, boost: 30, boostRegen: 21, dash: 1.05, airDashes: 2, special: 'sword',
+    colors: { body: 0x27304a, accent: 0xd3aa55, shoe: 0x171a27, glove: 0x202438, extra: 0xd7e7f0, extra2: 0x9d304c }, style: 'sword' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -360,6 +364,26 @@ export function buildFigure(c) {
       add(SMILE, 0x173847, 0.09, 0.04, 0.03, 0, 1.38, -0.28, 0, 0, Math.PI, 0, false);
       break;
     }
+    case 'sword': { // RONIN: twin blades, layered indigo armor, and a red scarf.
+      legs(0.42, 0.065, 0.14, k.body, k.shoe, 1);
+      add(GEO.box, k.accent, 0.39, 0.16, 0.34, 0, 0.71, 0.02);
+      add(GEO.capsule, k.body, 0.34, 0.34, 0.28, 0, 0.96, 0);
+      add(GEO.box, k.accent, 0.4, 0.06, 0.31, 0, 0.82, -0.04);
+      for (const side of [-1, 1]) {
+        add(GEO.box, k.extra2, 0.12, 0.42, 0.24, side * 0.22, 0.92, 0.12, 0, 0, side * 0.08);
+        add(GEO.box, k.accent, 0.14, 0.28, 0.17, side * 0.43, 1.12, 0, 0, 0, side * -0.25);
+        add(GEO.box, k.glove, 0.12, 0.12, 0.12, side * 0.48, 0.67, -0.13);
+        add(GEO.box, k.glove, 0.055, 0.64, 0.035, side * 0.51, 1.04, -0.22, 0, 0, side * -0.2);
+        add(GEO.box, k.accent, 0.19, 0.035, 0.085, side * 0.48, 0.76, -0.2, 0, 0, side * 0.08);
+        add(GEO.box, 0x4a3028, 0.05, 0.22, 0.05, side * 0.48, 0.62, -0.2, 0, 0, side * -0.12);
+      }
+      add(GEO.capsule, k.accent, 0.29, 0.29, 0.27, 0, 1.48, 0);
+      add(GEO.box, k.extra2, 0.64, 0.07, 0.18, 0, 1.7, 0.03, 0, 0, 0.04);
+      add(GEO.box, k.extra2, 0.58, 0.05, 0.2, 0, 1.66, -0.14, 0, 0, -0.03);
+      for (const side of [-1, 1]) add(GEO.sphere, k.extra, 0.04, 0.045, 0.02, side * 0.11, 1.51, -0.26, 0, 0, 0, 0.25, false);
+      add(GEO.box, k.extra2, 0.12, 0.07, 0.48, -0.18, 1.22, 0.22, 0.32, 0, -0.35);
+      break;
+    }
     case 'marcus': { // MARCUS: warm smile, dark hair, plum jacket and his signature broad grin
       const skin = k.accent, hair = k.extra2 || 0x16110f;
       for (const side of [-1, 1]) {
@@ -400,6 +424,7 @@ export const BODY_STYLE = {
   ninja: { torso: 'capsule', tScale: [0.28, 0.3, 0.26], glove: 'sphere', gloveSize: 0.11, armThick: 0.045, legThick: 0.06 },
   marcus: { torso: 'capsule', tScale: [0.34, 0.34, 0.3], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
   mako:   { torso: 'capsule', tScale: [0.35, 0.33, 0.29], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
+  sword:  { torso: 'capsule', tScale: [0.32, 0.32, 0.28], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
 };
 
 /** Extras glued to your torso in first person (you see them when you look down). */
