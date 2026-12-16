@@ -37,7 +37,7 @@ export class Dummy {
       const pu = mesh(GEO.lowSphere, 0x111111, { parent: e, outline: false }); pu.scale.setScalar(0.5); pu.position.set(0, 0, -0.4);
     }
     this.label = textSprite('0%', '#ffffff', 0.25); this.label.position.y = 2.3; this.root.add(this.label);
-    this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = ''; this.gunMode = 'all'; this.mapGun = null; this.gunTarget = null;
+    this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = ''; this.gunMode = 'off'; this.mapGun = null; this.gunTarget = null;
     this.team = 1; this.damage = 0; this.ringOuts = 0; this.radius = 0.35; this.height = 1.8; this.weight = 1;
     makeHittable(this);
     const self = this;
@@ -48,7 +48,7 @@ export class Dummy {
   get pos() { return this.root.position; }
   center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
   knockback(dv, stun = 0) { if (this.mode === CPU && this.char) stun *= CPU_LEVELS[cpuLevel].stun; this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
-  setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'all'; this.mapGun = null; this.gunTarget = null; this.nextFire = 0; }
+  setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'off'; this.mapGun = null; this.gunTarget = null; this.nextFire = 0; }
   canShoot() { return this.gunMode === 'all' || (this.gunMode === 'map' && !!this.mapGun); }
   cycleMode(character = null) {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;

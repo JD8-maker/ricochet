@@ -19,7 +19,7 @@ import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 import { raceCourse } from './maps.js?v=12151650';
 import { CHARS, buildFigure } from './characters.js?v=12151650';
-import { Dummy } from './dummy.js?v=12161620';
+import { Dummy } from './dummy.js?v=12161621';
 import { Siege } from './siege.js?v=12161620';
 import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151650';
 import { SLOTS, WEAPONS } from './weapons.js?v=12161620';
@@ -105,6 +105,8 @@ export class Modes {
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
     const gunMode = mode === 'sword' ? 'off' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
+    // Let the player find a weapon before CPUs start hunting pickups.
+    this.gunBotPickupReady = gunMode === 'map' ? (g.now || 0) + 7.5 : 0;
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
     if (gunMode === 'map') this.spawnGunPickups();
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
@@ -166,8 +168,8 @@ export class Modes {
     g.player.root.visible = true;
   }
 
-  assignGunTargets(roster) {
-    const available = this.gunPickups.filter((p) => p.obj.visible);
+  assignGunTargets(roster, now = this.game.now || 0) {
+    const available = now >= this.gunBotPickupReady ? this.gunPickups.filter((p) => p.obj.visible) : [];
     for (const f of roster) {
       if (f === this.game.player || f.mode !== 4 || f.gunMode !== 'map' || f.mapGun || f.active === false || f.arenaOut) { if (f !== this.game.player) f.gunTarget = null; continue; }
       let best = null, bestD = Infinity;
@@ -184,7 +186,7 @@ export class Modes {
     if (g.inLobby) { d.active = false; return; }
     if (this.isArena && this.arenaRoster.length) {
       const roster = this.arenaRoster.filter((f) => !f.arenaOut);
-      this.assignGunTargets(roster);
+      this.assignGunTargets(roster, now);
       for (const f of roster) {
         if (f === g.player) continue;
         let target = null, best = Infinity;
@@ -199,7 +201,7 @@ export class Modes {
       return;
     }
     d.active = this.dummyActive;
-    if (d.active) { this.assignGunTargets([d]); d.target = g.player; d.update(dt, now); }
+    if (d.active) { this.assignGunTargets([d], now); d.target = g.player; d.update(dt, now); }
     for (const cpu of this.extraDummies) cpu.active = false;
   }
 
@@ -294,7 +296,7 @@ export class Modes {
       pickup.ring.rotation.z += dt * 1.8;
       const playerNear = g.player && pickup.obj.position.distanceTo(g.player.center(new THREE.Vector3())) <= 1.25;
       let bot = null;
-      if (!playerNear) for (const f of fighters) {
+      if (!playerNear && now >= this.gunBotPickupReady) for (const f of fighters) {
         if (f === g.player || f.mode !== 4 || !f.char || f.gunMode !== 'map' || f.mapGun || f.active === false || f.arenaOut || !f.root.visible) continue;
         if (pickup.obj.position.distanceTo(f.center(new THREE.Vector3())) <= 1.25) { bot = f; break; }
       }
@@ -737,7 +739,19 @@ export class Modes {
     const g = this.game, player = g.player;
     let roster = this.isArena ? (this.arenaRoster || []) : [g.dummy, ...(this.extraDummies || [])];
     roster = roster.filter((f) => f && f !== player && f.mode === 4 && f.active !== false && !f.arenaOut && f.root?.visible && f.pos);
-    if (!roster.length) { this.radar.visible = false; return; }
+    const showGunGuide = g.settings.guns === 'map' && !g.weapons?.owned?.size && this.gunPickups.some((p) => p.obj.visible);
+    if (!roster.length && !showGunGuide) { this.radar.visible = false; return; }
+    const nearestGun = showGunGuide ? this.gunPickups.filter((p) => p.obj.visible).sort((a, b) => a.obj.position.distanceToSquared(player.pos) - b.obj.position.distanceToSquared(player.pos))[0] : null;
+    let gunAngle = 0, gunDistance = 0;
+    if (nearestGun) {
+      const dx = nearestGun.obj.position.x - player.pos.x, dz = nearestGun.obj.position.z - player.pos.z;
+      gunDistance = Math.hypot(dx, dz);
+      const facing = this.camera.getWorldDirection(new THREE.Vector3());
+      const yaw = Math.atan2(facing.x, -facing.z);
+      gunAngle = Math.atan2(dx, -dz) - yaw;
+      while (gunAngle > Math.PI) gunAngle -= Math.PI * 2;
+      while (gunAngle < -Math.PI) gunAngle += Math.PI * 2;
+    }
     const wasHidden = !this.radar.visible;
     this.radar.visible = true;
     if (!wasHidden && now < this.radarAt) return;
@@ -754,8 +768,9 @@ export class Modes {
     const x = this.rc.getContext('2d');
     x.clearRect(0, 0, 1024, 160);
     x.fillStyle = 'rgba(18,10,34,0.78)'; x.beginPath(); x.roundRect(4, 4, 1016, 152, 24); x.fill();
-    x.font = '900 19px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#b8a8e8'; x.fillText('FACING', 512, 31);
+    x.font = nearestGun ? '900 17px system-ui, sans-serif' : '900 19px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = nearestGun ? '#ffe17a' : '#b8a8e8';
+    x.fillText(nearestGun ? `GUN: ${WEAPONS[nearestGun.id]?.name || nearestGun.id.toUpperCase()} · ${Math.round(gunDistance)}m` : 'FACING', 512, 31);
     x.strokeStyle = 'rgba(220,210,255,0.42)'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, 82); x.lineTo(944, 82); x.stroke();
     for (let i = 0; i <= 8; i++) {
       const tx = 80 + i * 108;
@@ -776,11 +791,16 @@ export class Modes {
         x.fillText(tag, px, py - 16);
       }
     });
+    if (nearestGun) {
+      const px = 512 + gunAngle / Math.PI * 420;
+      x.fillStyle = '#ffe17a'; x.beginPath();
+      x.moveTo(px, 94); x.lineTo(px + 9, 105); x.lineTo(px, 116); x.lineTo(px - 9, 105); x.closePath(); x.fill();
+    }
     const ally = points.find((p) => p.ally), rival = points.find((p) => !p.ally);
     x.fillStyle = allyColor; x.font = '800 18px system-ui, sans-serif'; x.textAlign = 'left';
-    x.fillText(ally ? 'ALLY ' + (ally.f.teamName || '') + ' · ' + Math.round(ally.dist) + 'm' : 'CYAN = TEAMMATE', 20, 132, 440);
+    x.fillText(ally ? 'ALLY ' + (ally.f.teamName || '') + ' · ' + Math.round(ally.dist) + 'm' : roster.length ? 'CYAN = TEAMMATE' : '', 20, 132, 440);
     x.fillStyle = '#ff8294'; x.textAlign = 'right';
-    x.fillText(rival ? 'RIVAL ' + (rival.f.teamName || '') + ' · ' + Math.round(rival.dist) + 'm' : 'RED = RIVAL', 1004, 132, 440);
+    x.fillText(rival ? 'RIVAL ' + (rival.f.teamName || '') + ' · ' + Math.round(rival.dist) + 'm' : roster.length ? 'RED = RIVAL' : '', 1004, 132, 440);
     x.textAlign = 'center'; x.fillStyle = '#ffffff';
     x.font = '900 23px system-ui, sans-serif'; x.beginPath(); x.moveTo(512, 47); x.lineTo(500, 64); x.lineTo(524, 64); x.closePath(); x.fill();
     this.rtex.needsUpdate = true;
