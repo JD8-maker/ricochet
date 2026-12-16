@@ -141,6 +141,7 @@ game.startMatch = (mapId) => {
   const gunMode = ['map', 'all', 'off'].includes(game.settings.guns) ? game.settings.guns : 'map';
   game.settings.guns = gunMode;
   weapons.setLoadout(gunMode, game.now || 0);
+  leftWeapons.setLoadout(gunMode, game.now || 0);
   modes.start(game.settings.mode || 'free', mapId); music.play(mapId);
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
