@@ -11,8 +11,8 @@
 //              'float'      SPROING:hold jump while falling = drift down like a cloud
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
-import * as THREE from '../vendor/three.module.min.js?v=12151643';
-import { GEO, mesh } from './gfx.js?v=12151643';
+import * as THREE from '../vendor/three.module.min.js?v=12151644';
+import { GEO, mesh } from './gfx.js?v=12151644';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -34,6 +34,9 @@ export const CHARS = [
   { id: 'kai', name: 'KAI', role: 'LIZARD NINJA', blurb: 'Wall-runs never end, unlimited wall jumps, 3 jumps.',
     jumps: 3, speed: 1.15, grav: 1.0, weight: 0.9, punch: 1.05, boost: 32, boostRegen: 22, dash: 1.15, airDashes: 2, special: 'wallmaster',
     colors: { body: 0x2a2630, accent: 0x1e1c22, shoe: 0x2a2420, glove: 0x2a2630, extra: 0xb02a2a, extra2: 0x3fae9a, ui: 0x3fd6b4 }, style: 'ninja' },
+  { id: 'marcus', name: 'MARCUS', role: 'BIG-LIPPED BRAWLER', blurb: 'Big smile, bigger slam. Air-slide to unleash a ground-pound shockwave.',
+    jumps: 2, speed: 1.0, grav: 1.0, weight: 1.1, punch: 1.25, boost: 30, boostRegen: 20, dash: 1.0, airDashes: 2, special: 'stomp',
+    colors: { body: 0x542b43, accent: 0x9b6140, shoe: 0xe9e9f2, glove: 0xb87850, extra: 0xc75f70, extra2: 0x16110f }, style: 'marcus' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -331,6 +334,32 @@ export function buildFigure(c) {
       add(GEO.box, red, 0.05, 0.04, 0.4, -0.08, 1.2, 0.3, 0.5, -0.3, -0.2);
       break;
     }
+    case 'marcus': { // MARCUS: warm smile, dark hair, plum jacket and his signature broad grin
+      const skin = k.accent, hair = k.extra2 || 0x16110f;
+      for (const side of [-1, 1]) {
+        add(GEO.box, k.shoe, 0.16, 0.11, 0.28, side * 0.14, 0.06, -0.04);
+        add(GEO.capsule, k.body, 0.085, 0.38, 0.09, side * 0.13, 0.34, 0);
+        add(GEO.box, k.body, 0.15, 0.12, 0.16, side * 0.13, 0.54, 0);
+      }
+      add(GEO.capsule, k.body, 0.33, 0.32, 0.26, 0, 0.91, 0);
+      add(GEO.box, k.extra, 0.3, 0.035, 0.025, 0, 1.08, -0.17, 0, 0, Math.PI / 4);
+      arms(1.08, 0.22, 0.4, 0.06, skin, k.glove, 0.1, 0.22, k.body);
+      // Familiar face: close-cropped hair, warm skin, and a broad, friendly grin.
+      add(GEO.sphere, skin, 0.34, 0.36, 0.31, 0, 1.48, 0);
+      add(GEO.sphere, hair, 0.35, 0.15, 0.32, 0, 1.72, 0.015);
+      add(GEO.box, hair, 0.56, 0.08, 0.12, 0, 1.64, -0.25);
+      for (const side of [-1, 1]) {
+        add(GEO.sphere, skin, 0.08, 0.1, 0.08, side * 0.32, 1.45, 0);
+        add(GEO.sphere, 0xffffff, 0.075, 0.085, 0.035, side * 0.11, 1.52, -0.28, 0, 0, 0, 0, false);
+        add(GEO.sphere, hair, 0.034, 0.045, 0.022, side * 0.105, 1.515, -0.313, 0, 0, 0, 0, false);
+        add(GEO.box, hair, 0.11, 0.026, 0.025, side * 0.11, 1.63, -0.28, 0, 0, side * -0.12);
+      }
+      add(GEO.sphere, skin, 0.06, 0.075, 0.055, 0, 1.42, -0.3);
+      add(GEO.sphere, k.extra, 0.235, 0.105, 0.06, 0, 1.32, -0.31);
+      add(GEO.sphere, 0x4a1d29, 0.155, 0.034, 0.018, 0, 1.33, -0.36);
+      add(GEO.box, 0xffffff, 0.12, 0.025, 0.01, 0, 1.35, -0.377, 0, 0, 0, 0, false);
+      break;
+    }
   }
   return g;
 }
@@ -343,6 +372,7 @@ export const BODY_STYLE = {
   puff:  { torso: 'ball', tScale: [0.66, 0.6, 0.62], glove: 'sphere', gloveSize: 0.11, armThick: 0.035, legThick: 0.05 },
   robot: { torso: 'box', tScale: [0.44, 0.48, 0.32], glove: 'sphere', gloveSize: 0.14, armThick: 0.055, legThick: 0.07 },
   ninja: { torso: 'capsule', tScale: [0.28, 0.3, 0.26], glove: 'sphere', gloveSize: 0.11, armThick: 0.045, legThick: 0.06 },
+  marcus: { torso: 'capsule', tScale: [0.34, 0.34, 0.3], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
 };
 
 /** Extras glued to your torso in first person (you see them when you look down). */
@@ -358,6 +388,11 @@ export function buildTorsoExtras(c) {
     add(GEO.box, k.accent, 0.28, 0.1, 0.04, 0, 0.08, -0.17, 0, 0, 0, 0.6);
   }
   if (c.style === 'ninja') { add(GEO.box, k.extra, 0.3, 0.06, 0.22, 0, -0.12, 0); add(GEO.box, 0xbfc4d6, 0.03, 0.75, 0.05, 0.08, 0.12, 0.2, 0.2, 0, 0.6); }
+   if (c.style === 'marcus') {
+     add(GEO.sphere, k.extra, 0.21, 0.085, 0.025, 0, 0.05, -0.18);
+     add(GEO.box, 0x4a1d29, 0.14, 0.025, 0.012, 0, 0.055, -0.204);
+     add(GEO.box, 0xffffff, 0.1, 0.02, 0.008, 0, 0.078, -0.215, 0, 0, 0, 0, false);
+   }
   return g;
 }
 

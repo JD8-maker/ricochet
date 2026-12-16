@@ -3,8 +3,8 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import * as THREE from '../vendor/three.module.min.js?v=12151643';
-import { play } from './sfx.js?v=12151643';
+import * as THREE from '../vendor/three.module.min.js?v=12151644';
+import { play } from './sfx.js?v=12151644';
 
 const OPTS = [
   { id: 'resume', name: 'RESUME', desc: 'back to it', color: 0x4dff66 },
