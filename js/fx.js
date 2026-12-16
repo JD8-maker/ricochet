@@ -1,6 +1,6 @@
 // Pooled comic-book impact bursts: a popping toon ball + a "POW!" word that floats up.
-import * as THREE from '../vendor/three.module.min.js?v=12151645';
-import { GEO, mesh, setColor, textSprite, setSpriteText, hex } from './gfx.js?v=12151645';
+import * as THREE from '../vendor/three.module.min.js?v=12151646';
+import { GEO, mesh, setColor, textSprite, setSpriteText, hex } from './gfx.js?v=12151646';
 
 const POOL = 14;
 const items = [];
