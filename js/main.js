@@ -4,24 +4,24 @@ import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPA
 import { Events } from './events.js?v=12151645';
 import { Juice } from './juice.js?v=12151645';
 import { updateBlocks } from './blocks.js?v=12151645';
-import { loadMap, MAPS } from './maps.js?v=12151645';
-import { Lobby } from './lobby.js?v=12151647';
-import { Player } from './player.js?v=12151645';
+import { loadMap, MAPS } from './maps.js?v=12151648';
+import { Lobby } from './lobby.js?v=12151648';
+import { Player } from './player.js?v=12151648';
 import { InputFrame, XRInput, DesktopInput } from './input.js?v=12151645';
 import { Hand } from './hands.js?v=12151647';
 import { Tricks } from './tricks.js?v=12151645';
 import { Commander } from './command.js?v=12151646';
 import { Pause } from './pause.js?v=12151645';
-import { CHARS } from './characters.js?v=12151645';
+import { CHARS } from './characters.js?v=12151648';
 import { updateSky } from './sky.js?v=12151645';
 import { ArmShot } from './armshot.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { Music } from './music.js?v=12151645';
-import { Modes, GAME_MODES } from './modes.js?v=12151647';
+import { Modes, GAME_MODES } from './modes.js?v=12151648';
 import { Weapons } from './weapons.js?v=12151647';
 import { Overdrive, Homing, Blaster } from './systems.js?v=12151645';
-import { Dummy, MODES } from './dummy.js?v=12151645';
-import { Body } from './body.js?v=12151645';
+import { Dummy, MODES } from './dummy.js?v=12151648';
+import { Body } from './body.js?v=12151648';
 import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12151645';
 import { fighters, makeHittable, ringOut } from './combat.js?v=12151645';
 import { initFx, updateFx, impact } from './fx.js?v=12151645';
@@ -75,7 +75,7 @@ const dummy = new Dummy(scene, DUMMY_SPAWN, player); game.dummy = dummy;
 
 makeHittable(player);
 player.onRespawn = () => { ringOut(player); impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), 0x33ffff, 'RING OUT!', 1.2); play('ringout', null, 0.8); };
-const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', surfstrike: 'homing', hominghit: 'punch' };
+const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', surfstrike: 'homing', hominghit: 'punch', surge: 'whoosh' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
@@ -185,7 +185,7 @@ function stompWave() {
   for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
   impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', 1.4); play('ringout', c, 0.9);
 }
-const MOMENTUM_WORDS = { surfstrike: ['SURF STRIKE!', 0x4dffd2], gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff] };
+const MOMENTUM_WORDS = { surfstrike: ['SURF STRIKE!', 0x4dffd2], gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff], surge: ['TIDE SURGE!', 0x48f0d4] };
 player.onEvent = (e) => {
   juice.onPlayerEvent(e);
   if (MOMENTUM_WORDS[e]) { const [w, c] = MOMENTUM_WORDS[e]; impact(player.center(new THREE.Vector3()).add(player.vel.clone().setLength(2)), c, w, 0.9); }

@@ -7,7 +7,7 @@ import { makeHittable, ringOut } from './combat.js?v=12151645';
 import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { CHARS, buildFigure } from './characters.js?v=12151645';
+import { CHARS, buildFigure } from './characters.js?v=12151648';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -37,7 +37,7 @@ export class Dummy {
       const pu = mesh(GEO.lowSphere, 0x111111, { parent: e, outline: false }); pu.scale.setScalar(0.5); pu.position.set(0, 0, -0.4);
     }
     this.label = textSprite('0%', '#ffffff', 0.25); this.label.position.y = 2.3; this.root.add(this.label);
-    this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = '';
+    this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = ''; this.gunMode = 'all'; this.mapGun = null; this.gunTarget = null;
     this.team = 1; this.damage = 0; this.ringOuts = 0; this.radius = 0.35; this.height = 1.8; this.weight = 1;
     makeHittable(this);
     const self = this;
@@ -48,6 +48,7 @@ export class Dummy {
   get pos() { return this.root.position; }
   center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
   knockback(dv, stun = 0) { if (this.mode === CPU && this.char) stun *= CPU_LEVELS[cpuLevel].stun; this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
+  setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'all'; this.mapGun = null; this.gunTarget = null; this.nextFire = 0; }
   cycleMode() {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;
     if (this.mode === CPU) this.becomeCPU(); else this.becomeDummy();
@@ -77,7 +78,9 @@ export class Dummy {
   }
 
   think(dt, now) {
-    const pos = this.root.position, ch = this.char, tp = this.target.pos, L = CPU_LEVELS[cpuLevel];
+    const pos = this.root.position, ch = this.char, L = CPU_LEVELS[cpuLevel];
+    const huntingGun = this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
+    const tp = huntingGun ? this.gunTarget.obj.position : this.target.pos;
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
     const to = _v.set(tp.x - pos.x, 0, tp.z - pos.z); const flat = to.length();
     const dir = flat > 1e-3 ? to.clone().divideScalar(flat) : new THREE.Vector3(0, 0, -1);
@@ -94,7 +97,7 @@ export class Dummy {
       this.edgeAhead = !P.raycast(ahead, _down, 5, solid, 0.4);
       if (this.edgeAhead && mdir !== dir) { mdir.copy(dir); this.strafeSide = -(this.strafeSide || 1); }
       this.voidBelow = !this.grounded && !P.raycast(pos.clone().setY(pos.y + 0.2), _down, 40, solid, 0.8);
-      this.targetOff = L.lead > 0 && !P.raycast(tp.clone().setY(tp.y + 0.3), _down, 30, solid, 0.6);
+      this.targetOff = L.lead > 0 && !P.raycast(this.target.pos.clone().setY(this.target.pos.y + 0.3), _down, 30, solid, 0.6);
     }
     if (L.dodge || L.swat) this.react(now, L);
     if (this.grounded) {
@@ -129,23 +132,29 @@ export class Dummy {
       }
       if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
     }
-    // melee: short flashy wind-up so you can see it coming, then a punch
-    const d3 = pos.distanceTo(tp);
-    if (!this.windup && d3 < L.reach && now > this.nextPunch) { this.windup = now + L.wind; }
-    if (this.windup && now >= this.windup) {
-      this.windup = 0; this.nextPunch = now + L.cool;
-      if (pos.distanceTo(tp) < L.reach + 0.4) {
-        const k = dir.clone().setY(0.45);
-        this.target.hit({ damage: 7 * ch.punch * L.dmg, base: 7 * (0.85 + L.dmg * 0.15), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
+    // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
+    if (!huntingGun) {
+      const d3 = pos.distanceTo(tp);
+      if (!this.windup && d3 < L.reach && now > this.nextPunch) { this.windup = now + L.wind; }
+      if (this.windup && now >= this.windup) {
+        this.windup = 0; this.nextPunch = now + L.cool;
+        if (pos.distanceTo(tp) < L.reach + 0.4) {
+          const k = dir.clone().setY(0.45);
+          this.target.hit({ damage: 7 * ch.punch * L.dmg, base: 7 * (0.85 + L.dmg * 0.15), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
+        }
       }
     }
     if (this.fig) this.fig.scale.setScalar(this.windup ? 1.12 : 1.05);
-    // ranged: keep peppering you when you run (and twice as hard while you're trying to recover)
-    if (flat > (L.lead ? 4 : 6)) {
+    // CPU ranged attacks follow the same lobby weapon rule as the player.
+    const canFire = this.gunMode === 'all' || (this.gunMode === 'map' && !!this.mapGun);
+    if (!huntingGun && canFire && flat > (L.lead ? 4 : 6)) {
       if (!this.nextFire) this.nextFire = now + Math.min(1.5, L.fire);
       if (now >= this.nextFire) {
         const n = this.shot;
-        const cfg = L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
+        const picked = this.mapGun;
+        const cfg = picked === 'rocket' || picked === 'bomb' ? ROCKET :
+          picked === 'shotgun' || picked === 'bouncer' || picked === 'vortex' ? ORB :
+          L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
         this.fire(now, cfg === ORB, L.lead, cfg);
         this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
       }
@@ -220,7 +229,8 @@ export class Dummy {
     const yaw = Math.atan2(-(tp.x - pos.x), -(tp.z - pos.z));
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
-    const txt = this.teamName ? `${this.teamName} ${Math.round(this.damage)}%` : `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]`;
+    const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
+    const txt = this.teamName ? `${this.teamName} ${Math.round(this.damage)}%${gunTag}` : `${Math.round(this.damage)}%  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;
     if (txt !== this.lastLabel) { setSpriteText(this.label, txt, this.damage > 100 ? '#ff6655' : '#ffffff', 0.22); this.lastLabel = txt; }
 
     if (cpu) { this.think(dt, now); return; }

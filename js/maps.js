@@ -25,6 +25,8 @@ export const MAPS = [
   { id: 'space', name: 'ZERO-G JUNKYARD', blurb: '35% gravity · asteroid field', sky: 'cosmos', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: null, grav: 0.35, killY: -140 },
   { id: 'tidal', name: 'TIDAL TEMPLE', blurb: 'low-gravity reef · island rail loop', sky: 'aurora', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 620], grav: 0.82, killY: -52 },
   { id: 'pinball', name: 'PINBALL PIT', blurb: 'neon bumpers · launch-pad arena', sky: 'synth', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [100, 420], grav: 0.92, killY: -34 },
+  { id: 'cloudline', name: 'CLOUDLINE CROSSING', blurb: 'high-altitude island circuit · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [130, 460], killY: -75 },
+  { id: 'close', name: 'CLOSE QUARTERS', blurb: 'compact brawl arena · wall-run pillars · night', sky: 'night', spawn: [0, 0.1, 11], dummy: [0, 0.1, -11], fog: [75, 260], killY: -32 },
 ];
 
 let root = null;
@@ -47,7 +49,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
@@ -776,4 +778,65 @@ function buildSpires(scene) {
   }
   bumperChain(scene, [[0, 14, 0], [0, 22, 0]]);
   seaAndClouds(scene, 2000, 260, { sea: 0x1b0f2e, cloud: 0xffa9c6, seaY: -70 });
+}
+
+
+// ------------------------------------------------------------ CLOUDLINE CROSSING
+// A readable ring of floating islands with deliberate launch routes, grind shortcuts and mid-air gates.
+function buildCloudline(scene) {
+  const colors = [0x79d8ed, 0xffc47a, 0xd49bff, 0x90f2d0];
+  const nodes = [island(scene, 0, 0, 0, 15, 0x7788bd)];
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 0, 0), 0x48f0d4, { launchSpeed: 25 });
+  sign(scene, 'CLOUDLINE · KEEP YOUR MOMENTUM', new THREE.Vector3(0, 8, -9), '#fff0c2', 1.05);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const r = 38 + (i % 2) * 4, y = 5 + Math.sin(i * 1.4) * 8;
+    const n = island(scene, Math.cos(a) * r, y, Math.sin(a) * r, 8 + (i % 3) * 0.8, colors[i % colors.length]);
+    nodes.push(n);
+    if (i % 2 === 0) makeTrampoline(scene, scene, n.top, colors[(i + 1) % colors.length], { launchSpeed: 22 });
+  }
+  for (let i = 0; i < nodes.length; i++) {
+    const A = nodes[i], B = nodes[(i + 1) % nodes.length];
+    const dir = new THREE.Vector3(B.x - A.x, 0, B.z - A.z).normalize();
+    const from = new THREE.Vector3(A.x + dir.x * (A.r - 1.4), A.y, A.z + dir.z * (A.r - 1.4));
+    const to = new THREE.Vector3(B.x - dir.x * (B.r * 0.45), B.y, B.z - dir.z * (B.r * 0.45));
+    launchPad(scene, from, to, 8 + Math.abs(B.y - A.y) * 0.3);
+    if (i % 2 === 1) launchPad(scene, to, from, 8 + Math.abs(B.y - A.y) * 0.3);
+    const mid = from.clone().lerp(to, 0.5);
+    mid.y = Math.max(from.y, to.y) + 9;
+    speedGate(scene, mid.clone().add(new THREE.Vector3(0, 2.5, 0)), dir, 2.8);
+    if (i % 2 === 0) makeRail(scene, [from.clone().add(new THREE.Vector3(0, 2, 0)), mid, to.clone().add(new THREE.Vector3(0, 2, 0))], colors[i % colors.length], { posts: false });
+    if (i < 4) bumperChain(scene, [from.clone().lerp(to, 0.25).add(new THREE.Vector3(0, 4, 0)), from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 7, 0)), from.clone().lerp(to, 0.75).add(new THREE.Vector3(0, 4, 0))]);
+  }
+  for (let i = 0; i < 5; i++) makeBody(scene, 'crate', new THREE.Vector3(-5 + i * 2.1, 0.38, 6), 0.7, C.crate, { mass: 6 });
+  seaAndClouds(scene, 900, 150, { sea: 0x536aa6, cloud: 0xf7ddff, seaY: -75 });
+}
+
+// ------------------------------------------------------------ CLOSE QUARTERS
+// Low cover and short wall-run routes keep fights in reach while preserving plenty of room to dodge.
+function buildClose(scene) {
+  const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];
+  island(scene, 0, 0, 0, 34, 0x39465f);
+  column(scene, 0, 0, 5, 0, 2.4, 0x57506c, { geo: GEO.cyl, cap: 0x9b7bff, wallrun: true });
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 2.4, 0), 0xffd84d, { launchSpeed: 20 });
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4, x = Math.cos(a) * 22, z = Math.sin(a) * 22;
+    column(scene, x, z, 1.6, 0, 9, neon[i], { geo: GEO.cyl, cap: 0x252338, emissive: 0.25 });
+    boostPad(scene, new THREE.Vector3(x * 0.78, 0.08, z * 0.78), new THREE.Vector3(-x, 0.3, -z), { speed: 27, w: 2.8, l: 4.2 });
+  }
+  wallrunWall(scene, new THREE.Vector3(-13, 0, -3.4), new THREE.Vector3(-11.8, 4.5, 3.4), 0x514c69);
+  wallrunWall(scene, new THREE.Vector3(11.8, 0, -3.4), new THREE.Vector3(13, 4.5, 3.4), 0x514c69);
+  wallrunWall(scene, new THREE.Vector3(-3.4, 0, -13), new THREE.Vector3(3.4, 4.5, -11.8), 0x514c69);
+  wallrunWall(scene, new THREE.Vector3(-3.4, 0, 11.8), new THREE.Vector3(3.4, 4.5, 13), 0x514c69);
+  // A short moving bridge creates changing approach angles without splitting the arena.
+  drifter(scene, new THREE.Vector3(0, 5.5, 0), new THREE.Vector3(7, 0.8, 3.2), new THREE.Vector3(9, 0, 0), 7, 0x48f0d4);
+  makeRail(scene, [[-22, 3, -8], [-11, 6, -4], [0, 4, 0], [11, 6, 4], [22, 3, 8]], 0xffd84d, { posts: false });
+  makeRail(scene, [[22, 3, -8], [11, 6, -4], [0, 4, 0], [-11, 6, 4], [-22, 3, 8]], 0x48f0d4, { posts: false });
+  speedGate(scene, new THREE.Vector3(0, 8, -19), new THREE.Vector3(0, 0, 1), 2.8);
+  speedGate(scene, new THREE.Vector3(0, 8, 19), new THREE.Vector3(0, 0, -1), 2.8);
+  launchPad(scene, new THREE.Vector3(-23, 0, 0), new THREE.Vector3(23, 0, 0), 7);
+  launchPad(scene, new THREE.Vector3(23, 0, 0), new THREE.Vector3(-23, 0, 0), 7);
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-3 + i * 2, 0.38, 27), 0.7, C.crate, { mass: 6 });
+  sign(scene, 'CLOSE IN · SWING BIG · STAY MOVING', new THREE.Vector3(0, 9, -27), '#ffdbf1', 1);
+  seaAndClouds(scene, 560, 90, { sea: 0x151328, cloud: 0x684273, seaY: -32 });
 }

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12151645';
-import { CHARS } from './characters.js?v=12151645';
+import { CHARS } from './characters.js?v=12151648';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -37,7 +37,7 @@ export class Player {
     this.state = 'air';
     this.height = 1.7; this.radius = T.radius; this.team = 0;
     this.statMul = 1; this.bonusDashes = 0;
-    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0 };
+    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0 };
     this.rail = null; this.railS = 0; this.railDir = 1; this.grindSpeed = 0; this.lastRail = null; this.hopChain = 0; this.preVy = 0; this.skipMove = false;
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
@@ -51,7 +51,7 @@ export class Player {
   }
 
   setCharacter(c) {
-    this.char = c; this.weight = c.weight;
+    this.char = c; this.weight = c.weight; this.t.surgeReady = 0;
     this.refill();
     this.onEvent('character');
   }
@@ -194,6 +194,16 @@ export class Player {
     }
     this.vel.x = vh.x; this.vel.z = vh.z;
     const sp = this.char.special;
+    if (sp === 'surge' && f.slide.pressed && !this.inHitstun && this.boost >= 24 && this.now >= this.t.surgeReady) {
+      const dir = v2.copy(wish);
+      if (dir.lengthSq() < 1e-4) { head.getWorldDirection(v3); dir.copy(v3).setY(0); }
+      if (dir.lengthSq() > 1e-4) {
+        dir.normalize(); this.vel.addScaledVector(dir, 12);
+        this.vel.y = Math.max(this.vel.y, -1) + 2.6;
+        this.boost -= 24; this.boostIdle = 0; this.t.surgeReady = this.now + 1.15;
+        this.onEvent('surge');
+      }
+    }
     if (sp === 'stomp' && f.slide.pressed && !this.stomping && !this.inHitstun) { this.stomping = true; this.vel.set(0, -38, 0); this.onEvent('stompstart'); }
     if (this.stomping) { this.vel.set(0, Math.min(this.vel.y, -38), 0); return; }
     const falling = this.vel.y < 0 && f.jump.held && this.now - this.t.jumpPressed > 0.15;
