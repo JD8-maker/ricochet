@@ -4,8 +4,8 @@ import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPA
 import { Events } from './events.js?v=12151645';
 import { Juice } from './juice.js?v=12151645';
 import { updateBlocks } from './blocks.js?v=12151645';
-import { loadMap, MAPS } from './maps.js?v=12151648';
-import { Lobby } from './lobby.js?v=12151648';
+import { loadMap, MAPS } from './maps.js?v=12151649';
+import { Lobby } from './lobby.js?v=12151649';
 import { Player } from './player.js?v=12151648';
 import { InputFrame, XRInput, DesktopInput } from './input.js?v=12151645';
 import { Hand } from './hands.js?v=12151647';
@@ -17,7 +17,7 @@ import { updateSky } from './sky.js?v=12151645';
 import { ArmShot } from './armshot.js?v=12151645';
 import { drawLogo } from './logo.js?v=12151645';
 import { Music } from './music.js?v=12151645';
-import { Modes, GAME_MODES } from './modes.js?v=12151648';
+import { Modes, GAME_MODES } from './modes.js?v=12151649';
 import { Weapons } from './weapons.js?v=12151647';
 import { Overdrive, Homing, Blaster } from './systems.js?v=12151645';
 import { Dummy, MODES } from './dummy.js?v=12151648';
@@ -29,7 +29,7 @@ import { initAudio, play } from './sfx.js?v=12151645';
 import { GEO, mesh, setColor } from './gfx.js?v=12151645';
 
 const SNAP_DEG = 45;
-const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map' } };
+const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
