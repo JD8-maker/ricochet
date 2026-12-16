@@ -17,8 +17,8 @@
 // Tapping another bullet while a menu is open parks the first one in AIM.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
-import { active as projectiles, spawn } from './projectiles.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
+import { active as projectiles, spawn } from './projectiles.js?v=12151650';
+import { fighters } from './combat.js?v=12151650';
 import { GEO, mesh, hex } from './gfx.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';

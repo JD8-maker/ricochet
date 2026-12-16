@@ -7,8 +7,8 @@
 //   - explosions: flash + double shockwave + debris; hard landings: dust ring; going fast: speed lines
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import { GEO } from './gfx.js?v=12151645';
-import { hooks, active as projectiles } from './projectiles.js?v=12151645';
-import { fighters, hitHooks } from './combat.js?v=12151645';
+import { hooks, active as projectiles } from './projectiles.js?v=12151650';
+import { fighters, hitHooks } from './combat.js?v=12151650';
 import { movers, moverOf, pushMover } from './world.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { play } from './sfx.js?v=12151645';

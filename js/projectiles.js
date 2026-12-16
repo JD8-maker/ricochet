@@ -4,13 +4,13 @@ import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, setColor } from './gfx.js?v=12151645';
 import { homingTargets, bodies } from './world.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
+import { fighters } from './combat.js?v=12151650';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
-  damage: 3, base: 2.5, growth: 5, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  damage: 3, base: 2.5, growth: 5, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
   cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xffbf1a, trail: 0.12,
 };
 export const ORB = {
@@ -22,7 +22,7 @@ export const ORB = {
 // pickup-gun ammo
 export const PELLET = {
   name: 'Pellet', speed: 48, gravity: 0, radius: 0.06, lifetime: 0.45, maxBounces: 0, restitution: 0.5, mass: 'light',
-  damage: 2.2, base: 2.2, growth: 2.2, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  damage: 2.2, base: 2.2, growth: 2.2, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
   cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xff8a1a, trail: 0.06,
 };
 export const SNIPE = {
@@ -213,7 +213,7 @@ class Projectile {
         if (hooks.hitFighter) hooks.hitFighter(this, f);
         const gain = this.cfg.bounceGain ? 1 + this.bounces * this.cfg.bounceGain : 1;
         f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: (this.cfg.base * (1 + this.charge * 0.5) + 4) * Math.sqrt(gain),
-          growth: this.cfg.growth, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
+          growth: this.cfg.growth, knockbackScale: this.cfg.knockbackScale, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
         if (ridden) this.rider.vel.y += 9; // surf-ram pops you up
         if (this.cfg.pierce) { this.lastHit = f; this.lastHitT = this.now; continue; }
         this.despawn();

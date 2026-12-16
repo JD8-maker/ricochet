@@ -5,12 +5,12 @@
 // CPU teams: 1-2 bots each. They brawl whoever's near, and lob bombs at enemy towers the rest of the time.
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import { GEO, mesh, setColor, hex } from './gfx.js?v=12151645';
-import { fighters, ringOut } from './combat.js?v=12151645';
+import { fighters, ringOut } from './combat.js?v=12151650';
 import { homingTargets, ENV } from './world.js?v=12151645';
-import { spires } from './maps.js?v=12151649';
-import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12151645';
-import { Dummy } from './dummy.js?v=12151648';
-import { spawn, BOMB } from './projectiles.js?v=12151645';
+import { spires } from './maps.js?v=12151650';
+import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12151650';
+import { Dummy } from './dummy.js?v=12151650';
+import { spawn, BOMB } from './projectiles.js?v=12151650';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 
@@ -38,7 +38,7 @@ export class Siege {
     for (const t of this.teams.slice(1)) for (let i = 0; i < per; i++) {
       const sp = t.S.door.clone().add(new THREE.Vector3(i * 1.5 - 0.75, 0.2, 0));
       const b = new Dummy(this.scene, sp, pl);
-      b.setMode(4); b.setGunMode(g.settings.guns || 'map'); b.team = t.id; b.teamName = t.name; b.siegeTeam = t; b.koSeen = b.ringOuts;
+      b.setMode(4); b.setGunMode(['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map'); b.team = t.id; b.teamName = t.name; b.siegeTeam = t; b.koSeen = b.ringOuts;
       const halo = mesh(GEO.ring, t.color, { parent: b.root, emissive: 0.9, outline: false }); halo.rotation.x = Math.PI / 2; halo.scale.setScalar(0.7); halo.position.y = 2.25;
       b.nextBomb = 3 + Math.random() * 4; b.retarget = 0;
       t.members.push(b); this.bots.push(b);
@@ -148,7 +148,7 @@ export class Siege {
     }
     // lob a bomb at the nearest enemy core (or whoever we're fighting) every few seconds
     b.nextBomb -= dt;
-    if (b.nextBomb <= 0 && b.target && b.char) {
+    if (b.canShoot() && b.nextBomb <= 0 && b.target && b.char) {
       b.nextBomb = 6 + Math.random() * 5;
       let aim = b.target.pos.clone();
       let cd = Infinity; for (const t of this.teams) if (t.id !== b.team && t.coreAlive) { const d = t.core.feet().distanceTo(pos); if (d < cd && d < 75) { cd = d; aim = t.core.feet().clone().add(new THREE.Vector3((Math.random() - 0.5) * 6, 1 + Math.random() * 4, (Math.random() - 0.5) * 6)); } }

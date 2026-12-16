@@ -6,9 +6,9 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, setColor } from './gfx.js?v=12151645';
-import { active as projectiles } from './projectiles.js?v=12151645';
+import { active as projectiles } from './projectiles.js?v=12151650';
 import { bodies } from './world.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
+import { fighters } from './combat.js?v=12151650';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
 

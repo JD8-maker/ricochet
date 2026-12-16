@@ -13,16 +13,16 @@
 import * as THREE from '../vendor/three.module.min.js?v=12151645';
 import * as P from './physics.js?v=12151645';
 import { GEO, mesh, hex, textSprite } from './gfx.js?v=12151645';
-import { fighters } from './combat.js?v=12151645';
+import { fighters } from './combat.js?v=12151650';
 import { homingTargets, movers, ENV } from './world.js?v=12151645';
 import { impact } from './fx.js?v=12151645';
 import { play } from './sfx.js?v=12151645';
-import { raceCourse } from './maps.js?v=12151649';
-import { CHARS, buildFigure } from './characters.js?v=12151648';
-import { Dummy } from './dummy.js?v=12151648';
-import { Siege } from './siege.js?v=12151649';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151645';
-import { SLOTS, WEAPONS } from './weapons.js?v=12151647';
+import { raceCourse } from './maps.js?v=12151650';
+import { CHARS, buildFigure } from './characters.js?v=12151650';
+import { Dummy } from './dummy.js?v=12151650';
+import { Siege } from './siege.js?v=12151650';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151650';
+import { SLOTS, WEAPONS } from './weapons.js?v=12151650';
 
 export const GAME_MODES = [
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
@@ -30,6 +30,7 @@ export const GAME_MODES = [
   { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · balanced teams · three stocks each' },
   { id: 'royale', name: 'BATTLE ROYALE', desc: '4–24 fighters · 3 stocks · last standing' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: '1 life, both at 150%. one hit kills' },
+  { id: 'sword', name: 'BLADE DUEL', desc: '1 stock · twin-blade fighters · no guns' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
   { id: 'laststand', name: 'LAST STAND', desc: 'survive 60 seconds of rising bullet rain' },
   { id: 'combo', name: 'COMBO RUSH', desc: '60 seconds · chain target smashes for points' },
@@ -78,9 +79,9 @@ export class Modes {
   }
 
   get dummyActive() { return this.mode === 'free' || this.isBrawl || this.isArena || this.mode === 'hill'; }
-  get isBrawl() { return this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm'; }
+  get isBrawl() { return this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
   get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
-  get lives() { return this.mode === 'sudden' ? 1 : 3; }
+  get lives() { return this.mode === 'sudden' || this.mode === 'sword' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
 
@@ -89,14 +90,16 @@ export class Modes {
     this.stop();
     const g = this.game, d = g.dummy;
     this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' ? 'live' : 'countdown'; this.cd = 2.4;
+    const bladeChar = mode === 'sword' ? CHARS.find((c) => c.special === 'sword') : null;
+    if (bladeChar) { this.swordRestoreChar = g.player.char; g.pickCharacter(bladeChar); }
     this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts;
     this.lastStandKO = 0; this.stormT = 0; this.score = 0; this.combo = 0; this.comboUntil = 0; this.targetRespawns = []; this.hillScore = [0, 0];
     if (this.isArena) this.setupArena(mode);
-    else if (this.isBrawl) { d.setMode(4); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
+    else if (this.isBrawl) { d.setMode(4, bladeChar); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
     else if (mode === 'hill') { d.setMode(4); d.root.visible = true; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
-    const gunMode = ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
+    const gunMode = mode === 'sword' ? 'off' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
     if (gunMode === 'map') this.spawnGunPickups();
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
@@ -203,6 +206,10 @@ export class Modes {
     this.arrow.visible = false; this.status.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
+    if (this.swordRestoreChar) {
+      const restore = this.swordRestoreChar; this.swordRestoreChar = null;
+      if (this.game.player && this.game.player.char !== restore && this.game.pickCharacter) this.game.pickCharacter(restore);
+    }
     this.phase = 'idle'; this.mode = 'free';
   }
 
