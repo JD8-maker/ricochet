@@ -2,17 +2,17 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12162006';
-import * as P from './physics.js?v=12162006';
-import { mesh } from './gfx.js?v=12162006';
-import { active as projectiles, pushback } from './projectiles.js?v=12162006';
-import { bodies } from './world.js?v=12162006';
-import { fighters } from './combat.js?v=12162006';
-import { impact } from './fx.js?v=12162006';
-import { play } from './sfx.js?v=12162006';
+import * as THREE from '../vendor/three.module.min.js?v=12171200';
+import * as P from './physics.js?v=12171200';
+import { mesh } from './gfx.js?v=12171200';
+import { active as projectiles, pushback } from './projectiles.js?v=12171200';
+import { bodies } from './world.js?v=12171200';
+import { fighters } from './combat.js?v=12171200';
+import { impact } from './fx.js?v=12171200';
+import { play } from './sfx.js?v=12171200';
 
 const HIST = 5;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 export class Hand {
   constructor(game, isLeft) {
@@ -23,13 +23,19 @@ export class Hand {
     this.lastQuat = new THREE.Quaternion();
     this.heldProj = null; this.heldBody = null; this.anchored = false; this.pulling = null; this.climbCol = null; this.climbLocal = new THREE.Vector3();
     this.anchorLocal = new THREE.Vector3(); this.objLocalPos = new THREE.Vector3(); this.objLocalQuat = new THREE.Quaternion();
-    this.gripTime = -99; this.punchReady = 0; this.chargeT = 0; this.punchCharged = false;
+    this.gripTime = -99; this.punchReady = 0; this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false;
+    this.prevHandPos = new THREE.Vector3(); this.hasPrevHandPos = false;
     this.bladePrevPos = new THREE.Vector3(); this.bladePrevDir = new THREE.Vector3(0, 0, -1);
     this.bladePos = new THREE.Vector3(); this.bladeDir = new THREE.Vector3(0, 0, -1); this.bladeReady = false;
     this.slashReady = 0; this.slashUntil = 0;
     const slashGeometry = new THREE.BufferGeometry();
-    slashGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21), 3));
-    this.slash = new THREE.Line(slashGeometry, new THREE.LineBasicMaterial({ color: 0x8cf6ff, transparent: true, opacity: 0.85, depthWrite: false }));
+    slashGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(42), 3));
+    const slashIndices = [];
+    for (let n = 0; n < 6; n++) slashIndices.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2);
+    slashGeometry.setIndex(slashIndices);
+    this.slash = new THREE.Mesh(slashGeometry, new THREE.MeshBasicMaterial({ color: 0x8cf6ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    this.slashPoints = Array.from({ length: 7 }, () => new THREE.Vector3());
+    this.slashDirs = Array.from({ length: 7 }, () => new THREE.Vector3());
     this.slash.frustumCulled = false; this.slash.visible = false; game.scene.add(this.slash);
     // trajectory preview
     this.trajPts = new Float32Array(24 * 3);
@@ -60,7 +66,7 @@ export class Hand {
     this.worldPos(this.bladePos); this.forward(this.bladeDir).normalize();
     if (!this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); this.bladeReady = true; }
     this.slash.visible = this.game.player.char?.special === 'sword' && now < this.slashUntil;
-    if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.14) * 0.85;
+    if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.24) * 0.9;
     if (input.grip.pressed) this.gripTime = now;
     this.traj.visible = false;
 
@@ -74,10 +80,12 @@ export class Hand {
     if (input.grip.pressed && this.game.vr && cmd.hasTagged(this)) { cmd.send(this, this.worldPos(_a), this.forward(_b)); return; }
     this.trySwat();
     if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryArmShot(); this.tryPull(); }
-    else { this.pulling = null; this.chargeT = 0; }
+    else { this.pulling = null; this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false; }
   }
 
   trackVelocity(dt, now) {
+    const previous = this.hist[this.hi];
+    this.prevHandPos.copy(previous.p); this.hasPrevHandPos = previous.t > 0;
     this.hi = (this.hi + 1) % HIST;
     const h = this.hist[this.hi]; this.worldPos(h.p); h.t = now;
     const o = this.hist[(this.hi + 1) % HIST];
@@ -307,10 +315,13 @@ export class Hand {
   // ---------------------------------------------------- melee
   updateChargePunch(dt) {
     if (!this.isLeft) return;
-    if (this.in.trigger.held) {
-      this.chargeT += dt;
-      if (this.chargeT >= 0.6 && !this.punchCharged) { this.punchCharged = true; this.pulse(0.5, 100); }
-    } else this.chargeT = 0;
+    if (!this.in.trigger.held) { this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false; return; }
+    if (this.chargeSpent) return;
+    this.chargeT += dt;
+    if (this.chargeT >= 0.6 && !this.punchCharged) {
+      this.punchCharged = true; this.pulse(0.65, 120);
+      const at = this.worldPos(_a); impact(at, 0xffd23a, 'CHARGED!', 0.65); play('whoosh', at, 0.35);
+    }
   }
 
   // full fist (grip + trigger) + a hard forward punch that didn't connect = the fist rockets off (ARM SHOT)
@@ -320,55 +331,67 @@ export class Hand {
     const hs = this.vel.length(), fwd = this.forward(_b);
     if (hs < 3 || this.vel.dot(fwd) < 2.4) return;
     const dir = _c.copy(this.vel).normalize().lerp(fwd, 0.5).normalize();
-    if (a.fire(dir, this.now)) { this.punchReady = this.now + 0.4; this.punchCharged = false; this.chargeT = 0; }
+    if (a.fire(dir, this.now)) { this.punchReady = this.now + 0.4; this.punchCharged = false; this.chargeSpent = this.in.trigger.held; this.chargeT = 0; }
   }
 
-  // PUNCH MAGNET: a broad forward swing pulls you toward a nearby rival and can connect through a forgiving fist window.
+  // CHARGED IMPACT LUNGE: a deliberate, aimed haymaker can carry your momentum into close range.
   magnet(hs, hp) {
-    if (hs < 2.2 || this.now < (this.magnetReady || 0)) return null;
+    if (!this.punchCharged || hs < 3.2 || this.now < (this.magnetReady || 0)) return null;
     const pl = this.game.player, swing = _b.copy(this.vel).divideScalar(hs);
     const me = pl.center(new THREE.Vector3());
-    let best = null, bestA = THREE.MathUtils.degToRad(62);
+    let best = null, bestA = THREE.MathUtils.degToRad(35);
     for (const f of fighters) {
       if (f.team === this.team || f.dead) continue;
       const c = f.feet().clone(); c.y += (f.height || 1.6) * 0.55;
       const to = c.sub(me), d = to.length();
-      if (d > 5 || d < 0.6) continue;
+      if (d > 3.6 || d < 0.6) continue;
       const a = swing.angleTo(to); if (a < bestA) { bestA = a; best = { f, to, d }; }
     }
     if (!best) return null;
-    this.magnetReady = this.now + 0.5;
-    const fv = best.f.vel || new THREE.Vector3();
-    const lunge = best.to.normalize().multiplyScalar(Math.min(16, 7 + best.d * 1.8));
-    pl.vel.copy(fv).add(lunge); pl.vel.y = Math.max(pl.vel.y, lunge.y + 1.5);
+    this.magnetReady = this.now + 1.2;
+    const lunge = best.to.normalize().multiplyScalar(Math.min(9, 4 + best.d * 1.35));
+    lunge.y += 1.2;
+    pl.vel.add(lunge).addScaledVector(best.f.vel || _g.set(0, 0, 0), 0.2).clampLength(0, 42);
     if (pl.state === 'ground') pl.state = 'air';
-    this.pulse(0.4, 30);
+    this.pulse(0.7, 70); impact(hp, 0xffbb32, 'IMPACT DASH!', 0.75); play('whoosh', hp, 0.6);
     return best;
   }
 
-  drawSwordTrail() {
+  drawSwordTrail(charged = this.punchCharged) {
     const positions = this.slash.geometry.attributes.position.array;
     for (let i = 0; i < 7; i++) {
       const t = i / 6;
       _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
       _f.lerpVectors(this.bladePrevDir, this.bladeDir, t).normalize();
-      _e.addScaledVector(_f, 1.25);
-      positions[i * 3] = _e.x; positions[i * 3 + 1] = _e.y; positions[i * 3 + 2] = _e.z;
+      this.slashPoints[i].copy(_e).addScaledVector(_f, 1.25);
+      this.slashDirs[i].copy(_f);
+    }
+    for (let i = 0; i < 7; i++) {
+      const tangent = _g.subVectors(this.slashPoints[Math.min(6, i + 1)], this.slashPoints[Math.max(0, i - 1)]);
+      const side = _h.crossVectors(tangent, this.slashDirs[i]);
+      if (side.lengthSq() < 1e-4) side.crossVectors(tangent, _i.set(0, 0, 1));
+      if (side.lengthSq() < 1e-4) side.crossVectors(tangent, _i.set(0, 1, 0));
+      side.normalize();
+      const width = 0.05 + 0.08 * Math.sin((i / 6) * Math.PI), center = this.slashPoints[i], j = i * 6;
+      positions[j] = center.x + side.x * width; positions[j + 1] = center.y + side.y * width; positions[j + 2] = center.z + side.z * width;
+      positions[j + 3] = center.x - side.x * width; positions[j + 4] = center.y - side.y * width; positions[j + 5] = center.z - side.z * width;
     }
     this.slash.geometry.attributes.position.needsUpdate = true;
-    this.slashUntil = this.now + 0.14;
+    this.slash.geometry.computeBoundingSphere();
+    this.slash.material.color.set(charged ? 0xffd16b : 0xa9f8ff);
+    this.slashUntil = this.now + 0.24;
     this.slash.visible = true;
-    this.slash.material.opacity = 0.85;
+    this.slash.material.opacity = 0.95;
   }
 
   tryPunch() {
     const linearSpeed = this.vel.length();
     const sword = this.game.player.char?.special === 'sword';
     const hs = sword ? Math.max(linearSpeed, this.angVel.length() * 0.9) : linearSpeed;
-    if (hs < (sword ? 1.5 : 2) || this.now < this.punchReady) return;
+    if (hs < (sword ? 1 : 2) || this.now < this.punchReady) return;
     const hp = this.worldPos(_a), bladeDir = sword ? this.bladeDir : null;
     if (sword && this.now >= this.slashReady) { this.drawSwordTrail(); this.slashReady = this.now + 0.1; }
-    const magnetTarget = sword ? null : this.magnet(hs, hp);
+    const magnetTarget = sword || !this.punchCharged ? null : this.magnet(hs, hp);
     let swingDir = null;
     if (sword) {
       _e.copy(this.bladePrevPos).addScaledVector(this.bladePrevDir, 1.1);
@@ -380,9 +403,8 @@ export class Hand {
     }
     for (const f of fighters) {
       if (f.team === this.team || f.dead) continue;
-      let gap = P.capsulePointDist(f.feet(), f.radius, f.height, hp);
+      let gap = Infinity;
       if (sword) {
-        gap = Infinity;
         for (let step = 0; step <= 4; step++) {
           const t = step / 4;
           _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
@@ -392,8 +414,15 @@ export class Hand {
             gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, point));
           }
         }
+      } else {
+        const start = this.hasPrevHandPos ? this.prevHandPos : hp;
+        const steps = this.hasPrevHandPos ? 4 : 1;
+        for (let step = 0; step <= steps; step++) {
+          _e.lerpVectors(start, hp, steps === 1 ? 1 : step / steps);
+          gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, _e));
+        }
       }
-      const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.9;
+      const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.6;
       if (sword ? gap > 0.34 : gap > 0.3 && !magnetHit) continue;
       const charged = this.punchCharged;
       const mult = charged ? (sword ? 1.85 : 2.5) : 1;
@@ -405,14 +434,19 @@ export class Hand {
       f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 : 4) * mult * assistMul,
         growth: sword ? 9 : 8, dir: dir.clone(),
         point: sword ? this.bladePos.clone().addScaledVector(bladeDir, 0.55) : hp.clone(), source: this.game.player });
-      this.punchCharged = false; this.chargeT = 0; this.punchReady = this.now + (sword ? 0.42 : 0.35);
+      this.punchCharged = false; this.chargeSpent = charged && this.in.trigger.held;
+      this.chargeT = 0; this.punchReady = this.now + (sword ? 0.42 : 0.35);
       if (sword) {
         const strike = this.bladePos.clone().addScaledVector(bladeDir, 0.85);
         impact(strike, charged ? 0xffe17a : 0xd7e7f0, charged ? 'POWER SLASH!' : 'SLASH!', charged ? 1.1 : 0.8);
         if (charged) {
           this.game.player.vel.addScaledVector(bladeDir, 2.4);
-          this.game.player.addBoost(8);
+          this.game.player.addBoost(14);
         }
+        this.drawSwordTrail(charged); this.slashReady = this.now + 0.08;
+      } else if (charged) {
+        impact(hp, 0xffbb32, 'HAYMAKER!', 1.2);
+        this.game.player.addBoost(12);
       }
       this.pulse(1, 100);
       this.game.overdrive.register('hit');

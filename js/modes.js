@@ -11,19 +11,19 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12162006';
-import * as P from './physics.js?v=12162006';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12162006';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12162006';
-import { homingTargets, movers, ENV } from './world.js?v=12162006';
-import { impact } from './fx.js?v=12162006';
-import { play } from './sfx.js?v=12162006';
-import { raceCourse } from './maps.js?v=12162006';
-import { CHARS, buildFigure } from './characters.js?v=12162006';
-import { Dummy } from './dummy.js?v=12162006';
-import { Siege } from './siege.js?v=12162006';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12162006';
-import { SLOTS, WEAPONS } from './weapons.js?v=12162006';
+import * as THREE from '../vendor/three.module.min.js?v=12171200';
+import * as P from './physics.js?v=12171200';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12171200';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12171200';
+import { homingTargets, movers, ENV } from './world.js?v=12171200';
+import { impact } from './fx.js?v=12171200';
+import { play } from './sfx.js?v=12171200';
+import { raceCourse } from './maps.js?v=12171200';
+import { CHARS, buildFigure } from './characters.js?v=12171200';
+import { Dummy } from './dummy.js?v=12171200';
+import { Siege } from './siege.js?v=12171200';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12171200';
+import { SLOTS, WEAPONS } from './weapons.js?v=12171200';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: 'first to 10 eliminations · respawn · gun pickups' },
