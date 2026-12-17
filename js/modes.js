@@ -11,19 +11,19 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12151645';
-import * as P from './physics.js?v=12151645';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12151645';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12151650';
-import { homingTargets, movers, ENV } from './world.js?v=12151645';
-import { impact } from './fx.js?v=12151645';
-import { play } from './sfx.js?v=12151645';
-import { raceCourse } from './maps.js?v=12151650';
-import { CHARS, buildFigure } from './characters.js?v=12151650';
-import { Dummy } from './dummy.js?v=12161622';
-import { Siege } from './siege.js?v=12161620';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12151650';
-import { SLOTS, WEAPONS } from './weapons.js?v=12161620';
+import * as THREE from '../vendor/three.module.min.js?v=12161645';
+import * as P from './physics.js?v=12161645';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12161645';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12161645';
+import { homingTargets, movers, ENV } from './world.js?v=12161645';
+import { impact } from './fx.js?v=12161645';
+import { play } from './sfx.js?v=12161645';
+import { raceCourse } from './maps.js?v=12161645';
+import { CHARS, buildFigure } from './characters.js?v=12161645';
+import { Dummy } from './dummy.js?v=12161645';
+import { Siege } from './siege.js?v=12161645';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12161645';
+import { SLOTS, WEAPONS } from './weapons.js?v=12161645';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: 'first to 10 eliminations · respawn · gun pickups' },
@@ -51,6 +51,18 @@ const bestKey = (mode, map) => `ricochet.best.${mode}.${map}`;
 const getBest = (mode, map) => { try { const v = parseFloat(localStorage.getItem(bestKey(mode, map))); return isFinite(v) ? v : null; } catch (e) { return null; } };
 const setBest = (mode, map, t) => { try { localStorage.setItem(bestKey(mode, map), String(t)); } catch (e) {} };
 export function bestText(mode, map) { const v = getBest(mode, map); return v === null ? '' : mode === 'combo' ? 'best ' + Math.round(v) + ' pts' : 'best ' + fmt(v); }
+const STYLE_KEY = (map) => `ricochet.style.${map}`;
+const getStyleBest = (map) => { try { const v = parseInt(localStorage.getItem(STYLE_KEY(map)), 10); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
+const setStyleBest = (map, score) => { try { localStorage.setItem(STYLE_KEY(map), String(score)); } catch (e) {} };
+const STYLE_POINTS = { return: 120, orbit: 90, ride: 130, boom: 105 };
+export function awardTrajectoryStyle(state, action, now) {
+  const base = STYLE_POINTS[action];
+  if (!base) return state;
+  const chain = now < state.until ? state.chain + 1 : 1;
+  const points = Math.round(base * (1 + Math.min(5, chain - 1) * 0.2));
+  return { score: state.score + points, chain, until: now + 2.3, lastAction: action, lastAward: points };
+}
+export function trajectoryRank(score) { return score >= 1800 ? 'S' : score >= 1200 ? 'A' : score >= 700 ? 'B' : score >= 300 ? 'C' : 'D'; }
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -60,6 +72,14 @@ export class Modes {
     this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
     this.objs = []; this.targets = []; this.rings = []; this.gunPickups = [];
     this.shooterHitHook = (f, h, kb) => {
+      if (this.mode === 'shootout' && h.source === this.game.player && h.trajectoryAction) {
+        this.style = awardTrajectoryStyle(this.style, h.trajectoryAction, Number.isFinite(h.time) ? h.time : (this.game.now || 0));
+        if (this.style.score > this.styleBest) { this.styleBest = this.style.score; setStyleBest(this.map, this.styleBest); }
+        if ([2, 4, 6].includes(this.style.chain) && h.point) {
+          impact(h.point.clone().setY(h.point.y + 0.7), 0xff3df2, `${this.style.chain} TRAJECTORY CHAIN! +${this.style.lastAward}`, 0.9);
+          play('overdrive', h.point, 0.35);
+        }
+      }
       if (this.mode !== 'shootout' || kb <= 0 || !f.vel) return;
       const dir = h.dir && h.dir.lengthSq() > 1e-6 ? h.dir.clone().normalize() : new THREE.Vector3(0, 1, 0);
       dir.y = Math.max(dir.y, 0.25); dir.normalize();
@@ -108,6 +128,7 @@ export class Modes {
     this.stop();
     const g = this.game, d = g.dummy;
     this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' || mode === 'shootout' ? 'live' : 'countdown'; this.cd = 2.4;
+    this.style = { score: 0, chain: 0, until: 0, lastAction: null, lastAward: 0 }; this.styleBest = getStyleBest(mapId);
     const bladeChar = mode === 'sword' ? CHARS.find((c) => c.special === 'sword') : null;
     if (bladeChar) { this.swordRestoreChar = g.player.char; g.pickCharacter(bladeChar); }
     this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts; this.lastPK = 0; this.lastCK = 0;
@@ -709,7 +730,7 @@ export class Modes {
       if (this.phase === 'live' && (pk >= 10 || ck >= 10)) {
         const draw = pk >= 10 && ck >= 10, won = ck >= 10 && pk < 10;
         this.phase = 'done'; this.doneAt = now + 4.5;
-        this.say(draw ? 'DRAW!' : won ? 'YOU WIN!' : 'CPU WINS', draw || won ? '#4dff66' : '#ff4d4d', 4.4, `FINAL SCORE  ${ck} — ${pk}`);
+        this.say(draw ? 'DRAW!' : won ? 'YOU WIN!' : 'CPU WINS', draw || won ? '#4dff66' : '#ff4d4d', 4.4, `FINAL  ${ck} — ${pk} · STYLE ${this.style.score} · RANK ${trajectoryRank(this.style.score)}`);
         play(draw || won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.2);
       }
       return;
@@ -861,7 +882,8 @@ export class Modes {
     let txt = '';
     if (this.mode === 'shootout') {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
-      txt = `SHOOTOUT  ${ck} — ${pk} YOU—CPU · YOU ${Math.ceil(g.player.health ?? 100)} HP · CPU ${Math.ceil(g.dummy.health ?? 100)} HP · FIRST TO 10`;
+      const chain = g.now < this.style.until ? this.style.chain : 0;
+      txt = `SHOOTOUT  ${ck} — ${pk} YOU—CPU · YOU ${Math.ceil(g.player.health ?? 100)} HP · CPU ${Math.ceil(g.dummy.health ?? 100)} HP · STYLE ${this.style.score} ${trajectoryRank(this.style.score)} · CHAIN ${chain} · BEST ${this.styleBest}`;
     } else if (this.mode === 'laststand') {
       const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
       txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}`;

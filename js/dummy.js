@@ -1,13 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12151645';
-import * as P from './physics.js?v=12151645';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12151645';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12151645';
-import { makeHittable, ringOut } from './combat.js?v=12151650';
-import { spawn, BOLT, ORB, ROCKET, active as projectiles } from './projectiles.js?v=12151650';
-import { impact } from './fx.js?v=12151645';
-import { play } from './sfx.js?v=12151645';
-import { CHARS, buildFigure } from './characters.js?v=12151650';
+import * as THREE from '../vendor/three.module.min.js?v=12161645';
+import * as P from './physics.js?v=12161645';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12161645';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12161645';
+import { makeHittable, ringOut } from './combat.js?v=12161645';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, BOMB, active as projectiles } from './projectiles.js?v=12161645';
+import { GUN_VORTEX } from './weapons.js?v=12161645';
+import { impact } from './fx.js?v=12161645';
+import { play } from './sfx.js?v=12161645';
+import { CHARS, buildFigure } from './characters.js?v=12161645';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -18,6 +19,20 @@ export const CPU_LEVELS = {
   brutal: { name: 'BRUTAL', spd: 10,  air: 11, fire: 0.75, wind: 0.11, cool: 0.38, dmg: 1.5,  reach: 2.5, lead: 1,    dodge: 0.9,  swat: 0.65, lunge: 1.6, strafe: 1,   stun: 0.55, rockets: true },
 };
 export const CPU_ORDER = ['easy', 'hard', 'brutal'];
+export const CPU_GUN_PROJECTILES = Object.freeze({
+  blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
+  grapple: BOLT, bouncer: BOUNCE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
+  clasher: null,
+});
+export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
+  const cfg = p.cfg;
+  const threat = cfg.mass === 'heavy' || cfg.explode > 0 || cfg.vortex || cfg.fuse || (p.vel && p.vel.length() > 30);
+  const reflectChance = cfg.canReflect === false ? 0 : level.swat * (threat ? 0.65 : 1);
+  const dodgeChance = Math.min(1 - reflectChance, level.dodge * (1 - reflectChance) * (threat ? 1.15 : 1));
+  if (roll < reflectChance) return 'reflect';
+  if (roll < reflectChance + dodgeChance) return 'dodge';
+  return 'none';
+}
 let cpuLevel = 'hard';
 try { cpuLevel = localStorage.getItem('ricochet.cpuLevel') || 'hard'; } catch (e) {}
 if (!CPU_LEVELS[cpuLevel]) cpuLevel = 'hard';
@@ -104,7 +119,8 @@ export class Dummy {
     if (L.dodge || L.swat) this.react(now, L);
     if (this.grounded) {
       this.jumpsLeft = ch.jumps; this.lastGround.copy(pos);
-      let want = shooterMode && !huntingGun ? (flat > 10 ? 1 : flat < 5 ? -1 : 0) : flat > 1.3 ? 1 : 0;
+      const usingClasher = shooterMode && this.mapGun === 'clasher';
+      let want = shooterMode && !huntingGun && !usingClasher ? (flat > 10 ? 1 : flat < 5 ? -1 : 0) : flat > 1.3 ? 1 : 0;
       if (this.targetOff && flat < 9) want = 0;                // you're off the edge: hold the ledge and shoot you down
       if (want && this.edgeAhead) {
         // gap ahead: jump it if the player is across and reachable, else hold the edge
@@ -135,7 +151,7 @@ export class Dummy {
       if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
     }
     // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
-    if (!huntingGun && !shooterMode) {
+    if (!huntingGun && (!shooterMode || this.mapGun === 'clasher')) {
       const d3 = pos.distanceTo(tp), sword = ch.special === 'sword', reach = L.reach + (sword ? 0.65 : 0);
       if (!this.windup && d3 < reach && now > this.nextPunch) { this.windup = now + L.wind; }
       if (this.windup && now >= this.windup) {
@@ -158,8 +174,7 @@ export class Dummy {
           if (toward < desired) this.vel.addScaledVector(dir, desired - toward);
           this.nextFire = now + 2.4;
         } else {
-          const cfg = picked === 'rocket' || picked === 'bomb' ? ROCKET :
-            picked === 'shotgun' || picked === 'bouncer' || picked === 'vortex' ? ORB :
+          const cfg = this.gunMode === 'map' ? (CPU_GUN_PROJECTILES[picked] || BOLT) :
             L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
           this.fire(now, cfg === ORB, L.lead, cfg);
           this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
@@ -172,7 +187,7 @@ export class Dummy {
   react(now, L) {
     const c = this.center(new THREE.Vector3());
     for (const p of projectiles) {
-      if (p.state !== 'flying' || p.team === this.team || p.rider || p.tagHand || (p.cpuSeen === this && p.cpuPlan !== 'swat')) continue;
+      if (p.state !== 'flying' || p.team === this.team || p.rider || p.tagHand || (p.cpuSeen === this && p.cpuPlan !== 'swat' && p.cpuPlan !== 'reflect')) continue;
       const rel = c.clone().sub(p.pos), d = rel.length();
       if (d > 8) continue;
       const sp = p.vel.length(); if (sp < 3) continue;
@@ -180,15 +195,17 @@ export class Dummy {
       if (closing <= 0) continue;
       const miss = Math.sqrt(Math.max(0, d * d - closing * closing));
       if (miss > 1.4 || closing / sp > 0.6) continue;
-      if (p.cpuSeen !== this) {                               // decide once per bullet: swat it, dodge it, or eat it
-        p.cpuSeen = this; const r = Math.random();
-        p.cpuPlan = p.cfg.mass !== 'heavy' && r < L.swat ? 'swat' : r < L.swat + L.dodge * (1 - L.swat) ? 'dodge' : 'none';
+      if (p.cpuSeen !== this) {                               // choose once per shot, weighing explosive/heavy threats
+        p.cpuSeen = this; p.cpuPlan = chooseCpuProjectilePlan(p, L);
       }
-      if (p.cpuPlan === 'swat' && d > 1.8 + sp * 0.05) continue;           // let it come to us
-      if (p.cpuPlan === 'swat') {
-        const back = this.target.pos.clone().setY(this.target.pos.y + 1.1).sub(p.pos).normalize().multiplyScalar(Math.max(sp * 1.1, 22));
-        p.redirect(back, this.team, this, now);
-        impact(p.pos.clone(), 0xff5fa8, 'SWAT!', 0.7); play('swat', p.pos, 0.8);
+      if (p.cpuPlan === 'none') continue;
+      if ((p.cpuPlan === 'swat' || p.cpuPlan === 'reflect') && d > 1.8 + sp * 0.05) continue;
+      if (p.cpuPlan === 'swat' || p.cpuPlan === 'reflect') {
+        const original = p.shooter;
+        const target = original && original.team !== this.team && original.active !== false && !original.arenaOut ? original : this.target;
+        const targetPoint = target.center ? target.center(new THREE.Vector3()) : target.feet().clone().setY(target.feet().y + 1.1);
+        p.command(targetPoint, target, Math.max(sp * 1.1, 26), this, now);
+        impact(p.pos.clone(), 0xff5fa8, 'REFLECT!', 0.7); play('swat', p.pos, 0.8);
         this.windup = 0; this.nextPunch = now + 0.3;
         return;
       }
@@ -199,9 +216,9 @@ export class Dummy {
           this.vel.x += side.x * 9; this.vel.z += side.z * 9;
           if (Math.random() < 0.5 || p.pos.y < c.y - 0.2) { this.vel.y = Math.max(this.vel.y, 7.5); if (!this.grounded) this.jumpsLeft--; }
           this.lungeT = now + 0.5;
+          return;
         }
       }
-      return;
     }
   }
 
@@ -267,8 +284,16 @@ export class Dummy {
     // lead the shot: aim where you'll BE, not where you are
     if (lead && this.target.vel) aim.addScaledVector(this.target.vel, lead * Math.min(1.2, aim.distanceTo(muzzle) / speed));
     const dir = aim.sub(muzzle).normalize();
+    if (cfg === PELLET) {
+      for (let i = 0; i < 7; i++) {
+        const spread = new THREE.Vector3((Math.random() - 0.5) * 0.24, (Math.random() - 0.5) * 0.24, (Math.random() - 0.5) * 0.24);
+        spawn(PELLET, muzzle.clone(), dir.clone().add(spread).normalize().multiplyScalar(speed), this.team, this, now);
+      }
+      play('punch', muzzle, 0.6);
+      return true;
+    }
     spawn(cfg, muzzle, dir.multiplyScalar(speed), this.team, this, now);
-    play(cfg === ROCKET ? 'whoosh' : cfg === ORB ? 'orb' : 'pew', muzzle, 0.8);
+    play(cfg === ROCKET || cfg === BOMB ? 'whoosh' : cfg === ORB || cfg.vortex ? 'orb' : cfg === BOUNCE ? 'boing' : 'pew', muzzle, 0.8);
     return true;
   }
 }

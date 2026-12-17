@@ -1,7 +1,7 @@
 // Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12151645';
-import { impact } from './fx.js?v=12151645';
-import { play } from './sfx.js?v=12151645';
+import * as THREE from '../vendor/three.module.min.js?v=12161645';
+import { impact } from './fx.js?v=12161645';
+import { play } from './sfx.js?v=12161645';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
@@ -16,6 +16,8 @@ export const KB_BONUS = 8;   // flat extra launch on hits that carry knockback; 
 const _dir = new THREE.Vector3();
 export function applyHit(f, h) {
   if (h.source && h.source.team !== undefined && h.source.team === f.team) return;
+  const hitTime = Number.isFinite(h.time) ? h.time : performance.now() / 1000;
+  f.lastHitBy = h.source || null; f.lastHitAt = hitTime; f.lastHitAction = h.trajectoryAction || null;
   const guard = f.guard ? f.guard(h) : 1;
   let dmg = h.damage * guard, base = h.base * guard, growth = h.growth * guard;
   f.damage = Math.min(999, f.damage + dmg);

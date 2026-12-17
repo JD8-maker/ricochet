@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12151645';
-import * as P from './physics.js?v=12151645';
-import { GEO, mesh, setColor } from './gfx.js?v=12151645';
-import { homingTargets, bodies } from './world.js?v=12151645';
-import { fighters } from './combat.js?v=12151650';
-import { impact } from './fx.js?v=12151645';
-import { play } from './sfx.js?v=12151645';
+import * as THREE from '../vendor/three.module.min.js?v=12161645';
+import * as P from './physics.js?v=12161645';
+import { GEO, mesh, setColor } from './gfx.js?v=12161645';
+import { homingTargets, bodies } from './world.js?v=12161645';
+import { fighters } from './combat.js?v=12161645';
+import { impact } from './fx.js?v=12161645';
+import { play } from './sfx.js?v=12161645';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -67,6 +67,17 @@ export const BOMB = {
 // world hooks (destructible blocks listen here): explode(center, radius, projectile), hitBlock(block, damage, projectile)
 export const hooks = { explode: [], hitBlock: null, hitFighter: null, bounce: null };
 
+/** Explode Early keeps native blast sizes; other rounds scale by heft, damage, charge, and ricochets. */
+export function earlyDetonationRadius(p) {
+  const cfg = p.cfg;
+  if (Number.isFinite(cfg.explode) && cfg.explode > 0) return cfg.explode;
+  const mass = cfg.mass === 'heavy' ? 1.35 : cfg.mass === 'medium' ? 1.15 : 1;
+  const damage = Math.max(0, Number(cfg.damage) || 0);
+  const bounce = Math.min(6, Math.max(0, p.bounces || 0));
+  const charge = Math.max(0, p.charge || 0);
+  return Math.min(3.6, Math.max(1.6, (1.65 + damage * 0.08 + bounce * 0.12 + charge * 0.3) * mass));
+}
+
 export function explode(p, R = p.cfg.explode || 3.2) {
   const c = p.pos;
   for (const fn of hooks.explode) fn(c, R, p);
@@ -76,7 +87,7 @@ export function explode(p, R = p.cfg.explode || 3.2) {
     const d = fc.distanceTo(c); if (d > R) continue;
     const k = 1 - d / R, dir = fc.clone().sub(c); if (dir.lengthSq() < 1e-4) dir.set(0, 1, 0); dir.normalize();
     if (f === p.owner) { const kick = p.cfg.selfKick || 18, kk = p.cfg.selfKick ? Math.max(k, 0.55) : k; f.knockback(dir.multiplyScalar(kick * kk).add(_v2.set(0, 6 * kk, 0)), 0); continue; }
-    f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k) + 4, growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner });
+    f.hit({ damage: p.cfg.damage * (0.4 + 0.6 * k) * p.damageMul, base: p.cfg.base * (0.5 + 0.5 * k) + 4, growth: p.cfg.growth * k, dir, point: c.clone(), source: p.owner, trajectoryAction: p.trajectoryAction, time: p.now });
   }
   for (const b of bodies) {
     if (b.anchor || b.heldBy) continue;
@@ -126,7 +137,7 @@ class Projectile {
     this.origin = (this.origin || new THREE.Vector3()).copy(pos);
     this.team = team; this.owner = owner; this.shooter = owner;
     this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false;
-    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9; this.seek = null;
+    this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9; this.seek = null; this.cpuSeen = null; this.cpuPlan = null; this.trajectoryAction = null;
     if (this.ring) this.ring.visible = false;
     this.mesh.visible = true; this.trail.visible = true;
     for (let i = 0; i < TRAIL_N; i++) this.trailPts.set([pos.x, pos.y, pos.z], i * 3);
@@ -213,7 +224,7 @@ class Projectile {
         if (hooks.hitFighter) hooks.hitFighter(this, f);
         const gain = this.cfg.bounceGain ? 1 + this.bounces * this.cfg.bounceGain : 1;
         f.hit({ damage: this.cfg.damage * this.damageMul * gain * (ridden ? 1.5 : 1), base: (this.cfg.base * (1 + this.charge * 0.5) + 4) * Math.sqrt(gain),
-          growth: this.cfg.growth, knockbackScale: this.cfg.knockbackScale, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner });
+          growth: this.cfg.growth, knockbackScale: this.cfg.knockbackScale, dir: this.vel.clone().normalize(), point: this.pos.clone(), source: this.owner, trajectoryAction: this.trajectoryAction, time: this.now });
         if (ridden) this.rider.vel.y += 9; // surf-ram pops you up
         if (this.cfg.pierce) { this.lastHit = f; this.lastHitT = this.now; continue; }
         this.despawn();
@@ -291,13 +302,13 @@ class Projectile {
   }
   tag(hand, player, now) {
     this.orbit = null; this.mine = null;
-    this.tagHand = hand; this.guide = null; this.team = player.team; this.owner = player; this.lastInteract = now;
+    this.tagHand = hand; this.guide = null; this.team = player.team; this.owner = player; this.lastInteract = now; this.now = now;
     this.vel.set(0, 0, 0); this.hoverY = this.pos.y; this.age = 0;
     setColor(this.mesh, this.cfg.color, 1.0);
   }
   command(target, fighter, speed, player, now) {
     this.orbit = null; this.mine = null;
-    this.tagHand = null; this.team = player.team; this.owner = player; this.age = 0; this.bounces = 0; this.lastInteract = now;
+    this.tagHand = null; this.team = player.team; this.owner = player; this.age = 0; this.bounces = 0; this.lastInteract = now; this.now = now;
     this.guide = { point: target.clone(), fighter, speed: Math.max(speed, this.cfg.speed * 1.5), t: 0 };
     this.vel.copy(target).sub(this.pos).normalize().multiplyScalar(this.guide.speed);
     this.visuals();
@@ -316,7 +327,7 @@ class Projectile {
   startOrbit(player, now, secs, release) {
     this.tagHand = null; this.guide = null; this.mine = null;
     this.team = player.team; this.owner = player; this.lastInteract = now;
-    this.orbit = { player, until: now + secs, ang: Math.random() * Math.PI * 2, release };
+    this.now = now; this.orbit = { player, until: now + secs, ang: Math.random() * Math.PI * 2, release };
   }
   tickOrbit(dt, now) {
     const o = this.orbit; this.age = 0;
@@ -355,7 +366,7 @@ class Projectile {
   makeRideable() {
     if (this.cfg.canRide) return;
     let rc = RIDE_CFG.get(this.cfg);
-    if (!rc) { rc = { ...this.cfg, canRide: true, radius: Math.max(0.45, this.cfg.radius), rideSpeed: 13, rideMax: 10, steer: 1.8, lifetime: 12, gravity: 0, maxBounces: Infinity, restitution: 0.9, explode: 0 }; RIDE_CFG.set(this.cfg, rc); }
+    if (!rc) { rc = { ...this.cfg, canRide: true, radius: Math.max(0.45, this.cfg.radius), rideSpeed: 13, rideMax: 10, steer: 1.8, lifetime: 12, gravity: 0, maxBounces: Infinity, restitution: 0.9 }; RIDE_CFG.set(this.cfg, rc); }
     this.cfg = rc;
     this.deck = P.addCyl(this.pos.x, this.pos.z, this.radius, this.pos.y - this.radius, this.pos.y + this.radius, {});
     this.deck.tags.projectile = this; this.deck.tags.rideable = this;
@@ -410,8 +421,8 @@ class Projectile {
     void k;
   }
 
-  /** Every bullet gently curves toward the enemy it's already roughly flying at (yours AND theirs).
-   *  Only inside a 22 degree cone, max ~1.6 rad/s of turn, speed unchanged: a near-miss becomes a hit, a bad shot stays bad. */
+  /** Every bullet gets a small aim assist toward an enemy it's already nearly lined up with.
+   *  The narrow cone and low turn rate help close near-misses without steering shots for the player. */
   assist(dt) {
     const sp = this.vel.length(); if (sp < 4) return;
     let best = null, bestA = ASSIST_ANG;
@@ -450,7 +461,7 @@ class Projectile {
     }
   }
 
-  detonate() { explode(this, Math.max(this.cfg.explode || 0, 3 + this.radius * 3)); this.despawn(); }
+  detonate(now = this.now) { this.now = now; explode(this, earlyDetonationRadius(this)); this.despawn(); }
 
   markRidden(player) { this.rider = player; this.riderSeen = this.now; this.team = player.team; this.owner = player; }
   onRidden(player, wish, dt) {
@@ -490,7 +501,7 @@ class Projectile {
   }
 }
 const RIDE_CFG = new Map();
-const ASSIST_ANG = THREE.MathUtils.degToRad(40), ASSIST_RATE = 5;   // real lock-on: shots + reflections bend hard into enemies
+const ASSIST_ANG = THREE.MathUtils.degToRad(10), ASSIST_RATE = 1.2;
 const _n = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _zero = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 
 export function initProjectiles(sc) { scene = sc; for (let i = 0; i < 20; i++) pool.push(new Projectile()); }
