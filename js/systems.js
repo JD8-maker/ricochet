@@ -1,12 +1,12 @@
 // Overdrive meter, homing lock-on, blaster.
-import { recoil } from './weapons.js?v=12162006';
-import * as THREE from '../vendor/three.module.min.js?v=12162006';
-import * as P from './physics.js?v=12162006';
-import { GEO, mesh } from './gfx.js?v=12162006';
-import { homingTargets } from './world.js?v=12162006';
-import { spawn, BOLT, ORB } from './projectiles.js?v=12162006';
-import { impact } from './fx.js?v=12162006';
-import { play } from './sfx.js?v=12162006';
+import { recoil } from './weapons.js?v=12171200';
+import * as THREE from '../vendor/three.module.min.js?v=12171200';
+import * as P from './physics.js?v=12171200';
+import { GEO, mesh } from './gfx.js?v=12171200';
+import { homingTargets } from './world.js?v=12171200';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12171200';
+import { impact } from './fx.js?v=12171200';
+import { play } from './sfx.js?v=12171200';
 
 // ---------------------------------------------------------------- Overdrive
 const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3, grind: 6, railjump: 6, railend: 3, boostpad: 4, gate: 8, hop: 5, surfstrike: 10 };
@@ -62,22 +62,12 @@ export class Homing {
       player.onEvent('surfstrike'); return;
     }
     if (pressed && this.candidate && now >= this.ready && player.beginHoming(this.candidate)) {
-      this.last = this.candidate; this.lastTime = now; this.ready = now + 0.95;
+      this.last = this.candidate; this.lastTime = now;
+      this.ready = now + (this.candidate.kind === 'opponent' ? 1.35 : 0.45);
     }
   }
   find(head, hp, player, now) {
-    // Combo lock still closes distance, but leaves sword-range exchanges to melee.
-    const tnow = performance.now() / 1000;
     const pt = new THREE.Vector3();
-    for (const t of homingTargets) {
-      const f = t.ref;
-      if (t.kind !== 'opponent' || t.dead || !f || f.arenaOut || f.team === player.team) continue;
-      if (t === this.last && now - this.lastTime < 1.05) continue;
-      if (f.comboUntil > tnow && f.comboBy && f.comboBy.team === player.team) {
-        const d = t.point(pt).distanceTo(hp);
-        if (d >= 4.5 && d < 40) return t;
-      }
-    }
     const fwd = head.getWorldDirection(new THREE.Vector3());
     const maxAng = THREE.MathUtils.degToRad(28);
     let best = null, bestScore = Infinity;
@@ -89,10 +79,11 @@ export class Homing {
       t.point(pt); to.subVectors(pt, hp);
       const d = to.length();
       const minDistance = t.kind === 'opponent' ? 4.5 : 1.5;
-      if (d < minDistance || d > t.range) continue;
+      const range = t.kind === 'opponent' ? Math.min(t.range, 18) : t.range;
+      if (d < minDistance || d > range) continue;
       const ang = fwd.angleTo(to);
       if (ang > maxAng) continue;
-      const score = ang / maxAng + (d / t.range) * 0.6;
+      const score = ang / maxAng + (d / range) * 0.6;
       if (score >= bestScore) continue;
       const own = (c) => c !== t.col && !(t.ref && (c.tags.body === t.ref || c.tags.trampoline === t.ref || c.tags.projectile === t.ref)) && !c.tags.projectile;
       const hit = P.raycast(hp, to.clone().divideScalar(d), d - 1.0, own, 0.5);
