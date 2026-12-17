@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12161645';
-import * as P from './physics.js?v=12161645';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12161645';
-import { applySky } from './sky.js?v=12161645';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12161645';
+import * as THREE from '../vendor/three.module.min.js?v=12162006';
+import * as P from './physics.js?v=12162006';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12162006';
+import { applySky } from './sky.js?v=12162006';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12162006';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12161645';
+  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12162006';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -28,6 +28,8 @@ export const MAPS = [
   { id: 'cloudline', name: 'CLOUDLINE CROSSING', blurb: 'high-altitude island circuit · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [130, 460], killY: -75 },
   { id: 'close', name: 'CLOSE QUARTERS', blurb: 'compact brawl arena · wall-run pillars · night', sky: 'night', spawn: [0, 0.1, 11], dummy: [0, 0.1, -11], fog: [75, 260], killY: -32 },
   { id: 'causeway', name: "TITAN'S CAUSEWAY", blurb: 'huge mesa network · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [220, 700], killY: -95 },
+  { id: 'mall', name: 'MEGAMALL MAYHEM', blurb: 'three floors · open atrium · moving lifts', sky: 'night', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [240, 760], killY: -72 },
+  { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
 ];
 
 let root = null;
@@ -50,7 +52,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
@@ -884,4 +886,133 @@ function buildCauseway(scene) {
   for (let i = 0; i < 7; i++) makeBody(scene, 'crate', new THREE.Vector3(-8 + i * 2.6, 0.38, 12), 0.7, C.crate, { mass: 6 });
   bumperChain(scene, [[0, 4, 0], [0, 9, 0], [0, 15, 0]]);
   seaAndClouds(scene, 1800, 280, { sea: 0x3a2851, cloud: 0xf3c58f, seaY: -95 });
+}
+
+// ------------------------------------------------------------ MEGAMALL MAYHEM
+// A 340 x 280 m three-level mall. The open atrium keeps long shots readable while galleries, store walls,
+// escalator rails and moving lifts give fighters several ways to change elevation and break sight lines.
+function buildMall(scene) {
+  const floor = 0x413955, trim = 0xff4fa3, aqua = 0x48f0d4, gold = 0xffd84d;
+  slab(scene, new THREE.Vector3(0, -1, 0), new THREE.Vector3(340, 2, 280), floor);
+  sign(scene, 'MEGAMALL MAYHEM · OPEN LATE, FALL FOREVER', new THREE.Vector3(0, 14, -18), '#ffe0f1', 1.4);
+
+  // Wide upper galleries wrap the atrium without sealing off the cross-map sightlines.
+  const gallery = (y, reach, width, color) => {
+    slab(scene, new THREE.Vector3(0, y - 1, -reach), new THREE.Vector3(reach * 2, 2, width), color);
+    slab(scene, new THREE.Vector3(0, y - 1, reach), new THREE.Vector3(reach * 2, 2, width), color);
+    slab(scene, new THREE.Vector3(-reach, y - 1, 0), new THREE.Vector3(width, 2, reach * 2 - width), color);
+    slab(scene, new THREE.Vector3(reach, y - 1, 0), new THREE.Vector3(width, 2, reach * 2 - width), color);
+  };
+  gallery(30, 112, 34, 0x504362);
+  gallery(60, 82, 26, 0x59456f);
+
+  // Atrium columns and shopfront cover create cover islands instead of a single empty shooting floor.
+  for (let x = -132; x <= 132; x += 44) for (let z = -104; z <= 104; z += 52) {
+    if (Math.abs(x) < 34 && Math.abs(z) < 34) continue;
+    const c = column(scene, x, z, 3.2, 0, 21 + ((x / 44 + z / 52) % 2) * 4, 0x74628d,
+      { geo: GEO.cyl, cap: 0x48f0d4, wallrun: true });
+    if ((Math.round(x / 44) + Math.round(z / 52)) % 3 === 0) {
+      const kiosk = slab(scene, new THREE.Vector3(x + 10, 5, z), new THREE.Vector3(13, 10, 10), 0x8c527c);
+      kiosk.tags.wallrun = true;
+    }
+    void c;
+  }
+  // Store signs and storefront dividers are tall enough to break shots but leave routes around each wing.
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = Math.cos(a) * 106, z = Math.sin(a) * 82;
+    const wall = slab(scene, new THREE.Vector3(x, 6, z), new THREE.Vector3(Math.abs(Math.cos(a)) > 0.7 ? 24 : 4, 12, Math.abs(Math.sin(a)) > 0.7 ? 24 : 4), i % 2 ? 0x4a6277 : 0x6a4778);
+    wall.tags.wallrun = true;
+    const marquee = mesh(GEO.box, i % 2 ? aqua : trim, { parent: scene, emissive: 0.8, outline: false });
+    marquee.scale.set(12, 0.35, 0.5); marquee.position.set(x, 12.2, z);
+  }
+
+  // Open escalator routes cross the atrium at different heights; boost pads provide a fast ground-floor loop.
+  makeRail(scene, [[-106, 1.2, -80], [-72, 12, -53], [-28, 24, -20], [28, 24, 20], [72, 12, 53], [106, 1.2, 80]], trim, { posts: false });
+  makeRail(scene, [[106, 1.2, -80], [72, 14, -50], [30, 32, -18], [-30, 32, 18], [-72, 14, 50], [-106, 1.2, 80]], aqua, { posts: false });
+  makeRail(scene, [[-80, 31.2, -97], [-48, 43, -48], [0, 53, 0], [48, 43, 48], [80, 31.2, 97]], gold, { posts: false });
+  makeRail(scene, [[80, 31.2, -97], [48, 45, -48], [0, 55, 0], [-48, 45, 48], [-80, 31.2, 97]], trim, { posts: false });
+  for (const s of [-1, 1]) {
+    launchPad(scene, new THREE.Vector3(s * 126, 0, -78), new THREE.Vector3(s * 112, 30, -78), 14);
+    launchPad(scene, new THREE.Vector3(s * 126, 0, 78), new THREE.Vector3(s * 112, 60, 78), 22);
+    boostPad(scene, new THREE.Vector3(s * 55, 0.08, 0), new THREE.Vector3(0, 0.05, s), { speed: 30, w: 4, l: 8 });
+  }
+
+  // Four lift platforms move between the ground and first gallery. Heavy shots can shove them off course.
+  for (const x of [-104, 104]) for (const z of [-104, 104])
+    drifter(scene, new THREE.Vector3(x, 15, z), new THREE.Vector3(18, 2, 16), new THREE.Vector3(0, 15, 0), 12 + Math.abs(x + z) * 0.02, 0x7c6aa2);
+  for (const [x, z] of [[-50, -54], [54, -50], [-54, 52], [50, 54]])
+    floater(scene, new THREE.Vector3(x, 42, z), new THREE.Vector3(13, 1.4, 11), 0x775f8f, { mass: 34, spring: 0.55, damp: 0.65 });
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    speedGate(scene, new THREE.Vector3(Math.cos(a) * 70, 18 + (i % 3) * 10, Math.sin(a) * 58), new THREE.Vector3(-Math.sin(a), 0.15, Math.cos(a)), 3.1);
+  }
+  for (let i = 0; i < 7; i++) makeBody(scene, 'crate', new THREE.Vector3(-18 + i * 6, 0.5, 18), new THREE.Vector3(3.5, 1, 2.5), 0xffb340, { mass: 7 });
+  // Low outer walls keep the edge readable while leaving plenty of launch-off points.
+  for (const [x, z, sx, sz] of [[0, -140, 330, 1.4], [0, 140, 330, 1.4], [-170, 0, 1.4, 275], [170, 0, 1.4, 275]]) {
+    const edge = slab(scene, new THREE.Vector3(x, 3.5, z), new THREE.Vector3(sx, 7, sz), 0x30283c); edge.tags.wallrun = true;
+  }
+  seaAndClouds(scene, 2200, 360, { sea: 0x17162d, cloud: 0x87557a, seaY: -80 });
+}
+
+// ------------------------------------------------------------ SKYHOOK SHIPYARD
+// A 460 x 380 m open cargo harbor. The long center runway supports readable firefights; container rows,
+// elevated cranes, cross-dock freight lifts and parallel rail routes reward flanking and projectile play.
+function buildShipyard(scene) {
+  const deck = 0x354658, steel = 0x66758a, cyan = 0x42e9ef, orange = 0xffa64d;
+  slab(scene, new THREE.Vector3(0, -1, 0), new THREE.Vector3(70, 2, 380), deck);
+  slab(scene, new THREE.Vector3(0, -1, 0), new THREE.Vector3(108, 2, 96), 0x43566b);
+  sign(scene, 'SKYHOOK SHIPYARD · LOAD, LAUNCH, REPEAT', new THREE.Vector3(0, 10, -30), '#d6fbff', 1.35);
+
+  for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const x = side * (112 + (i % 2) * 12), z = -160 + i * 80, y = [5, 13, 8, 17, 7][i];
+    slab(scene, new THREE.Vector3(x, y - 1, z), new THREE.Vector3(68, 2, 60), i % 2 ? 0x3d536c : deck);
+    // Containers leave a broad middle lane and two narrow cover pockets on each dock.
+    for (const off of [-19, 19]) {
+      const box = slab(scene, new THREE.Vector3(x + off, y + 6, z + (i % 2 ? 7 : -7)), new THREE.Vector3(12, 12, 24), i % 2 ? 0xc36b45 : 0x527d9b);
+      box.tags.wallrun = true;
+      const stripe = mesh(GEO.box, i % 2 ? orange : cyan, { parent: scene, emissive: 0.75, outline: false });
+      stripe.scale.set(12.1, 0.35, 24.1); stripe.position.set(x + off, y + 6, z + (i % 2 ? 7 : -7));
+    }
+    const inner = new THREE.Vector3(side * 50, 0, z);
+    launchPad(scene, inner, new THREE.Vector3(x - side * 25, y, z), 12 + y * 0.25);
+    if (i % 2 === 0) launchPad(scene, new THREE.Vector3(x, y, z - 20), new THREE.Vector3(x, y, z + 20), 10);
+    boostPad(scene, new THREE.Vector3(x - side * 24, y + 0.08, z), new THREE.Vector3(-side, 0, 0), { speed: 31, w: 3.4, l: 8 });
+  }
+
+  // Two long moving freight decks cross the central channel, creating timing windows between the docks.
+  for (const z of [-96, 96]) {
+    drifter(scene, new THREE.Vector3(0, 20, z), new THREE.Vector3(32, 2, 22), new THREE.Vector3(92, 0, 0), 18, 0x8497ad);
+    drifter(scene, new THREE.Vector3(0, 43, z + 38), new THREE.Vector3(24, 1.8, 18), new THREE.Vector3(-74, 0, 0), 21, 0x667d97);
+  }
+
+  // Four gantry cranes frame the arena and provide wall-run climbs to overhead firing lanes.
+  for (const x of [-188, 188]) for (const z of [-145, 145]) {
+    const crane = column(scene, x, z, 4.2, 0, 82, steel, { geo: GEO.box, cap: orange, emissive: 0.08 });
+    const beam = slab(scene, new THREE.Vector3(x * 0.62, 78, z), new THREE.Vector3(78, 3, 5), steel); beam.tags.wallrun = true;
+    const catwalk = slab(scene, new THREE.Vector3(x * 0.62, 74, z), new THREE.Vector3(76, 1.2, 8), 0x394d63);
+    catwalk.tags.wallrun = true;
+    makeRail(scene, [[x, 2, z], [x, 25, z], [x * 0.62, 74, z], [x * 0.62, 79, z + 26]], cyan, { posts: false });
+    void crane;
+  }
+
+  // Parallel rails give every dock a fast return lane; the center gates make the straight route a risk/reward line.
+  for (const side of [-1, 1]) {
+    makeRail(scene, [[side * 56, 2, -178], [side * 88, 12, -102], [side * 58, 16, -22], [side * 88, 12, 70], [side * 56, 2, 178]], side < 0 ? cyan : orange, { posts: false });
+    makeRail(scene, [[side * 142, 8, -172], [side * 154, 28, -76], [side * 142, 26, 28], [side * 158, 48, 122], [side * 142, 20, 170]], steel, { posts: false });
+  }
+  for (let i = 0; i < 7; i++) {
+    const z = -144 + i * 48;
+    speedGate(scene, new THREE.Vector3(0, 6 + (i % 3) * 7, z), new THREE.Vector3(0, 0, 1), 3.2);
+    if (i % 2 === 0) bumperChain(scene, [[-30, 14, z], [0, 19, z + 12], [30, 14, z + 24]]);
+  }
+  for (let i = 0; i < 8; i++) {
+    const z = -112 + i * 32, side = i % 2 ? 1 : -1;
+    floater(scene, new THREE.Vector3(side * 42, 12 + (i % 3) * 8, z), new THREE.Vector3(18, 1.4, 12), i % 2 ? 0x7a8da3 : 0x9a745b,
+      { mass: 40, spring: 0.5, damp: 0.62 });
+  }
+  for (const x of [-30, -20, 20, 30]) for (const z of [-24, 24]) {
+    const spool = makeBody(scene, 'ball', new THREE.Vector3(x, 3.2, z), 6, orange, { mass: 70, bounce: 0.45 });
+    void spool;
+  }
+  seaAndClouds(scene, 2600, 420, { sea: 0x0b3151, cloud: 0x6384a0, seaY: -92 });
 }
