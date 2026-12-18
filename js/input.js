@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import * as THREE from '../vendor/three.module.min.js?v=12182148';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }

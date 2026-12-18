@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=20261218';
-import * as P from './physics.js?v=20261218';
-import { GEO, mesh, setColor } from './gfx.js?v=20261218';
-import { homingTargets, bodies } from './world.js?v=20261218';
-import { fighters } from './combat.js?v=20261218';
-import { impact } from './fx.js?v=20261218';
-import { play } from './sfx.js?v=20261218';
+import * as THREE from '../vendor/three.module.min.js?v=12182148';
+import * as P from './physics.js?v=12182148';
+import { GEO, mesh, setColor } from './gfx.js?v=12182148';
+import { homingTargets, bodies } from './world.js?v=12182148';
+import { fighters } from './combat.js?v=12182148';
+import { impact } from './fx.js?v=12182148';
+import { play } from './sfx.js?v=12182148';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
