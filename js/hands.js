@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12171726';
-import * as P from './physics.js?v=12171726';
-import { mesh } from './gfx.js?v=12171726';
-import { active as projectiles, pushback } from './projectiles.js?v=12171726';
-import { bodies } from './world.js?v=12171726';
-import { fighters } from './combat.js?v=12171726';
-import { impact } from './fx.js?v=12171726';
-import { play } from './sfx.js?v=12171726';
+import * as THREE from '../vendor/three.module.min.js?v=12172112';
+import * as P from './physics.js?v=12172112';
+import { mesh } from './gfx.js?v=12172112';
+import { active as projectiles, pushback } from './projectiles.js?v=12172112';
+import { bodies } from './world.js?v=12172112';
+import { fighters } from './combat.js?v=12172112';
+import { impact } from './fx.js?v=12172112';
+import { play } from './sfx.js?v=12172112';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -52,7 +52,7 @@ export class Hand {
   holdPoint(out) { return this.worldPos(out).addScaledVector(this.forward(_c), 0.05); }
   label() {
     if (this.heldProj) return `HOLD ${this.heldProj.cfg.name} c${this.heldProj.charge.toFixed(1)}`;
-    if (this.heldBody) return this.anchored ? 'ANCHOR' : 'CARRY';
+    if (this.heldBody) return this.anchored ? 'ANCHOR' : this.heldBody.debris ? 'SCRAP · THROW' : 'CARRY';
     if (this.climbCol) return 'CLIMB';
     if (this.pulling) return 'PULL';
     return this.in.grip.held ? (this.punchCharged ? 'FIST*' : 'FIST') : 'open';
@@ -288,7 +288,7 @@ export class Hand {
     if (this.anchored) this.game.player.endAnchor();
     else {
       b.heldBy = null; b.target = null;
-      b.vel.copy(this.vel).multiplyScalar(1.3);
+      b.vel.copy(this.vel).multiplyScalar(1.25).addScaledVector(this.game.player.vel, 0.35).clampLength(0, 50);
       b.spin.copy(this.angVel);
       b.thrownTime = this.now; b.lastRelease = this.now; b.throwerTeam = this.team;
     }

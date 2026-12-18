@@ -4,25 +4,27 @@
 // anything no longer connected to the base breaks loose and FALLS (it hurts to be under it). Blow out a level's
 // walls and everything above it comes down.
 // Drawing: one InstancedMesh per tower (cheap on Quest); a dead block is just scaled to zero.
-import * as THREE from '../vendor/three.module.min.js?v=12171726';
-import * as P from './physics.js?v=12171726';
-import { toon } from './gfx.js?v=12171726';
-import { GRAVITY, ENV } from './world.js?v=12171726';
-import { hooks } from './projectiles.js?v=12171726';
-import { fighters } from './combat.js?v=12171726';
-import { impact } from './fx.js?v=12171726';
-import { play } from './sfx.js?v=12171726';
+import * as THREE from '../vendor/three.module.min.js?v=12172112';
+import * as P from './physics.js?v=12172112';
+import { toon } from './gfx.js?v=12172112';
+import { GRAVITY, ENV, makeBody } from './world.js?v=12172112';
+import { hooks } from './projectiles.js?v=12172112';
+import { fighters } from './combat.js?v=12172112';
+import { impact } from './fx.js?v=12172112';
+import { play } from './sfx.js?v=12172112';
 
 export const TEAM_COLORS = [0xff3b3b, 0x3b7bff, 0x3bdc5a, 0xffd23a, 0xa45cff, 0xff8a1a, 0x2ee6e6, 0xff5fc8];
 export const TEAM_NAMES = ['RED', 'BLUE', 'GREEN', 'YELLOW', 'PURPLE', 'ORANGE', 'CYAN', 'PINK'];
 export const towers = [];     // { id, color, blocks: Map(key -> block), im, origin, size, cells, levels, door, alive }
 export const blockMeshes = []; // for the static baker to skip
 const falling = [];
+const MAX_LOOSE_DEBRIS = 24;
+let looseDebris = 0;
 const HP = 22;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _c = new THREE.Color();
 const key = (x, y, z) => x + ',' + y + ',' + z;
 
-export function resetBlocks() { towers.length = 0; blockMeshes.length = 0; falling.length = 0; }
+export function resetBlocks() { towers.length = 0; blockMeshes.length = 0; falling.length = 0; looseDebris = 0; }
 
 /**
  * A hollow tower: base slab (level 0), perimeter walls, floors at `floors`, roof on top, door gaps on `doorFace`
@@ -59,6 +61,7 @@ export function buildBridge(scene, id, color, a, b, { width = 2, size = 2 } = {}
 
 function makeSet(scene, t, list) {
   const size = t.size;
+  t.scene = scene;
   const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toon(0xffffff), list.length);
   im.frustumCulled = false; scene.add(im); blockMeshes.push(im);
   t.im = im;
@@ -91,7 +94,15 @@ export function destroyBlock(b, fall = false, push = null) {
   if (!b.alive) return;
   b.alive = false; b.t.alive--;
   P.removeCollider(b.col);
-  if (fall) {
+  const scrapDrop = fall && looseDebris < MAX_LOOSE_DEBRIS && ((b.x * 3 + b.y * 5 + b.z * 7 + b.i) % 7 === 0);
+  if (scrapDrop) {
+    hide(b);
+    const scrap = makeBody(b.t.scene, 'debris', b.c.clone(), b.t.size * 0.55, b.t.color, { mass: 8, bounce: 0.18 });
+    if (push) scrap.vel.copy(push).multiplyScalar(0.75);
+    else scrap.vel.set((Math.random() - 0.5) * 5, 3 + Math.random() * 3, (Math.random() - 0.5) * 5);
+    scrap.spin.set(Math.random() * 7, Math.random() * 7, Math.random() * 7);
+    looseDebris++;
+  } else if (fall) {
     falling.push({ b, pos: b.c.clone(), vel: push ? push.clone() : new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2),
       spin: new THREE.Vector3(Math.random() * 3, Math.random() * 3, Math.random() * 3), rot: new THREE.Euler(), hitT: 0 });
   } else hide(b);

@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12171726';
-import * as P from './physics.js?v=12171726';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12171726';
-import { applySky } from './sky.js?v=12171726';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12171726';
+import * as THREE from '../vendor/three.module.min.js?v=12172112';
+import * as P from './physics.js?v=12172112';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12172112';
+import { applySky } from './sky.js?v=12172112';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12172112';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12171726';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12172112';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -30,7 +30,7 @@ export const MAPS = [
   { id: 'causeway', name: "TITAN'S CAUSEWAY", blurb: 'huge mesa network · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [220, 700], killY: -95 },
   { id: 'mall', name: 'MEGAMALL MAYHEM', blurb: 'three floors · open atrium · moving lifts', sky: 'night', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [240, 760], killY: -72 },
   { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
-  { id: 'overpass', name: 'NEON OVERPASS', blurb: 'split-level freeway · traffic lifts · speed routes', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
+  { id: 'overpass', name: 'NEON OVERPASS', blurb: 'loop routes · wall runs · split-level freeway', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
   { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
@@ -1053,6 +1053,13 @@ function buildOverpass(scene) {
     launchPad(scene, new THREE.Vector3(10, 0, s * 142), new THREE.Vector3(68, 18.8, s * 111), 13);
     boostPad(scene, new THREE.Vector3(s * 53, 0.08, 0), new THREE.Vector3(s, 0.04, 0), { speed: 32, w: 4.2, l: 9 });
     boostPad(scene, new THREE.Vector3(0, 0.08, s * 53), new THREE.Vector3(0, 0.04, s), { speed: 32, w: 4.2, l: 9 });
+  }
+
+  // The two broad ground lanes feed compact, readable vertical loops. The raised decks leave
+  // enough headroom above the loop crown, and the glowing approach pads teach the entry line.
+  for (const [x, dir, color] of [[-82, 1, cyan], [82, -1, pink]]) {
+    makeLoop(scene, new THREE.Vector3(x, 0.1, 0), 6.2, new THREE.Vector3(dir, 0, 0), color, { width: 5.2, minSpeed: 20 });
+    boostPad(scene, new THREE.Vector3(x - dir * 24, 0.08, 0), new THREE.Vector3(dir, 0.04, 0), { speed: 32, w: 5.2, l: 9 });
   }
 
   // Two moving traffic decks cross beneath the raised lanes; shoot while jumping over or ride them as cover.
