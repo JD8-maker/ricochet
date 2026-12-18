@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { GEO, mesh } from './gfx.js?v=12172112';
-import { impact } from './fx.js?v=12172112';
-import { play } from './sfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { GEO, mesh } from './gfx.js?v=12180305';
+import { impact } from './fx.js?v=12180305';
+import { play } from './sfx.js?v=12180305';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -73,16 +73,30 @@ export function ballistic(from, to, apexY) {
 
 // ------------------------------------------------------------ bodies (props)
 export function makeBody(scene, kind, pos, size, color, opts = {}) {
-  const geo = kind === 'ball' ? GEO.sphere : kind === 'debris' ? GEO.hex : GEO.box;
-  const m = mesh(geo, color, { parent: scene });
   const sz = typeof size === 'number' ? new THREE.Vector3(size, size, size) : size;
-  m.scale.copy(sz); m.position.copy(pos);
+  let m;
+  if (kind === 'sword') {
+    m = new THREE.Group(); scene.add(m);
+    const blade = mesh(GEO.box, color, { parent: m, emissive: 0.35 });
+    blade.scale.set(0.12, 0.075, 1.18); blade.position.z = -0.38;
+    const guard = mesh(GEO.box, 0xffd86b, { parent: m, emissive: 0.2 });
+    guard.scale.set(0.38, 0.1, 0.13); guard.position.z = 0.25;
+    const grip = mesh(GEO.cyl, 0x503b38, { parent: m });
+    grip.scale.set(0.09, 0.09, 0.42); grip.rotation.x = Math.PI / 2; grip.position.z = 0.5;
+    const pommel = mesh(GEO.sphere, 0xffd86b, { parent: m, outline: false });
+    pommel.scale.setScalar(0.11); pommel.position.z = 0.72;
+  } else {
+    const geo = kind === 'ball' ? GEO.sphere : kind === 'debris' ? GEO.hex : GEO.box;
+    m = mesh(geo, color, { parent: scene });
+    m.scale.copy(sz);
+  }
+  m.position.copy(pos);
   if (opts.rot) m.rotation.set(opts.rot.x, opts.rot.y, opts.rot.z);
   const half = sz.clone().multiplyScalar(0.5);
   const col = kind === 'ball' ? P.addSphere(pos, sz.x / 2) : P.addBox(pos.clone().sub(half), pos.clone().add(half));
   const b = {
     kind, debris: kind === 'debris' || !!opts.debris, mesh: m, col, half, pos: pos.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(),
-    radius: Math.min(sz.x, sz.y, sz.z) * 0.5, mass: opts.mass || 5, floating: !!opts.floating, home: pos.clone(),
+    radius: kind === 'sword' ? 0.24 : Math.min(sz.x, sz.y, sz.z) * 0.5, mass: opts.mass || 5, floating: !!opts.floating, home: pos.clone(),
     bounce: opts.bounce ?? 0.2, anchor: !!opts.anchor, pullable: opts.pullable ?? true,
     heldBy: null, target: null, targetQuat: null, lastRelease: -99, thrownTime: -99, throwerTeam: -1, seed: Math.random() * 10,
   };
@@ -93,32 +107,39 @@ export function makeBody(scene, kind, pos, size, color, opts = {}) {
   return b;
 }
 
-/** A vertical momentum loop. Entry and exit share a tangent so runners carry speed straight through. */
+/** A Sonic-style momentum loop with a ground-level approach and a separate ground-level exit. */
 export function makeLoop(scene, start, radius, direction, color = 0x48f0d4, { width = 4.8, minSpeed = 18 } = {}) {
   const forward = direction.clone().setY(0).normalize();
   const lateral = new THREE.Vector3(-forward.z, 0, forward.x);
-  const center = start.clone().add(new THREE.Vector3(0, radius, 0));
-  const group = new THREE.Group(); group.position.copy(center); scene.add(group);
-  const segments = 72, positions = [], indices = [];
-  const pointAt = (a, side = 0) => new THREE.Vector3(
-    forward.x * radius * Math.sin(a) + lateral.x * side,
-    -radius * Math.cos(a),
-    forward.z * radius * Math.sin(a) + lateral.z * side
-  );
+  const point = (x, y) => start.clone().addScaledVector(forward, x).add(new THREE.Vector3(0, y, 0));
+  const path = [point(-1.75 * radius, 0), point(-1.15 * radius, 0), point(-0.55 * radius, 0)];
+  // Travel across the low entry, follow one complete circular lap, then leave along a
+  // distinct low exit. The floor line naturally reads as the open mouth of the loop.
+  const loopSegments = 64;
+  for (let i = 0; i <= loopSegments; i++) {
+    const a = i / loopSegments * Math.PI * 2;
+    path.push(point(radius * Math.sin(a), radius * (1 - Math.cos(a))));
+  }
+  path.push(point(0.55 * radius, 0), point(1.15 * radius, 0), point(1.75 * radius, 0));
+  const curve = new THREE.CatmullRomCurve3(path, false, 'centripetal', 0.22);
+  curve.arcLengthDivisions = 512; curve.updateArcLengths();
+  const segments = 192, samples = curve.getSpacedPoints(segments), positions = [], indices = [];
   for (let i = 0; i <= segments; i++) {
-    const a = i / segments * Math.PI * 2;
-    for (const side of [-width / 2, width / 2]) { const p = pointAt(a, side); positions.push(p.x, p.y, p.z); }
+    for (const side of [-width / 2, width / 2]) {
+      const p = samples[i].clone().addScaledVector(lateral, side);
+      positions.push(p.x, p.y, p.z);
+    }
     if (i < segments) { const v = i * 2; indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); surface.setIndex(indices); surface.computeVertexNormals();
-  mesh(surface, 0x343246, { parent: group, outline: false });
+  mesh(surface, 0x343246, { parent: scene, outline: false });
   for (const side of [-width / 2, width / 2]) {
-    const points = Array.from({ length: segments }, (_, i) => pointAt(i / segments * Math.PI * 2, side));
-    const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
-    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.12, 7, true), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+    const railPoints = samples.map((p) => p.clone().addScaledVector(lateral, side));
+    const rail = new THREE.CatmullRomCurve3(railPoints, false, 'centripetal');
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(rail, segments, 0.12, 7, false), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
   }
-  const loop = { start: start.clone(), center, radius, forward, lateral, width, minSpeed, color };
+  const loop = { start: path[0].clone(), entry: path[0].clone(), exit: path[path.length - 1].clone(), curve, length: curve.getLength(), radius, forward, lateral, width, minSpeed, color };
   loops.push(loop);
   return loop;
 }

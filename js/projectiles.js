@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { GEO, mesh, setColor } from './gfx.js?v=12172112';
-import { homingTargets, bodies } from './world.js?v=12172112';
-import { fighters } from './combat.js?v=12172112';
-import { impact } from './fx.js?v=12172112';
-import { play } from './sfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { GEO, mesh, setColor } from './gfx.js?v=12180305';
+import { homingTargets, bodies } from './world.js?v=12180305';
+import { fighters } from './combat.js?v=12180305';
+import { impact } from './fx.js?v=12180305';
+import { play } from './sfx.js?v=12180305';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -24,6 +24,11 @@ export const PELLET = {
   name: 'Pellet', speed: 48, gravity: 0, radius: 0.06, lifetime: 0.45, maxBounces: 0, restitution: 0.5, mass: 'light',
   damage: 2.2, base: 2.2, growth: 2.2, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
   cooldown: 0.2, catchBonus: 0, maxHold: 4, color: 0xff8a1a, trail: 0.06,
+};
+export const CLASHER_BOLT = {
+  name: 'Clasher Bolt', speed: 30, gravity: 0, radius: 0.1, lifetime: 2.1, maxBounces: 1, restitution: 0.72, mass: 'light',
+  damage: 4, base: 3, growth: 5, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0.05, maxHold: 4, color: 0x55dcff, trail: 0.25,
 };
 export const SNIPE = {
   name: 'Sniper Round', speed: 110, gravity: 0, radius: 0.05, lifetime: 1.6, maxBounces: 3, restitution: 1, mass: 'light',

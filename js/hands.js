@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { mesh } from './gfx.js?v=12172112';
-import { active as projectiles, pushback } from './projectiles.js?v=12172112';
-import { bodies } from './world.js?v=12172112';
-import { fighters } from './combat.js?v=12172112';
-import { impact } from './fx.js?v=12172112';
-import { play } from './sfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { mesh } from './gfx.js?v=12180305';
+import { active as projectiles, pushback } from './projectiles.js?v=12180305';
+import { bodies } from './world.js?v=12180305';
+import { fighters } from './combat.js?v=12180305';
+import { impact } from './fx.js?v=12180305';
+import { play } from './sfx.js?v=12180305';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -52,7 +52,7 @@ export class Hand {
   holdPoint(out) { return this.worldPos(out).addScaledVector(this.forward(_c), 0.05); }
   label() {
     if (this.heldProj) return `HOLD ${this.heldProj.cfg.name} c${this.heldProj.charge.toFixed(1)}`;
-    if (this.heldBody) return this.anchored ? 'ANCHOR' : this.heldBody.debris ? 'SCRAP · THROW' : 'CARRY';
+    if (this.heldBody) return this.anchored ? 'ANCHOR' : this.heldBody.kind === 'sword' ? 'SWORD · SWING' : this.heldBody.debris ? 'SCRAP · THROW' : 'CARRY';
     if (this.climbCol) return 'CLIMB';
     if (this.pulling) return 'PULL';
     return this.in.grip.held ? (this.punchCharged ? 'FIST*' : 'FIST') : 'open';
@@ -65,13 +65,25 @@ export class Hand {
     if (this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); }
     this.worldPos(this.bladePos); this.forward(this.bladeDir).normalize();
     if (!this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); this.bladeReady = true; }
-    this.slash.visible = this.game.player.char?.special === 'sword' && now < this.slashUntil;
+    this.slash.visible = (this.game.player.char?.special === 'sword' || this.heldBody?.kind === 'sword') && now < this.slashUntil;
     if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.24) * 0.9;
     if (input.grip.pressed) this.gripTime = now;
     this.traj.visible = false;
 
+    if (this.game.commander?.menu) {
+      if (this.heldProj) return this.updateHeldProj(dt);
+      if (this.heldBody) return this.updateHeldBody();
+      if (this.climbCol) return this.updateClimb();
+      this.pulling = null;
+      return;
+    }
+
     if (this.heldProj) return this.updateHeldProj(dt);
-    if (this.heldBody) return this.updateHeldBody();
+    if (this.heldBody) {
+      this.updateHeldBody();
+      if (this.heldBody?.kind === 'sword' && input.grip.held) this.tryPunch();
+      return;
+    }
     if (this.climbCol) return this.updateClimb();
     // Holding grip = ready to catch. A fast swing swats instead (handled below).
     if (input.grip.held && this.vel.length() < 2.2 && this.tryCatch()) return;
@@ -79,7 +91,7 @@ export class Hand {
     const cmd = this.game.commander;
     if (input.grip.pressed && this.game.vr && cmd.hasTagged(this)) { cmd.send(this, this.worldPos(_a), this.forward(_b)); return; }
     this.trySwat();
-    if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryArmShot(); this.tryPull(); }
+    if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryPull(); }
     else { this.pulling = null; this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false; }
   }
 
@@ -386,7 +398,7 @@ export class Hand {
 
   tryPunch() {
     const linearSpeed = this.vel.length();
-    const sword = this.game.player.char?.special === 'sword';
+    const sword = this.game.player.char?.special === 'sword' || this.heldBody?.kind === 'sword';
     const hs = sword ? Math.max(linearSpeed, this.angVel.length() * 0.9) : linearSpeed;
     if (hs < (sword ? 1 : 2) || this.now < this.punchReady) return;
     const hp = this.worldPos(_a), bladeDir = sword ? this.bladeDir : null;
@@ -425,10 +437,15 @@ export class Hand {
       const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.6;
       if (sword ? gap > 0.34 : gap > 0.3 && !magnetHit) continue;
       const charged = this.punchCharged;
-      const mult = charged ? (sword ? 1.85 : 2.5) : 1;
+      const player = this.game.player;
+      const comboStage = player.meleeComboUntil > this.now ? (player.meleeComboStage % 3) + 1 : 1;
+      const comboMul = [1, 1.12, 1.3][comboStage - 1];
+      player.meleeComboStage = comboStage; player.meleeComboUntil = this.now + 0.9; player.attackAnimUntil = this.now + 0.26;
+      const mult = comboMul * (charged ? (sword ? 1.85 : 2.5) : 1);
       const dir = sword
         ? _b.copy(swingDir).add(_c.set(0, 0.35, 0)).normalize()
         : _b.copy(this.vel).divideScalar(linearSpeed).add(_c.set(0, 0.35, 0)).normalize();
+      if (!sword && comboStage === 3) { dir.y = Math.max(dir.y, 0.72); dir.normalize(); }
       const assistMul = magnetHit && gap > 0.3 ? 0.8 : 1;
       const damage = sword ? Math.min(6 + hs * 1.25, 16) : Math.min(3 + hs * 1.2, 12);
       f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 : 4) * mult * assistMul,
@@ -438,7 +455,7 @@ export class Hand {
       this.chargeT = 0; this.punchReady = this.now + (sword ? 0.42 : 0.35);
       if (sword) {
         const strike = this.bladePos.clone().addScaledVector(bladeDir, 0.85);
-        impact(strike, charged ? 0xffe17a : 0xd7e7f0, charged ? 'POWER SLASH!' : 'SLASH!', charged ? 1.1 : 0.8);
+        impact(strike, charged ? 0xffe17a : 0xd7e7f0, charged ? 'POWER SLASH!' : `SLASH x${comboStage}`, charged ? 1.1 : 0.8);
         if (charged) {
           this.game.player.vel.addScaledVector(bladeDir, 2.4);
           this.game.player.addBoost(14);
@@ -447,7 +464,7 @@ export class Hand {
       } else if (charged) {
         impact(hp, 0xffbb32, 'HAYMAKER!', 1.2);
         this.game.player.addBoost(12);
-      }
+      } else { impact(hp, comboStage === 3 ? 0xffd16b : 0xa9f8ff, ['JAB', 'CROSS', 'UPPERCUT!'][comboStage - 1], comboStage === 3 ? 1 : 0.65); play('punch', hp, comboStage === 3 ? 0.9 : 0.6); }
       this.pulse(1, 100);
       this.game.overdrive.register('hit');
       return;

@@ -2,20 +2,21 @@
 //   - tap it with an OPEN hand (gently), or
 //   - hit it with your ARM SHOT (punch hard with a full fist: your fist rockets off and freezes what it touches)
 //   Desktop: Z tags the bullet nearest your crosshair; H fires the arm shot.
-// The frozen bullet hovers and waits. Pick one of four fast actions:
+// The selected bullet hovers and waits while you stay still; the rest of the arena keeps moving.
+// Pick one of four fast actions:
 //   A reflect: auto-aim at the shooter, or the nearest rival
 //   B orbit: circle you, then fire where you're looking
 //   X ride: turn the bullet into a surfboard
 //   Y explode early: detonate where it is
 //   VR uses A/B/X/Y; desktop uses 1-4.
 // Moving the right stick left/right still selects which bullet to control.
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { active as projectiles, spawn } from './projectiles.js?v=12172112';
-import { fighters } from './combat.js?v=12172112';
-import { GEO, mesh, hex } from './gfx.js?v=12172112';
-import { impact } from './fx.js?v=12172112';
-import { play } from './sfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { active as projectiles, spawn } from './projectiles.js?v=12180305';
+import { fighters } from './combat.js?v=12180305';
+import { GEO, mesh, hex } from './gfx.js?v=12180305';
+import { impact } from './fx.js?v=12180305';
+import { play } from './sfx.js?v=12180305';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -58,7 +59,7 @@ export class Commander {
   }
 
   // ---------------------------------------------------------------- dropdown panel
-  /** TRAJECTORY MODE (Y tap in VR, Z on desktop). Time stops; a screen locks in front of your face.
+  /** TRAJECTORY MODE (Y tap in VR, Z on desktop). You hold position while the arena keeps moving.
    *  Right stick LEFT/RIGHT picks bullets. Press A/B/X/Y to instantly Reflect/Orbit/Ride/Explode Early. */
   openTrajectory(hand) {
     const cam = this.game.camera, o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
