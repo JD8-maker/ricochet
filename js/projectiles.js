@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
-import * as P from './physics.js?v=12180305';
-import { GEO, mesh, setColor } from './gfx.js?v=12180305';
-import { homingTargets, bodies } from './world.js?v=12180305';
-import { fighters } from './combat.js?v=12180305';
-import { impact } from './fx.js?v=12180305';
-import { play } from './sfx.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import * as P from './physics.js?v=20261218';
+import { GEO, mesh, setColor } from './gfx.js?v=20261218';
+import { homingTargets, bodies } from './world.js?v=20261218';
+import { fighters } from './combat.js?v=20261218';
+import { impact } from './fx.js?v=20261218';
+import { play } from './sfx.js?v=20261218';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -47,6 +47,13 @@ export const BOUNCE = {
   name: 'Bouncer Ball', speed: 24, gravity: 7, radius: 0.12, lifetime: 6, maxBounces: 8, restitution: 1.12, maxSpeed: 64, bounceGain: 0.35, mass: 'light',
   damage: 3, base: 3, growth: 6, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
   cooldown: 0.2, catchBonus: 0.05, maxHold: 4, color: 0x4dff9a, trail: 0.2,
+};
+// SPINDRIVE: a fast, rideable spin-shot. Its short life and modest hit keep the reward in routing, not raw damage.
+export const SPINDRIVE = {
+  name: 'Spin Drive', speed: 27, gravity: 2, radius: 0.19, lifetime: 2.8, maxBounces: 2, restitution: 0.92, mass: 'medium',
+  damage: 4.5, base: 5, growth: 6, canCatch: true, canReflect: true, canCharge: false, canRide: true, homable: false,
+  cooldown: 0.2, catchBonus: 0.12, maxHold: 4, rideSpeed: 21, rideMax: 2.8, steer: 2.3,
+  color: 0x42f5d1, trail: 0.42,
 };
 // BOOMERANG: spinning disc that curves out, flies back to you (refunding itself) and slices everything both ways
 export const BOOMER = {

@@ -1,32 +1,33 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12180305';
-import { Events } from './events.js?v=12180305';
-import { Juice } from './juice.js?v=12180305';
-import { updateBlocks } from './blocks.js?v=12180305';
-import { loadMap, MAPS } from './maps.js?v=12180305';
-import { Lobby } from './lobby.js?v=12180305';
-import { Player } from './player.js?v=12180305';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12180305';
-import { Hand } from './hands.js?v=12180305';
-import { Tricks } from './tricks.js?v=12180305';
-import { Commander } from './command.js?v=12180305';
-import { Pause } from './pause.js?v=12180305';
-import { CHARS } from './characters.js?v=12180305';
-import { updateSky } from './sky.js?v=12180305';
-import { ArmShot } from './armshot.js?v=12180305';
-import { drawLogo } from './logo.js?v=12180305';
-import { Music } from './music.js?v=12180305';
-import { Modes, GAME_MODES } from './modes.js?v=12180305';
-import { Weapons } from './weapons.js?v=12180305';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12180305';
-import { Dummy, MODES } from './dummy.js?v=12180305';
-import { Body } from './body.js?v=12180305';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12180305';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12180305';
-import { initFx, updateFx, impact } from './fx.js?v=12180305';
-import { initAudio, play } from './sfx.js?v=12180305';
-import { GEO, mesh, setColor } from './gfx.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=20261218';
+import { Events } from './events.js?v=20261218';
+import { Juice } from './juice.js?v=20261218';
+import { updateBlocks } from './blocks.js?v=20261218';
+import { loadMap, MAPS } from './maps.js?v=20261218';
+import { Lobby } from './lobby.js?v=20261218';
+import { Player } from './player.js?v=20261218';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=20261218';
+import { Hand } from './hands.js?v=20261218';
+import { Tricks } from './tricks.js?v=20261218';
+import { tickCyloop } from './sonic.js?v=20261218';
+import { Commander } from './command.js?v=20261218';
+import { Pause } from './pause.js?v=20261218';
+import { CHARS } from './characters.js?v=20261218';
+import { updateSky } from './sky.js?v=20261218';
+import { ArmShot } from './armshot.js?v=20261218';
+import { drawLogo } from './logo.js?v=20261218';
+import { Music } from './music.js?v=20261218';
+import { Modes, GAME_MODES } from './modes.js?v=20261218';
+import { Weapons } from './weapons.js?v=20261218';
+import { Overdrive, Homing, Blaster } from './systems.js?v=20261218';
+import { Dummy, MODES } from './dummy.js?v=20261218';
+import { Body } from './body.js?v=20261218';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=20261218';
+import { fighters, makeHittable, ringOut } from './combat.js?v=20261218';
+import { initFx, updateFx, impact } from './fx.js?v=20261218';
+import { initAudio, play } from './sfx.js?v=20261218';
+import { GEO, mesh, setColor } from './gfx.js?v=20261218';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
@@ -451,7 +452,10 @@ function loop() {
   if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open
   // FREEZE-FRAME: while the bullet menu is up you hang right where you are (even mid-air).
   // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
-  if (!commander.menu && !player.arenaOut) player.simulate(frame, camera, dt, now);
+  if (!commander.menu && !player.arenaOut) {
+    player.simulate(frame, camera, dt, now);
+    tickCyloop(player, now);
+  }
   if (!commander.menu) { tricks.tick(dt, camera); updateFlip(dt); }
   player.root.updateMatrixWorld(true);
   if (!player.arenaOut) { left.tick(frame.left, dt, now); right.tick(frame.right, dt, now); commander.tick(frame, [left, right], camera, vr); }

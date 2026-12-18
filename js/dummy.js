@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
-import * as P from './physics.js?v=12180305';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12180305';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12180305';
-import { makeHittable, ringOut } from './combat.js?v=12180305';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, BOMB, CLASHER_BOLT, active as projectiles } from './projectiles.js?v=12180305';
-import { GUN_VORTEX } from './weapons.js?v=12180305';
-import { impact } from './fx.js?v=12180305';
-import { play } from './sfx.js?v=12180305';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import * as P from './physics.js?v=20261218';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=20261218';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=20261218';
+import { makeHittable, ringOut } from './combat.js?v=20261218';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, active as projectiles } from './projectiles.js?v=20261218';
+import { GUN_VORTEX } from './weapons.js?v=20261218';
+import { impact } from './fx.js?v=20261218';
+import { play } from './sfx.js?v=20261218';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=20261218';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -21,7 +21,7 @@ export const CPU_LEVELS = {
 export const CPU_ORDER = ['easy', 'hard', 'brutal'];
 export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
-  grapple: BOLT, bouncer: BOUNCE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
+  grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
   clasher: CLASHER_BOLT,
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {

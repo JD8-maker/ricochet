@@ -48,6 +48,7 @@ const recipes = {
   pew: (v) => tone('square', 1500, 280, 0.09, 0.07 * v),
   orb: (v) => { tone('sawtooth', 240, 70, 0.4, 0.18 * v); noise(0.3, 0.15 * v, 400); },
   catch: (v) => { tone('sine', 500, 1300, 0.14, 0.3 * v); tone('triangle', 1000, 2000, 0.1, 0.1 * v, 0.05); },
+  cyloop: (v) => { tone('sine', 220, 740, 0.22, 0.18 * v); tone('triangle', 480, 1280, 0.28, 0.1 * v, 0.06); noise(0.12, 0.12 * v, 1500, 0.9); },
   swat: (v) => { noise(0.12, 0.5 * v, 3500, 2); tone('square', 900, 1800, 0.08, 0.08 * v); },
   punch: (v) => { tone('sine', 170, 45, 0.16, 0.6 * v); noise(0.08, 0.3 * v, 1500); },
   pop: (v) => { noise(0.15, 0.4 * v, 1800, 0.8); tone('sine', 600, 120, 0.12, 0.2 * v); },
@@ -75,7 +76,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }

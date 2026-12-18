@@ -2,8 +2,8 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
-import { LIGHTS } from './world.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import { LIGHTS } from './world.js?v=20261218';
 
 export const SKIES = {
   // bright cartoon afternoon

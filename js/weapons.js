@@ -9,17 +9,18 @@
 //   8 VORTEX  - a black hole grenade: drags enemies/props/bullets in for 2.6 s, then bursts
 //   9 BOMB    - lobbed, bouncy, 2.2 s fuse, giant blast: wrecks tower blocks. Drop one at your feet = BOMB JUMP
 //  10 CLASHER- non-damaging lock-on burst that closes distance for a melee follow-up
+//  11 SPINDRIVE - a speed-fed, rideable ricochet shot; use RIDE to surf its route
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12180305';
-import * as P from './physics.js?v=12180305';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12180305';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB, CLASHER_BOLT } from './projectiles.js?v=12180305';
-import { fighters } from './combat.js?v=12180305';
-import { ENV, railTangent } from './world.js?v=12180305';
-import { impact } from './fx.js?v=12180305';
-import { play } from './sfx.js?v=12180305';
+import * as THREE from '../vendor/three.module.min.js?v=20261218';
+import * as P from './physics.js?v=20261218';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=20261218';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT } from './projectiles.js?v=20261218';
+import { fighters } from './combat.js?v=20261218';
+import { ENV, railTangent } from './world.js?v=20261218';
+import { impact } from './fx.js?v=20261218';
+import { play } from './sfx.js?v=20261218';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -33,8 +34,9 @@ export const WEAPONS = {
   vortex:    { name: 'VORTEX',    ammo: 2, regen: 4.5, cooldown: 1.0,  color: 0xa04dff, recoil: [7, 12] },
   bomb:      { name: 'BOMB',      ammo: 3, regen: 1.8, cooldown: 0.45, color: 0xff2e63, recoil: [1.5, 3] },
   clasher:   { name: 'CLASHER',   ammo: 3, regen: 3.0, cooldown: 0.9, color: 0x55dcff },
+  spindrive: { name: 'SPINDRIVE', ammo: 4, regen: 2.2, cooldown: 0.5, color: 0x42f5d1 },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -93,6 +95,11 @@ function gunModel(id, parent) {
     add(GEO.cyl, 0x5b6475, 0.07, 0.17, 0.07, 0, 0.04, -0.15, Math.PI / 2);
     const ring = add(GEO.ring, W.color, 0.17, 0.17, 0.17, 0, 0.07, -0.17, Math.PI / 2);
     ring.userData.spin = true;
+  } else if (id === 'spindrive') {
+    add(GEO.box, 0x16383b, 0.09, 0.1, 0.2, 0, 0.01, -0.02);
+    add(GEO.cyl, 0x263e48, 0.07, 0.22, 0.07, 0, 0.04, -0.18, Math.PI / 2);
+    const core = add(GEO.sphere, W.color, 0.12, 0.12, 0.12, 0, 0.05, -0.27); core.userData.spin = true;
+    const ring = add(GEO.ring, W.color, 0.2, 0.2, 0.2, 0, 0.05, -0.27, Math.PI / 2); ring.userData.spin = true;
   } else {
     add(GEO.box, 0x333344, 0.06, 0.08, 0.16, 0, 0.01, -0.02);
     add(GEO.cyl, W.color, 0.06, 0.12, 0.06, 0, 0.04, -0.15, Math.PI / 2);
@@ -239,6 +246,11 @@ export class Weapons {
       play('whoosh', pos, 1); this.hand.pulse(0.7, 100);
     } else if (id === 'bouncer') {
       shoot(BOUNCE, d.clone().add(new THREE.Vector3(0, 0.06, 0)).normalize()); play('boing', pos, 0.6); this.hand.pulse(0.4, 40);
+    } else if (id === 'spindrive') {
+      const p = shoot(SPINDRIVE, d);
+      const runSpeed = Math.hypot(pl.vel.x, pl.vel.z);
+      if (runSpeed > 8) p.vel.addScaledVector(d, Math.min(12, (runSpeed - 8) * 0.55));
+      play('boing', pos, 0.8); impact(pos, WEAPONS.spindrive.color, 'SPIN!', 0.65); this.hand.pulse(0.65, 70);
     } else if (id === 'boomerang') {
       const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
       const p = shoot(BOOMER, d.clone().addScaledVector(side, this.hand.side === 'left' ? -0.25 : 0.25).normalize());
