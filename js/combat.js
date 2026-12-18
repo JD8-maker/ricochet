@@ -1,12 +1,13 @@
-// Smash-style damage %: more damage => more knockback. You lose by ring-out, not by HP.
-import * as THREE from '../vendor/three.module.min.js?v=12171428';
-import { impact } from './fx.js?v=12171428';
-import { play } from './sfx.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171726';
+import { impact } from './fx.js?v=12171726';
+import { play } from './sfx.js?v=12171726';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
 
 export function makeHittable(f) {
+  f.maxHealth = Number.isFinite(f.maxHealth) ? f.maxHealth : 100;
+  f.health = Number.isFinite(f.health) ? f.health : f.maxHealth;
   f.hit = (info) => applyHit(f, info);
   fighters.push(f);
   return f;
@@ -19,10 +20,15 @@ export function applyHit(f, h) {
   const hitTime = Number.isFinite(h.time) ? h.time : performance.now() / 1000;
   f.lastHitBy = h.source || null; f.lastHitAt = hitTime; f.lastHitAction = h.trajectoryAction || null;
   const guard = f.guard ? f.guard(h) : 1;
-  let dmg = h.damage * guard, base = h.base * guard, growth = h.growth * guard;
-  f.damage = Math.min(999, f.damage + dmg);
+  if (f.health <= 0) return;
+  const dmg = Math.max(0, h.damage * guard), base = h.base * guard, growth = h.growth * guard;
+  // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
+  f.health = Math.max(0, f.health - dmg * 2);
+  f.lastDamage = dmg * 2;
+  f.damage = 0;
   const kbScale = Number.isFinite(h.knockbackScale) ? Math.max(0, h.knockbackScale) : 1;
-  const kb = (base + KB_BONUS * guard + growth * f.damage * 0.025) / (f.weight || 1) * kbScale;
+  // Launch strength comes from this hit's weapon/trajectory only, never from damage accumulated earlier.
+  const kb = (base + KB_BONUS * guard + growth * 0.025) / (f.weight || 1) * kbScale;
   _dir.copy(h.dir || _dir.set(0, 1, 0));
   if (_dir.lengthSq() < 1e-6) _dir.set(0, 1, 0);
   _dir.normalize(); _dir.y = Math.max(_dir.y, 0.25); _dir.normalize();
@@ -41,4 +47,4 @@ export function applyHit(f, h) {
   for (const fn of hitHooks) fn(f, h, kb);
 }
 
-export function ringOut(f) { f.ringOuts++; f.damage = 0; }
+export function ringOut(f) { f.ringOuts++; f.damage = 0; f.health = f.maxHealth || 100; }

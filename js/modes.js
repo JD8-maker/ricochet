@@ -11,38 +11,38 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12171428';
-import * as P from './physics.js?v=12171428';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12171428';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12171428';
-import { homingTargets, movers, ENV } from './world.js?v=12171428';
-import { impact } from './fx.js?v=12171428';
-import { play } from './sfx.js?v=12171428';
-import { raceCourse } from './maps.js?v=12171428';
-import { CHARS, buildFigure } from './characters.js?v=12171428';
-import { Dummy } from './dummy.js?v=12171428';
-import { Siege } from './siege.js?v=12171428';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12171428';
-import { SLOTS, WEAPONS } from './weapons.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171726';
+import * as P from './physics.js?v=12171726';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12171726';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12171726';
+import { homingTargets, movers, ENV } from './world.js?v=12171726';
+import { impact } from './fx.js?v=12171726';
+import { play } from './sfx.js?v=12171726';
+import { raceCourse } from './maps.js?v=12171726';
+import { CHARS, buildFigure } from './characters.js?v=12171726';
+import { Dummy } from './dummy.js?v=12171726';
+import { Siege } from './siege.js?v=12171726';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12171726';
+import { SLOTS, WEAPONS } from './weapons.js?v=12171726';
 
 export const GAME_MODES = [
-  { id: 'shootout', name: 'SHOOTOUT', desc: 'first to 10 eliminations · respawn · gun pickups' },
+  { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
-  { id: 'brawl', name: 'STOCK BRAWL', desc: '3 lives each vs a CPU' },
-  { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · balanced teams · three stocks each' },
-  { id: 'royale', name: 'BATTLE ROYALE', desc: '4–24 fighters · 3 stocks · last standing' },
-  { id: 'sudden', name: 'SUDDEN DEATH', desc: '1 life, both at 150%. one hit kills' },
-  { id: 'sword', name: 'BLADE DUEL', desc: '1 stock · twin-blade fighters · no guns' },
+  { id: 'brawl', name: 'STOCK BRAWL', desc: '100 HP + medkits · 3 lives vs a CPU' },
+  { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · 100 HP · medkits · three lives' },
+  { id: 'royale', name: 'BATTLE ROYALE', desc: '4–24 fighters · medkits · three lives · last standing' },
+  { id: 'sudden', name: 'SUDDEN DEATH', desc: 'one life · 50 HP · quick eliminations' },
+  { id: 'sword', name: 'BLADE DUEL', desc: '100 HP · medkits · twin-blade fighters · no guns' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
-  { id: 'laststand', name: 'LAST STAND', desc: 'survive 60 seconds of rising bullet rain' },
+  { id: 'laststand', name: 'LAST STAND', desc: '100 HP · medkits · survive 60 seconds of rising bullet rain' },
   { id: 'combo', name: 'COMBO RUSH', desc: '60 seconds · chain target smashes for points' },
-  { id: 'hill', name: 'HILL CLASH', desc: 'capture the moving zone · first to 20 points' },
+  { id: 'hill', name: 'HILL CLASH', desc: '100 HP · medkits · capture the moving zone · first to 20 points' },
   { id: 'targets', name: 'TARGET SMASH', desc: 'break every target, fast' },
   { id: 'rings', name: 'RING RUSH', desc: 'fly the ring course, fast' },
   { id: 'race', name: 'GRAND PRIX', desc: '3 laps vs 3 rivals + your ghost' },
-  { id: 'siege', name: 'SPIRE SIEGE', desc: '4 teams · blow up enemy cores', teams: 4, map: 'spires' },
-  { id: 'siege8', name: 'SIEGE: 8 TEAMS', desc: 'every tower, total chaos', teams: 8, map: 'spires' },
-  { id: 'siege2', name: 'SIEGE: DUEL', desc: 'you vs one tower', teams: 2, map: 'spires' },
+  { id: 'siege', name: 'SPIRE SIEGE', desc: '100 HP · medkits · 4 teams · blow up enemy cores', teams: 4, map: 'spires' },
+  { id: 'siege8', name: 'SIEGE: 8 TEAMS', desc: 'medkits · every tower, total chaos', teams: 8, map: 'spires' },
+  { id: 'siege2', name: 'SIEGE: DUEL', desc: 'medkits · you vs one tower', teams: 2, map: 'spires' },
 ];
 const LAPS = 3;
 const ghostKey = (map) => `ricochet.ghost.race.${map}`;
@@ -70,7 +70,7 @@ export class Modes {
   constructor(game, scene, camera) {
     this.game = game; this.scene = scene; this.camera = camera;
     this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
-    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = [];
+    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.healingPickups = [];
     this.shooterHitHook = (f, h, kb) => {
       if (this.mode === 'shootout' && h.source === this.game.player && h.trajectoryAction) {
         this.style = awardTrajectoryStyle(this.style, h.trajectoryAction, Number.isFinite(h.time) ? h.time : (this.game.now || 0));
@@ -119,6 +119,7 @@ export class Modes {
   get dummyActive() { return this.mode === 'free' || this.isBrawl || this.isArena || this.mode === 'hill'; }
   get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
   get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
+  get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill'].includes(this.mode) || this.isSiege; }
   get lives() { return this.mode === 'sudden' || this.mode === 'sword' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
@@ -132,10 +133,11 @@ export class Modes {
     const bladeChar = mode === 'sword' ? CHARS.find((c) => c.special === 'sword') : null;
     if (bladeChar) { this.swordRestoreChar = g.player.char; g.pickCharacter(bladeChar); }
     this.playerKO0 = g.player.ringOuts; this.cpuKO0 = d.ringOuts; this.lastPK = 0; this.lastCK = 0;
-    if (mode === 'shootout') { g.player.health = 100; d.health = 100; g.player.damage = 0; d.damage = 0; }
+    for (const f of [g.player, d, ...this.extraDummies]) { f.maxHealth = 100; f.health = 100; f.damage = 0; f.healTarget = null; }
+    if (mode === 'sudden') { g.player.maxHealth = d.maxHealth = 50; g.player.health = d.health = 50; }
     this.lastStandKO = 0; this.stormT = 0; this.score = 0; this.combo = 0; this.comboUntil = 0; this.targetRespawns = []; this.hillScore = [0, 0];
     if (this.isArena) this.setupArena(mode);
-    else if (this.isBrawl) { d.setMode(4, bladeChar); d.root.visible = true; if (mode === 'sudden') { g.player.damage = 150; d.damage = 150; } this.stormT = 0; }
+    else if (this.isBrawl) { d.setMode(4, bladeChar); d.root.visible = true; this.stormT = 0; }
     else if (mode === 'hill') { d.setMode(4); d.root.visible = true; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
@@ -144,6 +146,7 @@ export class Modes {
     this.gunBotPickupReady = gunMode === 'map' ? (g.now || 0) + 7.5 : 0;
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
     if (gunMode === 'map') this.spawnGunPickups();
+    if (this.usesHealth) this.spawnHealingPickups();
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
     if (mode === 'combo') {
       this.comboSpawns = this.spots(48, 7, this.bigMap() ? 150 : 30, 1.6);
@@ -183,7 +186,7 @@ export class Modes {
     });
     this.arenaRoster = roster.map((slot) => {
       const f = slot.fighter;
-      f.team = slot.team; f.arenaOut = false; f.active = true; f.damage = 0; f.vel.set(0, 0, 0);
+      f.team = slot.team; f.arenaOut = false; f.active = true; f.damage = 0; f.maxHealth = 100; f.health = 100; f.vel.set(0, 0, 0);
       f.spawn.copy(slot.spawn); f.root.position.copy(slot.spawn); f.root.visible = true;
       if (f === g.player) {
         if (!fighters.includes(f)) fighters.push(f);
@@ -220,9 +223,11 @@ export class Modes {
   updateFighters(dt, now) {
     const g = this.game, d = g.dummy;
     if (g.inLobby) { d.active = false; return; }
+    if (this.isSiege) { this.assignHealingTargets([g.player, ...this.siege.bots]); return; }
     if (this.isArena && this.arenaRoster.length) {
       const roster = this.arenaRoster.filter((f) => !f.arenaOut);
       this.assignGunTargets(roster, now);
+      this.assignHealingTargets(roster);
       for (const f of roster) {
         if (f === g.player) continue;
         let target = null, best = Infinity;
@@ -237,7 +242,7 @@ export class Modes {
       return;
     }
     d.active = this.dummyActive;
-    if (d.active) { this.assignGunTargets([d], now); d.target = g.player; d.update(dt, now); }
+    if (d.active) { this.assignGunTargets([d], now); this.assignHealingTargets([d]); d.target = g.player; d.update(dt, now); }
     for (const cpu of this.extraDummies) cpu.active = false;
   }
 
@@ -255,7 +260,7 @@ export class Modes {
     this.arenaRoster = []; this.arenaStocks = new Map();
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
-    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0; this.hill = null; this.hillScore = [0, 0];
+    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.healingPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0; this.hill = null; this.hillScore = [0, 0];
     this.arrow.visible = false; this.status.visible = false; this.radar.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
@@ -319,6 +324,73 @@ export class Modes {
       label.position.y = 0.66; obj.add(label);
       return { id, obj, orb, ring, label, homeY: points[index].y, phase: index * 0.73, respawnAt: 0 };
     }));
+  }
+
+  spawnHealingPickups() {
+    const count = Math.min(6, Math.max(3, Math.ceil((Number(this.game.settings.arenaPlayers) || 8) / 6)));
+    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
+    const points = this.spots(count, 14, range, 1.05);
+    const origin = this.game.player.spawn;
+    for (let i = points.length; i < count; i++) {
+      const a = i * 2.399963, r = 10 + i * 3;
+      points.push(new THREE.Vector3(origin.x + Math.cos(a) * r, origin.y + 2, origin.z + Math.sin(a) * r));
+    }
+    this.healingPickups = points.map((p, i) => {
+      const obj = new THREE.Group(); obj.position.copy(p); this.scene.add(obj); this.objs.push(obj);
+      const capsule = mesh(GEO.box, 0xe64d62, { parent: obj, emissive: 0.35 });
+      capsule.scale.set(0.42, 0.48, 0.25);
+      const crossV = mesh(GEO.box, 0xfff5e9, { parent: obj, emissive: 0.7, outline: false });
+      crossV.scale.set(0.11, 0.34, 0.28); crossV.position.z = -0.14;
+      const crossH = mesh(GEO.box, 0xfff5e9, { parent: obj, emissive: 0.7, outline: false });
+      crossH.scale.set(0.28, 0.11, 0.28); crossH.position.z = -0.145;
+      const halo = mesh(GEO.torus, 0x6bffb1, { parent: obj, emissive: 0.9, outline: false });
+      halo.scale.set(0.62, 0.62, 0.62); halo.rotation.x = Math.PI / 2; halo.position.y = -0.35;
+      const label = textSprite('MEDKIT +35', '#91ffc0', 0.22); label.position.y = 0.72; obj.add(label);
+      return { obj, halo, homeY: p.y, phase: i * 1.31, respawnAt: 0, amount: 35 };
+    });
+  }
+
+  assignHealingTargets(roster) {
+    const available = this.healingPickups.filter((p) => p.obj.visible);
+    for (const f of roster) {
+      if (f === this.game.player || f.mode !== 4 || f.active === false || f.arenaOut || !f.root.visible || f.health >= 58 || !available.length) {
+        if (f !== this.game.player) f.healTarget = null;
+        continue;
+      }
+      let best = null, bestD = Infinity;
+      for (const p of available) {
+        const d = f.pos.distanceToSquared(p.obj.position);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      f.healTarget = best;
+    }
+  }
+
+  tickHealingPickups(dt, now) {
+    if (!this.usesHealth || (this.phase !== 'live' && this.mode !== 'free')) return;
+    for (const pickup of this.healingPickups) {
+      if (!pickup.obj.visible) {
+        if (now < pickup.respawnAt) continue;
+        pickup.obj.visible = true;
+      }
+      pickup.obj.position.y = pickup.homeY + Math.sin(now * 2.6 + pickup.phase) * 0.16;
+      pickup.obj.rotation.y += dt * 0.8;
+      pickup.halo.rotation.z -= dt * 1.8;
+      const roster = this.isArena ? this.arenaRoster : this.isSiege ? [this.game.player, ...this.siege.bots] : [this.game.player, ...(this.dummyActive ? [this.game.dummy] : [])];
+      for (const f of roster) {
+        if (f.health >= f.maxHealth || f.active === false || f.arenaOut || !f.root.visible) continue;
+        if (pickup.obj.position.distanceTo(f.center(new THREE.Vector3())) > 1.8) continue;
+        const before = f.health;
+        f.health = Math.min(f.maxHealth, f.health + pickup.amount);
+        pickup.obj.visible = false; pickup.respawnAt = now + 14;
+        if (f.healTarget === pickup) f.healTarget = null;
+        const healed = Math.ceil(f.health - before);
+        impact(pickup.obj.position.clone(), 0x73ffad, `+${healed} HP`, 0.9);
+        play('catch', pickup.obj.position, 0.9);
+        if (f === this.game.player) this.say(`+${healed} HP`, '#73ffad', 0.8, 'MEDKIT');
+        break;
+      }
+    }
   }
 
   tickGunPickups(dt, now) {
@@ -611,7 +683,14 @@ export class Modes {
     if (this.banner.visible && now > this.bannerUntil) this.banner.visible = false;
     this.tickGunPickups(dt, now);
     this.drawRadar(now);
-    if (this.phase === 'idle' || this.mode === 'free') return;
+    if (this.mode === 'free') {
+      this.tickHealingPickups(dt, now);
+      this.processHealthKOs(now);
+      return;
+    }
+    if (this.phase === 'idle') return;
+    this.tickHealingPickups(dt, now);
+    this.processHealthKOs(now);
     if (this.phase === 'countdown') {
       const before = Math.ceil(this.cd); this.cd -= dt; const after = Math.ceil(this.cd);
       if (after !== before && after > 0) this.say(String(after), '#ffe14d', 0.8);
@@ -699,9 +778,30 @@ export class Modes {
     if (this.t >= 60) this.finishLastStand();
   }
 
+  processHealthKOs(now) {
+    if (!this.usesHealth || (this.mode !== 'free' && this.phase !== 'live')) return;
+    const g = this.game;
+    const roster = this.isArena ? this.arenaRoster : this.isSiege ? [g.player, ...this.siege.bots] : [g.player, ...(this.dummyActive ? [g.dummy] : [])];
+    for (const f of roster) {
+      if (!f || f.health > 0 || f.arenaOut || f.active === false) continue;
+      // Shootout already owns its score and respawn timing; its normal KO pass handles the reset.
+      if (this.mode === 'shootout') { ringOut(f); continue; }
+      if (f === g.player) {
+        f.healthKO = true;
+        f.respawn();
+        f.healthKO = false;
+      } else {
+        ringOut(f);
+        this.respawnShooter(f, now);
+      }
+      const name = f === g.player ? 'YOU' : (f.teamName || 'CPU');
+      this.say(name + ' DOWN', '#ff6b72', 1.1, 'HEALTH DEPLETED');
+    }
+  }
+
   respawnShooter(f, now) {
     const g = this.game;
-    f.root.position.copy(f.spawn); f.vel.set(0, 0, 0); f.damage = 0; f.health = 100;
+    f.root.position.copy(f.spawn); f.vel.set(0, 0, 0); f.damage = 0; f.health = f.maxHealth || 100;
     if (f === g.player) {
       f.rig.position.set(0, 0, 0); f.rig.rotation.set(0, 0, 0); f.state = 'air';
       f.platformVel.set(0, 0, 0); f.rail = null; f.homingTarget = null; f.surfing = false; f.wasSurfing = false; f.gliding = false;
@@ -716,11 +816,6 @@ export class Modes {
   tickBrawl(now) {
     const g = this.game;
     if (this.mode === 'shootout') {
-      const resolveHitPoints = (f) => {
-        if (f.damage > 0) { f.health = Math.max(0, (f.health ?? 100) - f.damage * 2); f.damage = 0; }
-        if (f.health <= 0) ringOut(f);
-      };
-      resolveHitPoints(g.player); resolveHitPoints(g.dummy);
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       if (pk > this.lastPK) this.respawnShooter(g.player, now);
       if (ck > this.lastCK) this.respawnShooter(g.dummy, now);
@@ -886,13 +981,13 @@ export class Modes {
       txt = `SHOOTOUT  ${ck} — ${pk} YOU—CPU · YOU ${Math.ceil(g.player.health ?? 100)} HP · CPU ${Math.ceil(g.dummy.health ?? 100)} HP · STYLE ${this.style.score} ${trajectoryRank(this.style.score)} · CHAIN ${chain} · BEST ${this.styleBest}`;
     } else if (this.mode === 'laststand') {
       const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
-      txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}`;
+      txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}   YOU ${Math.ceil(g.player.health)} HP`;
     } else if (this.mode === 'combo') {
       const best = getBest('combo', this.map), chain = g.now < this.comboUntil ? this.combo : 0;
       const chainText = chain ? `CHAIN x${chain} · ${(this.comboUntil - g.now).toFixed(1)}s` : 'CHAIN READY';
       txt = `SCORE ${this.score}   ${chainText}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
     } else if (this.mode === 'hill') {
-      txt = 'HILL CLASH  YOU ' + Math.floor(this.hillScore[0]) + '  ·  CPU ' + Math.floor(this.hillScore[1]) + '   ' + fmt(Math.max(0, 90 - this.t));
+      txt = 'HILL CLASH  YOU ' + Math.floor(this.hillScore[0]) + '  ·  CPU ' + Math.floor(this.hillScore[1]) + '   ' + fmt(Math.max(0, 90 - this.t)) + '   YOU ' + Math.ceil(g.player.health) + ' HP';
     } else if (this.isArena) {
       const stocks = (f) => { const lost = Math.max(0, f.ringOuts - (this.arenaStocks.get(f) ?? f.ringOuts)); const left = Math.max(0, this.lives - lost); return '●'.repeat(left) + '○'.repeat(this.lives - left); };
       if (this.mode === 'team') {
@@ -901,15 +996,15 @@ export class Modes {
           const remaining = squad.reduce((sum, f) => sum + Math.max(0, this.lives - Math.max(0, f.ringOuts - (this.arenaStocks.get(f) ?? f.ringOuts))), 0);
           return remaining + '/' + (squad.length * this.lives);
         };
-        txt = 'TEAM BRAWL  BLUE ' + teamStocks(0) + '  vs  RED ' + teamStocks(1) + '   ' + fmt(this.t);
+        txt = 'TEAM BRAWL  BLUE ' + teamStocks(0) + '  vs  RED ' + teamStocks(1) + '   YOU ' + Math.ceil(g.player.health) + ' HP   ' + fmt(this.t);
       } else {
         const alive = this.arenaRoster.filter((f) => !f.arenaOut).length;
-        txt = 'BATTLE ROYALE  ' + alive + '/' + this.arenaRoster.length + ' LEFT   YOU ' + stocks(g.player) + '   ' + fmt(this.t);
+        txt = 'BATTLE ROYALE  ' + alive + '/' + this.arenaRoster.length + ' LEFT   YOU ' + stocks(g.player) + ' · ' + Math.ceil(g.player.health) + ' HP   ' + fmt(this.t);
       }
     } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       const L = this.lives, lives = (n) => '●'.repeat(Math.max(0, L - n)) + '○'.repeat(Math.min(L, n));
-      txt = `YOU ${Math.round(g.player.damage)}% ${lives(pk)}   ${fmt(this.t)}   ${lives(ck)} ${Math.round(g.dummy.damage)}% ${g.dummy.char ? g.dummy.char.name : 'CPU'}`;
+      txt = `YOU ${Math.ceil(g.player.health)} HP ${lives(pk)}   ${fmt(this.t)}   ${lives(ck)} CPU ${Math.ceil(g.dummy.health)} HP ${g.dummy.char ? g.dummy.char.name : 'CPU'}`;
     } else if (this.mode === 'targets') txt = `TARGETS ${this.targets.filter((t) => t.broken).length}/${this.total}   ${fmt(this.t)}   ${bestText('targets', this.map)}`;
     else if (this.mode === 'rings') txt = `RING ${Math.min(this.ringIdx + 1, this.total)}/${this.total}   ${fmt(this.t)}   ${bestText('rings', this.map)}`;
     else if (this.mode === 'race' && this.course) { const n = this.course.length; txt = `LAP ${Math.min(LAPS, Math.floor(this.gateIdx / n) + 1)}/${LAPS}  CP ${this.gateIdx % n}/${n}  POS ${this.racePlace()}/4  ${fmt(this.t)}  ${bestText('race', this.map)}`; }
@@ -921,6 +1016,12 @@ export class Modes {
     x.fillStyle = 'rgba(18,10,34,0.75)'; x.beginPath(); x.roundRect(4, 4, 1016, 104, 30); x.fill();
     x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff';
     x.fillText(txt, 512, 58, 990);
+    if (this.usesHealth && this.mode !== 'free') {
+      const hp = Math.max(0, Math.min(1, g.player.health / Math.max(1, g.player.maxHealth)));
+      x.fillStyle = 'rgba(255,255,255,0.22)'; x.beginPath(); x.roundRect(76, 91, 872, 8, 4); x.fill();
+      x.fillStyle = hp > 0.6 ? '#64f5a1' : hp > 0.3 ? '#ffd45e' : '#ff5b68';
+      x.beginPath(); x.roundRect(76, 91, 872 * hp, 8, 4); x.fill();
+    }
     this.stex.needsUpdate = true;
   }
 }

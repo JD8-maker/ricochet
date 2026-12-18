@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12171428';
-import * as P from './physics.js?v=12171428';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12171428';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12171428';
-import { makeHittable, ringOut } from './combat.js?v=12171428';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, BOMB, active as projectiles } from './projectiles.js?v=12171428';
-import { GUN_VORTEX } from './weapons.js?v=12171428';
-import { impact } from './fx.js?v=12171428';
-import { play } from './sfx.js?v=12171428';
-import { CHARS, buildFigure } from './characters.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171726';
+import * as P from './physics.js?v=12171726';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12171726';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12171726';
+import { makeHittable, ringOut } from './combat.js?v=12171726';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, BOMB, active as projectiles } from './projectiles.js?v=12171726';
+import { GUN_VORTEX } from './weapons.js?v=12171726';
+import { impact } from './fx.js?v=12171726';
+import { play } from './sfx.js?v=12171726';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12171726';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -53,7 +53,7 @@ export class Dummy {
     }
     this.label = textSprite('0%', '#ffffff', 0.25); this.label.position.y = 2.3; this.root.add(this.label);
     this.vel = new THREE.Vector3(); this.mode = 0; this.nextFire = 0; this.shot = 0; this.lastLabel = ''; this.gunMode = 'off'; this.mapGun = null; this.gunTarget = null;
-    this.team = 1; this.damage = 0; this.ringOuts = 0; this.radius = 0.35; this.height = 1.8; this.weight = 1;
+    this.team = 1; this.damage = 0; this.maxHealth = 100; this.health = this.maxHealth; this.ringOuts = 0; this.radius = 0.35; this.height = 1.8; this.weight = 1;
     makeHittable(this);
     const self = this;
     homingTargets.push({ kind: 'opponent', ref: this, range: 30, bounceUp: 10, arriveRadius: 0.6, owner: this, persist: true, get dead() { return self.active === false; },
@@ -96,8 +96,10 @@ export class Dummy {
   think(dt, now) {
     const pos = this.root.position, ch = this.char, L = CPU_LEVELS[cpuLevel];
     const shooterMode = globalThis.RICOCHET?.modes?.mode === 'shootout';
+    const huntingHeal = this.health < 58 && this.healTarget && this.healTarget.obj.visible;
     const huntingGun = this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
-    const tp = huntingGun ? this.gunTarget.obj.position : this.target.pos;
+    const huntingItem = huntingHeal || huntingGun;
+    const tp = huntingHeal ? this.healTarget.obj.position : huntingGun ? this.gunTarget.obj.position : this.target.pos;
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
     const to = _v.set(tp.x - pos.x, 0, tp.z - pos.z); const flat = to.length();
     const dir = flat > 1e-3 ? to.clone().divideScalar(flat) : new THREE.Vector3(0, 0, -1);
@@ -120,7 +122,7 @@ export class Dummy {
     if (this.grounded) {
       this.jumpsLeft = ch.jumps; this.lastGround.copy(pos);
       const usingClasher = shooterMode && this.mapGun === 'clasher';
-      let want = shooterMode && !huntingGun && !usingClasher ? (flat > 10 ? 1 : flat < 5 ? -1 : 0) : flat > 1.3 ? 1 : 0;
+      let want = shooterMode && !huntingItem && !usingClasher ? (flat > 10 ? 1 : flat < 5 ? -1 : 0) : flat > 1.3 ? 1 : 0;
       if (this.targetOff && flat < 9) want = 0;                // you're off the edge: hold the ledge and shoot you down
       if (want && this.edgeAhead) {
         // gap ahead: jump it if the player is across and reachable, else hold the edge
@@ -151,20 +153,21 @@ export class Dummy {
       if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
     }
     // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
-    if (!huntingGun && (!shooterMode || this.mapGun === 'clasher')) {
+    if (!huntingItem && (!shooterMode || this.mapGun === 'clasher')) {
       const d3 = pos.distanceTo(tp), sword = ch.special === 'sword', reach = L.reach + (sword ? 0.65 : 0);
-      if (!this.windup && d3 < reach && now > this.nextPunch) { this.windup = now + L.wind; }
+      if (!this.windup && d3 < reach && now > this.nextPunch) { this.windup = now + L.wind; this.attackStarted = now; }
       if (this.windup && now >= this.windup) {
         this.windup = 0; this.nextPunch = now + L.cool * (sword ? 1.05 : 1);
+        this.attackAnimUntil = now + 0.28;
         if (pos.distanceTo(tp) < reach + 0.4) {
           const k = dir.clone().setY(0.45);
           this.target.hit({ damage: 7 * ch.punch * L.dmg * (sword ? 1.1 : 1), base: 7 * (0.85 + L.dmg * 0.15) * (sword ? 1.2 : 1), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
         }
       }
     }
-    if (this.fig) this.fig.scale.setScalar(this.windup ? 1.12 : 1.05);
+    if (this.fig) this.fig.scale.setScalar(1.05);
     // CPU ranged attacks follow the same lobby weapon rule as the player.
-    if (!huntingGun && this.canShoot() && flat > (shooterMode ? 2.5 : L.lead ? 4 : 6)) {
+    if (!huntingItem && this.canShoot() && flat > (shooterMode ? 2.5 : L.lead ? 4 : 6)) {
       if (!this.nextFire) this.nextFire = now + Math.min(1.5, L.fire);
       if (now >= this.nextFire) {
         const n = this.shot;
@@ -176,6 +179,7 @@ export class Dummy {
         } else {
           const cfg = this.gunMode === 'map' ? (CPU_GUN_PROJECTILES[picked] || BOLT) :
             L.rockets && n % 4 === 3 ? ROCKET : n % 3 === 2 ? ORB : BOLT;
+          this.attackAnimUntil = now + 0.22;
           this.fire(now, cfg === ORB, L.lead, cfg);
           this.nextFire = now + L.fire * (this.targetOff ? 0.5 : 1) * (0.8 + Math.random() * 0.4);
         }
@@ -254,16 +258,24 @@ export class Dummy {
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
     const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
-    const shootout = this.mode === CPU && globalThis.RICOCHET?.modes?.mode === 'shootout';
-    const damageLabel = shootout ? `HP ${Math.ceil(this.health ?? 100)}` : `${Math.round(this.damage)}%`;
+    const modesWithHealth = ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill'];
+    const healthMode = modesWithHealth.includes(globalThis.RICOCHET?.modes?.mode) || !!globalThis.RICOCHET?.modes?.isSiege;
+    const hp = Math.max(0, Math.ceil(this.health ?? 100));
+    const damageLabel = healthMode ? `HP ${hp}` : `${Math.round(this.damage)}%`;
     const txt = this.teamName ? `${this.teamName} ${damageLabel}${gunTag}` : `${damageLabel}  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;
     if (txt !== this.lastLabel) {
       const teamTint = this.teamName?.startsWith('BLUE') ? '#55dcff' : this.teamName?.startsWith('RED') ? '#ff8294' : '#ffffff';
-      setSpriteText(this.label, txt, this.teamName ? teamTint : shootout && this.health < 35 ? '#ff6655' : this.damage > 100 ? '#ff6655' : '#ffffff', 0.22);
+      setSpriteText(this.label, txt, this.teamName ? teamTint : healthMode && hp < 35 ? '#ff6655' : this.damage > 100 ? '#ff6655' : '#ffffff', 0.22);
       this.lastLabel = txt;
     }
 
-    if (cpu) { this.think(dt, now); return; }
+    if (cpu) {
+      this.think(dt, now);
+      const attack = this.windup ? Math.max(0.2, Math.min(1, 1 - Math.max(0, this.windup - now) / CPU_LEVELS[cpuLevel].wind)) :
+        now < (this.attackAnimUntil || 0) ? (this.attackAnimUntil - now) / 0.28 : 0;
+      animateFigure(this.fig, dt, { speed: Math.hypot(this.vel.x, this.vel.z), vertical: this.vel.y, grounded: this.grounded, attack, hit: now < (this.stunT || 0) });
+      return;
+    }
     if (this.mode === 0) { setColor(this.body, 0xff7333); return; }
     if (!this.nextFire) this.nextFire = now + 2;
     const tele = now > this.nextFire - 0.6;
