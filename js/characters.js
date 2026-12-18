@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import { GEO, mesh } from './gfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import { GEO, mesh } from './gfx.js?v=12180305';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -429,7 +429,7 @@ export function buildFigure(c) {
 }
 
 /** Procedural locomotion and attack pose for the third-person character figures. */
-export function animateFigure(figure, dt, { speed = 0, vertical = 0, grounded = true, attack = 0, hit = false } = {}) {
+export function animateFigure(figure, dt, { speed = 0, vertical = 0, grounded = true, attack = 0, kick = false, hit = false } = {}) {
   const rig = figure?.userData?.animRig;
   if (!rig) return;
   const run = Math.max(0, Math.min(1, speed / 12));
@@ -437,11 +437,12 @@ export function animateFigure(figure, dt, { speed = 0, vertical = 0, grounded = 
   const stride = Math.sin(rig.time) * run;
   const airborne = grounded ? 0 : 1;
   const jab = Math.max(0, Math.min(1, attack));
+  const kickPose = kick ? jab : 0;
   const idle = 1 - run, breathe = Math.sin(rig.time * 0.8);
-  rig.legs[0].rotation.x = stride * 0.82 + airborne * (vertical > 2 ? -0.38 : 0.28);
-  rig.legs[1].rotation.x = -stride * 0.82 + airborne * (vertical > 2 ? 0.22 : -0.34);
-  rig.arms[0].rotation.x = -stride * 0.48 + Math.sin(rig.time * 0.45) * 0.035 * idle + jab * 0.5 + (hit ? -0.55 : 0);
-  rig.arms[1].rotation.x = stride * 0.48 - Math.sin(rig.time * 0.45) * 0.035 * idle - jab * 1.0 + (hit ? -0.55 : 0);
+  rig.legs[0].rotation.x = stride * 0.82 + airborne * (vertical > 2 ? -0.38 : 0.28) - kickPose * 1.18;
+  rig.legs[1].rotation.x = -stride * 0.82 + airborne * (vertical > 2 ? 0.22 : -0.34) + kickPose * 0.25;
+  rig.arms[0].rotation.x = -stride * 0.48 + Math.sin(rig.time * 0.45) * 0.035 * idle + jab * (kick ? 0.15 : 0.5) + (hit ? -0.55 : 0);
+  rig.arms[1].rotation.x = stride * 0.48 - Math.sin(rig.time * 0.45) * 0.035 * idle - jab * (kick ? 0.3 : 1.0) + (hit ? -0.55 : 0);
   rig.arms[0].rotation.z = (hit ? -0.22 : 0) + jab * 0.12;
   rig.arms[1].rotation.z = (hit ? 0.22 : 0) - jab * 0.12;
   figure.position.y = grounded ? Math.abs(Math.sin(rig.time * 2)) * 0.045 * run + breathe * 0.012 * idle : 0.055 + Math.sin(rig.time) * 0.025;

@@ -12,14 +12,14 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12172112';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB } from './projectiles.js?v=12172112';
-import { fighters } from './combat.js?v=12172112';
-import { ENV, railTangent } from './world.js?v=12172112';
-import { impact } from './fx.js?v=12172112';
-import { play } from './sfx.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12180305';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, BOOMER, VORTEX, BOMB, CLASHER_BOLT } from './projectiles.js?v=12180305';
+import { fighters } from './combat.js?v=12180305';
+import { ENV, railTangent } from './world.js?v=12180305';
+import { impact } from './fx.js?v=12180305';
+import { play } from './sfx.js?v=12180305';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -252,13 +252,13 @@ export class Weapons {
       p.vel.y -= Math.min(0, inherit.y);
       play('whoosh', pos, 0.6); this.hand.pulse(0.5, 60);
     } else if (id === 'clasher') {
-      this.fireClasher(pl, pos, d);
+      this.fireClasher(pl, pos, d, now);
     }
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');
   }
 
-  fireClasher(pl, origin, aim) {
+  fireClasher(pl, origin, aim, now) {
     const maxRange = 26, cone = THREE.MathUtils.degToRad(32);
     let target = null, targetPoint = null, best = Infinity;
     for (const f of fighters) {
@@ -275,9 +275,12 @@ export class Weapons {
       if (score < best) { best = score; target = f; targetPoint = point; }
     }
     if (!target) {
+      spawn(CLASHER_BOLT, origin.clone(), aim.clone().multiplyScalar(CLASHER_BOLT.speed).addScaledVector(pl.vel, 0.35), pl.team, pl, now);
       impact(origin.clone().addScaledVector(aim, 3), WEAPONS.clasher.color, 'NO LOCK', 0.55);
-      play('block', origin, 0.45); this.hand.pulse(0.25, 35); return;
+      play('pew', origin, 0.6); this.hand.pulse(0.35, 45); return;
     }
+    const bolt = spawn(CLASHER_BOLT, origin.clone(), aim.clone().multiplyScalar(CLASHER_BOLT.speed).addScaledVector(pl.vel, 0.25), pl.team, pl, now);
+    bolt.command(targetPoint.clone(), target, 42, pl, now);
     const to = targetPoint.sub(pl.center(new THREE.Vector3()));
     const dist = to.length(); to.normalize();
     // Change only the toward-target component so the approach keeps its lateral momentum.
@@ -301,12 +304,24 @@ export class Weapons {
     let to;
     if (this.hook.fighter) {
       const f = this.hook.fighter;
-      to = f.feet().clone().setY(f.feet().y + f.height * 0.55);
-      // yank the enemy toward you once, then let go
-      const pull = from.clone().sub(to); const dist = pull.length();
-      f.knockback(pull.normalize().multiplyScalar(Math.min(22, 6 + dist * 0.9)).add(new THREE.Vector3(0, 4, 0)), 0.4);
-      impact(to, 0x33e6ff, 'YANK!', 0.8); play('swat', to, 1);
-      this.releaseHook(); return;
+      if (!f || f.dead || f.active === false || f.arenaOut) { this.releaseHook(); return; }
+      to = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.55);
+      const c = pl.center(new THREE.Vector3()), rope = to.clone().sub(c), dist = rope.length();
+      if (dist < 1.65) {
+        rope.normalize();
+        pl.vel.addScaledVector(rope, Math.max(0, 7 - pl.vel.dot(rope))).clampLength(0, 40);
+        pl.vel.y = Math.max(pl.vel.y, 4.5);
+        impact(to, 0x33e6ff, 'ZIP!', 0.7); play('grab', to, 0.8);
+        this.releaseHook(); return;
+      }
+      rope.divideScalar(dist);
+      pl.state = pl.state === 'ground' || pl.state === 'slide' ? 'air' : pl.state; pl.t.grounded = -99; pl.jumped = true;
+      pl.vel.addScaledVector(rope, (38 + dist * 0.65) * dt);
+      const along = pl.vel.dot(rope); if (along < 0) pl.vel.addScaledVector(rope, -along * Math.min(1, 7 * dt));
+      pl.vel.clampLength(0, 38); pl.vel.y += 10 * dt;
+      const pos = this.rope.geometry.attributes.position; pos.setXYZ(0, from.x, from.y, from.z); pos.setXYZ(1, to.x, to.y, to.z); pos.needsUpdate = true;
+      this.rope.visible = true;
+      return;
     }
     to = P.colliderCenter(this.hook.col, new THREE.Vector3()).add(this.hook.localOff);
     // reel in: accelerate toward the hook point, strongest when far, with a little swing kept
@@ -330,9 +345,9 @@ export class Weapons {
     // enemies first (generous cone), then world
     let bestF = null, bestA = THREE.MathUtils.degToRad(6);
     for (const f of fighters) {
-      if (f.team === pl.team) continue;
-      const to = f.feet().clone().setY(f.feet().y + f.height * 0.55).sub(o);
-      if (to.length() > 35) continue;
+      if (!f || f === pl || f.team === pl.team || f.dead || f.active === false || f.arenaOut) continue;
+      const to = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.55).sub(o);
+      const dist = to.length(); if (dist > 35 || dist < 0.1) continue;
       const a = d.angleTo(to); if (a < bestA) { bestA = a; bestF = f; }
     }
     if (bestF) { this.hook = { fighter: bestF }; play('grab', o, 0.8); return; }

@@ -35,7 +35,7 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12172112</span></div>
+    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12180305</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
@@ -45,12 +45,13 @@
         <tr><td>Right stick</td><td>Turn (snap) · click = slide</td></tr>
         <tr><td>A / X / L3</td><td>A = jump (again in air = multi-jump) · X or left-stick click = dash. Hold dash = BOOST (meter on your left glove)</td></tr>
         <tr><td>B</td><td>SHOOTOUT: switch to the next owned gun · other modes: home toward a visible target with a clear path · riding a bullet? B = SURF STRIKE</td></tr>
-        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb, Clasher). Clasher locks a visible rival in front and speeds you toward them without damage. Big guns add recoil to your speed</td></tr>
-        <tr><td>Grips</td><td>Catch projectiles · grab props or loose tower scrap · release to throw (running throws carry extra speed) · make a fist (swing = punch)</td></tr>
+        <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb, Clasher). Clasher fires a visible lock-on bolt and bursts you toward a rival. Big guns add recoil to your speed</td></tr>
+        <tr><td>Grips</td><td>Catch projectiles · grab props, tower scrap, or swords · release objects to throw · make a fist and swing for a punch combo</td></tr>
         <tr><td>Swing open hand</td><td>Swat projectiles back</td></tr>
         <tr><td>Left trigger</td><td>Fist + trigger: charge for 0.6 seconds. Aim and swing toward a nearby rival for an IMPACT DASH haymaker; the hit restores BOOST. One charged hit per trigger press. Open-hand swings still swat shots. (DUAL WIELD: fires your left gun)</td></tr>
-        <tr><td>ARM SHOT</td><td>Full fist (grip + trigger) and punch HARD: your fist rockets off on a stretchy arm. Any bullet it touches is STOPPED and the bullet menu opens. Hits enemies too.</td></tr>
-        <tr><td>TRAJECTORY</td><td>Tap Y to stop nearby bullets. Press A = REFLECT · B = ORBIT · X = RIDE · Y = EXPLODE EARLY.</td></tr>
+        <tr><td>MELEE</td><td>Swing fists for a JAB → CROSS → UPPERCUT combo. Hit an opponent with a fast slide for a slide kick. Grab a glowing sword with grip and swing it for longer-range slashes.</td></tr>
+        <tr><td>TORNADO</td><td>While moving, hold dash and click slide (VR: hold left-stick click and click right-stick; PC: hold E and tap C). Costs BOOST, launches you into a spin, knocks back nearby rivals, and redirects nearby enemy bullets toward rivals. Works on the ground or in the air.</td></tr>
+        <tr><td>TRAJECTORY</td><td>Tap Y to select a nearby bullet. You stay put while the arena keeps moving. Press A = REFLECT · B = ORBIT · X = RIDE · Y = EXPLODE EARLY.</td></tr>
         <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
         <tr><td>GUNS</td><td>Default: FIND ON MAP. You start unarmed; the radar points to the nearest gun, and CPUs wait 7.5 seconds before hunting pickups. Touch a glowing gun to grab it. B switches to your next owned gun in SHOOTOUT; other modes use the right stick. Ammo refills over time.</td></tr>
         <tr><td>HEALTH</td><td>Combat modes use HP instead of damage percentages. Strong hits still launch, but earlier hits do not make later launches stronger. Grab a red-and-white MEDKIT to restore up to 35 HP; it respawns after a short delay.</td></tr>
@@ -59,7 +60,7 @@
         <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Blast out a level and everything above it falls; some falling blocks break into loose scrap. Grab scraps with a grip and release to throw them for a heavy hit. Smash every enemy core to win. Health depletes from hits; grab glowing medkits to recover. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
         <tr><td>MAKO</td><td>Air-slide to spend boost on a forward TIDE SURGE. Her special has a short cooldown.</td></tr>
         <tr><td>RONIN</td><td>Both controller hands carry blades. A committed swing cuts a visible slash through the target; charged slashes hit harder and restore BOOST. Ronin has no fist lunge.</td></tr>
-        <tr><td>SONIC ROUTES</td><td>NEON OVERPASS has full vertical loops on the ground lanes. Hit a glowing approach boost pad, line up with a loop, and carry 20+ m/s into it to run the whole loop; hold dash inside for extra speed. Jump mid-loop to launch out early. Marked walls support wall runs; jump during a wall run to wall-jump.</td></tr>
+        <tr><td>SONIC ROUTES</td><td>NEON OVERPASS has ground-to-ground loop routes: enter at the lower left, run up and over, then exit at the lower right. Hit a glowing approach pad and carry 20+ m/s into the loop; hold dash inside for extra speed. Jump mid-loop to launch out early. Marked walls support upward wall runs; hold dash to climb faster and jump to kick away with extra momentum.</td></tr>
         <tr><td>GRIND RAILS</td><td>Land on any glowing rail and you lock on and grind. Downhill = free speed, you keep all your momentum, hold dash to rail-boost, fire a big gun backwards to rail-rocket, jump to launch off with a bonus, click slide to drop off</td></tr>
         <tr><td>MOMENTUM</td><td>BOOST PADS (glowing arrows on the floor) · SPEED GATES (floating hoops, x1.3 speed) · CHAIN HOPS (jump the instant you land and you keep all your speed, plus a bit more each hop) · RAMMING (hit someone at 17+ m/s and you plough through them) · AIM ASSIST (every bullet gently curves toward the enemy it's roughly flying at, yours and theirs) · CHARGED HAYMAKER (hold left trigger + fist for 0.6 seconds, aim at a nearby rival and swing; charged hits restore BOOST) · burst bolts and pellets deal damage without launch; strong hits still send fighters flying</td></tr>
         <tr><td>OOMPH</td><td>Thrown, swatted-back, long-flying, charged or multi-ricochet shots are EPIC (ember trail): the world drops into slow motion right before one connects, and the hit lands with a flash, shockwaves, hit-stop and a sub-bass thump. Big ricochets and blasts SHOVE moving platforms, the floating orange slabs (Kiddie Pool) and small asteroids (Zero-G Junkyard)</td></tr>
@@ -67,7 +68,7 @@
         <tr><td>NEW GUNS</td><td>BOUNCER (balls get faster + harder every bounce) · BOOMERANG (curves out, slices through, comes back) · VORTEX (black hole: sucks everything in, then bursts)</td></tr>
         <tr><td>BULLET TIME</td><td>When Overdrive fills up, the world slows to 35% for a second. You don't.</td></tr>
         <tr><td>MUSIC</td><td>Every map has its own song (made live in code). Toggle it on the menu screen</td></tr>
-        <tr><td>TRAJECTORY</td><td><b>Tap Y</b> (desktop: Z). Time stops; right stick <b>◀▶ picks a bullet</b>. The menu has exactly four direct actions: <b>A REFLECT</b> (auto-aim at the shooter or nearest opponent) · <b>B ORBIT</b> · <b>X RIDE</b> · <b>Y EXPLODE EARLY</b>. PC uses 1–4. Your momentum is kept when time restarts.</td></tr>
+        <tr><td>TRAJECTORY</td><td><b>Tap Y</b> (desktop: Z). You stay in place while the arena keeps moving; right stick <b>◀▶ picks a bullet</b>. The menu has exactly four direct actions: <b>A REFLECT</b> (auto-aim at the shooter or nearest opponent) · <b>B ORBIT</b> · <b>X RIDE</b> · <b>Y EXPLODE EARLY</b>. PC uses 1–4. Your velocity is preserved when you resume.</td></tr>
         <tr><td>CLIMB</td><td>Grip any wall or ledge, pull down to climb, let go while pulling to launch</td></tr>
         <tr><td>GLIDE</td><td>In the air, hold both arms out wide. Look down to dive, look up to pull up</td></tr>
         <tr><td>FLIP</td><td>Throw both hands up over your head (from the ground = jump + flip). 2 per jump</td></tr>
@@ -79,7 +80,8 @@
       <summary>Keyboard (desktop testing)</summary>
       <table>
         <tr><td>WASD / Mouse</td><td>Move / look (click game first)</td></tr>
-        <tr><td>Space Shift C</td><td>Jump, sprint, slide</td></tr>
+        <tr><td>Space / Shift / C</td><td>Jump · sprint · slide kick</td></tr>
+        <tr><td>Hold E + tap C</td><td>Boost into a tornado spin (uses 28 BOOST)</td></tr>
         <tr><td>E / Q</td><td>Dash / homing</td></tr>
         <tr><td>V / X</td><td>Glide (hold) / flip</td></tr>
         <tr><td>K</td><td>Next character · hold E = boost · mouse wheel / 1-9, 0 = switch gun · Esc or M = <b>PAUSE</b> (W/S + Space or click to pick)</td></tr>
@@ -97,6 +99,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12172112"></script>
+<script type="module" src="js/main.js?v=12180305"></script>
 </body>
 </html>

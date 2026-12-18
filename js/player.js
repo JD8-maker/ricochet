@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12172112';
-import * as P from './physics.js?v=12172112';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12172112';
-import { CHARS } from './characters.js?v=12172112';
+import * as THREE from '../vendor/three.module.min.js?v=12180305';
+import * as P from './physics.js?v=12180305';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12180305';
+import { CHARS } from './characters.js?v=12180305';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -11,7 +11,7 @@ export const T = {
   boostDelay: 0.16, boostDrain: 45, boostRegenDelay: 0.5, airJumpMul: 0.92,
   glideFall: 2.2, glideSpeed: 13, glideDive: 12, glideTurn: 1.8, flipPop: 5, maxFlips: 2,
   slideMin: 6, slideBoost: 2.5, slideFriction: 2.5, slideMaxTime: 1.2, slideJumpBonus: 1.5,
-  wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 2, wallMaxTime: 2.4, wallCooldown: 0.35,
+  wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 3.2, wallMaxTime: 3.2, wallCooldown: 0.35,
   wallJumpOut: 7, wallJumpUp: 8, maxWallJumps: 3,
   homingSpeed: 24, homingMaxTime: 1.2, anchorMax: 22, anchorFling: 1.15, radius: 0.3,
   // grind rails: catch radius, minimum + max grind speed, the rail's own push, jump-off bonus
@@ -37,9 +37,9 @@ export class Player {
     this.state = 'air';
     this.height = 1.7; this.radius = T.radius; this.team = 0;
     this.statMul = 1; this.bonusDashes = 0;
-    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, homingReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0 };
+    this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, homingReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0, tornadoReady: 0 };
     this.rail = null; this.railS = 0; this.railDir = 1; this.grindSpeed = 0; this.lastRail = null; this.hopChain = 0; this.preVy = 0; this.skipMove = false;
-    this.loopRoute = null; this.loopAngle = 0; this.loopSpeed = 0;
+    this.loopRoute = null; this.loopAngle = 0; this.loopDistance = 0; this.loopSpeed = 0;
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
     this.homingTarget = null; this.surfing = false; this.wasSurfing = false; this.gliding = false; this.flips = 0;
@@ -48,6 +48,7 @@ export class Player {
     this.contacts = [];
     this.damage = 0; this.maxHealth = 100; this.health = this.maxHealth; this.ringOuts = 0;
     this.boost = 100; this.boosting = false; this.dashHeld = 0; this.boostIdle = 0; this.airJumps = 1;
+    this.meleeComboStage = 0; this.meleeComboUntil = 0; this.attackAnimUntil = 0;
     this.setCharacter(CHARS[0]);
   }
 
@@ -75,6 +76,8 @@ export class Player {
 
     this.roomscale(head);
     const wish = this.wishDir(f.move, head);
+    const tornado = f.slide.pressed && f.dash.held && this.boost >= 28 && now >= this.t.tornadoReady &&
+      !this.inHitstun && ['ground', 'slide', 'air', 'wall'].includes(this.state);
 
     this.platformVel.set(0, 0, 0); this.surfing = false;
     let rideable = null;
@@ -108,13 +111,26 @@ export class Player {
     }
     else if (this.grounded && !groundOk) this.state = 'air';
 
+    if (tornado) {
+      const dir = v1.set(this.vel.x, 0, this.vel.z);
+      if (dir.lengthSq() < 0.25) dir.copy(wish);
+      if (dir.lengthSq() < 0.25) dir.copy(this.headFlat(v2));
+      dir.normalize();
+      this.vel.addScaledVector(dir, 7.5);
+      this.vel.y = Math.max(this.vel.y, 5.5);
+      this.state = 'air'; this.t.grounded = -99; this.jumped = true; this.gliding = false; this.stomping = false;
+      this.boost -= 28; this.boostIdle = 0; this.t.tornadoReady = now + 2.5; this.t.tornadoUntil = now + 0.58;
+      f.slide.pressed = false; f.slide.held = false;
+      this.onEvent('tornado');
+    }
+
     if (this.state === 'ground') this.tryStartLoop(groundOk);
 
     switch (this.state) {
       case 'ground': this.updateGround(f, wish, dt, rideable); break;
       case 'slide': this.updateSlide(wish, dt); break;
       case 'air': this.updateAir(f, wish, dt, head); break;
-      case 'wall': this.updateWall(dt); break;
+      case 'wall': this.updateWall(f, dt); break;
       case 'homing': this.updateHoming(dt); break;
       case 'anchor': this.updateAnchor(dt); break;
       case 'grind': this.updateGrind(f, dt); break;
@@ -137,12 +153,12 @@ export class Player {
   tryStartLoop(groundOk) {
     if (!groundOk || this.state !== 'ground' || this.inHitstun || this.now < (this.t.loopReadyAt || 0) || this.now - this.t.jumpPressed <= T.buffer) return false;
     for (const loop of loops) {
-      const offset = v1.copy(this.pos).sub(loop.start);
+      const offset = v1.copy(this.pos).sub(loop.entry);
       const along = offset.dot(loop.forward), lane = offset.dot(loop.lateral);
-      if (along < -2.1 || along > 1.0 || Math.abs(lane) > loop.width * 0.5 - this.radius) continue;
+      if (along < -1.0 || along > 0.9 || Math.abs(lane) > loop.width * 0.5 - this.radius) continue;
       const speed = this.vel.dot(loop.forward);
       if (speed < loop.minSpeed) continue;
-      this.loopRoute = loop; this.loopAngle = 0; this.loopSpeed = speed;
+      this.loopRoute = loop; this.loopDistance = 0; this.loopSpeed = speed;
       this.state = 'loop'; this.t.jumpPressed = -99; this.t.grounded = -99;
       this.boosting = false; this.onEvent('loopstart');
       return true;
@@ -161,23 +177,26 @@ export class Player {
       this.boosting = false; this.boostIdle += dt;
       if (this.boostIdle > T.boostRegenDelay) this.boost = Math.min(100, this.boost + this.char.boostRegen * dt);
     }
-    this.loopAngle += this.loopSpeed * dt / loop.radius;
-    const exitEarly = this.now - this.t.jumpPressed <= T.buffer && this.loopAngle > 0.35;
-    const complete = this.loopAngle >= Math.PI * 2;
+    this.loopDistance += this.loopSpeed * dt;
+    const at = Math.min(1, this.loopDistance / loop.length);
+    const tangent = loop.curve.getTangentAt(at).normalize();
+    const exitEarly = this.now - this.t.jumpPressed <= T.buffer && this.loopDistance > loop.radius * 0.65;
+    const complete = this.loopDistance >= loop.length;
     if (exitEarly || complete) {
-      const a = exitEarly ? this.loopAngle : Math.PI * 2;
-      const tangent = v2.copy(loop.forward).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)).normalize();
-      this.pos.copy(loop.center).addScaledVector(loop.forward, loop.radius * Math.sin(a)).addScaledVector(UP, -loop.radius * Math.cos(a));
+      this.pos.copy(loop.curve.getPointAt(at));
       this.vel.copy(tangent).multiplyScalar(this.loopSpeed);
-      if (exitEarly) { this.vel.y += 2; this.t.jumpPressed = -99; this.onEvent('loopjump'); }
-      else { this.pos.copy(loop.start).addScaledVector(loop.forward, 0.15); this.onEvent('loopexit'); }
-      this.loopRoute = null; this.state = 'air'; this.t.loopReadyAt = this.now + 0.75;
-      this.t.landed = this.now; this.skipMove = true; this.boosting = false;
+      if (exitEarly) {
+        this.vel.y = Math.max(this.vel.y + 2.5, 6.5); this.t.jumpPressed = -99; this.onEvent('loopjump');
+      } else {
+        this.pos.copy(loop.exit); this.t.landed = this.now; this.onEvent('loopexit');
+      }
+      this.loopRoute = null; this.state = exitEarly ? 'air' : 'ground'; this.t.loopReadyAt = this.now + 0.85;
+      if (!exitEarly) this.t.grounded = this.now;
+      this.skipMove = true; this.boosting = false;
       return;
     }
-    const a = this.loopAngle;
-    this.pos.copy(loop.center).addScaledVector(loop.forward, loop.radius * Math.sin(a)).addScaledVector(UP, -loop.radius * Math.cos(a));
-    this.vel.copy(loop.forward).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)).multiplyScalar(this.loopSpeed);
+    this.pos.copy(loop.curve.getPointAt(at));
+    this.vel.copy(tangent).multiplyScalar(this.loopSpeed);
     this.skipMove = true;
   }
 
@@ -288,7 +307,7 @@ export class Player {
     if (!this.floating && !this.hovering) this.gravity(dt);
   }
 
-  updateWall(dt) {
+  updateWall(f, dt) {
     this.wallRunTime += dt;
     const c = this.center(v3);
     const probe = v4.copy(c).addScaledVector(this.wallNormal, -0.35);
@@ -300,7 +319,10 @@ export class Player {
     let spd = along.length();
     spd += Math.sign(T.wallFloor * this.statMul - spd) * Math.min(Math.abs(T.wallFloor * this.statMul - spd), 1.5 * dt);
     const wm = this.char.special === 'wallmaster';
-    const vy = wm ? this.vel.y * Math.max(0, 1 - 3 * dt) : Math.max(this.vel.y - T.wallGravity * dt, -T.wallMaxSlip);
+    const poweredClimb = f.dash.held && this.boost > 0 && !wm;
+    if (poweredClimb) { this.boost = Math.max(0, this.boost - 18 * dt); this.boostIdle = 0; }
+    const climbSpeed = poweredClimb ? 8.5 : T.wallLift;
+    const vy = wm ? this.vel.y * Math.max(0, 1 - 3 * dt) : Math.max(this.vel.y - T.wallGravity * dt, climbSpeed);
     this.vel.copy(along.normalize().multiplyScalar(spd)).setY(vy).addScaledVector(this.wallNormal, -2);
     if (this.now - this.t.jumpPressed <= T.buffer) { this.wallRunJump(); return; }
     if (this.wallRunTime > T.wallMaxTime && !wm) this.endWall();
@@ -423,7 +445,9 @@ export class Player {
     const n = this.wallContactNormal;
     const vh = v1.set(this.vel.x, 0, this.vel.z).reflect(n);
     if (vh.dot(n) < 0) vh.projectOnPlane(n);
-    this.vel.copy(vh).multiplyScalar(0.8).addScaledVector(n, T.wallJumpOut); this.vel.y = T.wallJumpUp;
+    const incomingY = this.vel.y;
+    this.vel.copy(vh).multiplyScalar(1.12).addScaledVector(n, T.wallJumpOut);
+    this.vel.y = Math.max(T.wallJumpUp, incomingY * 0.65 + T.wallJumpUp * 0.5);
     this.wallJumps++; this.t.jumpPressed = -99; this.jumped = true;
     this.onEvent('walljump');
     return true;
@@ -458,7 +482,9 @@ export class Player {
 
   wallRunJump() {
     const along = v1.copy(this.vel).projectOnPlane(this.wallNormal); along.y = 0;
-    this.vel.copy(along).multiplyScalar(1.05).addScaledVector(this.wallNormal, T.wallJumpOut); this.vel.y = T.wallJumpUp;
+    const incomingY = this.vel.y;
+    this.vel.copy(along).multiplyScalar(1.2).addScaledVector(this.wallNormal, T.wallJumpOut);
+    this.vel.y = Math.max(T.wallJumpUp, incomingY + 4.5);
     this.state = 'air'; this.t.wallCooldownUntil = this.now + T.wallCooldown; this.t.jumpPressed = -99; this.jumped = true;
     this.onEvent('walljump');
   }
