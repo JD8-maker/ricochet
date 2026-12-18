@@ -1,15 +1,15 @@
 // Overdrive meter, homing lock-on, blaster.
-import { recoil } from './weapons.js?v=20261218';
-import * as THREE from '../vendor/three.module.min.js?v=20261218';
-import * as P from './physics.js?v=20261218';
-import { GEO, mesh } from './gfx.js?v=20261218';
-import { homingTargets } from './world.js?v=20261218';
-import { spawn, BOLT, ORB } from './projectiles.js?v=20261218';
-import { impact } from './fx.js?v=20261218';
-import { play } from './sfx.js?v=20261218';
+import { recoil } from './weapons.js?v=12182148';
+import * as THREE from '../vendor/three.module.min.js?v=12182148';
+import * as P from './physics.js?v=12182148';
+import { GEO, mesh } from './gfx.js?v=12182148';
+import { homingTargets } from './world.js?v=12182148';
+import { spawn, BOLT, ORB } from './projectiles.js?v=12182148';
+import { impact } from './fx.js?v=12182148';
+import { play } from './sfx.js?v=12182148';
 
 // ---------------------------------------------------------------- Overdrive
-const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3, grind: 6, railjump: 6, railend: 3, boostpad: 4, gate: 8, hop: 5, surfstrike: 10 };
+const GAIN = { jump: 2, trampoline: 6, wallrun: 7, walljump: 6, dash: 4, homing: 3, hominghit: 8, catch: 10, redirect: 12, surf: 14, slide: 4, fling: 8, hit: 6, flip: 6, glide: 5, trick: 5, climb: 3, tag: 4, command: 9, gun: 3, grapple: 6, airjump: 2, boost: 3, grind: 6, railjump: 6, railend: 3, boostpad: 4, gate: 8, hop: 5, surfstrike: 10, perfectDodge: 12 };
 export class Overdrive {
   constructor() { this.meter = 0; this.chain = 0; this.recent = []; this.last = null; this.until = 0; this.groundedTime = 0; this.now = 0; this.onChange = () => {}; this.wasActive = false; }
   get active() { return this.now < this.until; }
