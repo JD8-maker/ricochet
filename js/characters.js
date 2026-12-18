@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12171428';
-import { GEO, mesh } from './gfx.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171726';
+import { GEO, mesh } from './gfx.js?v=12171726';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -411,7 +411,42 @@ export function buildFigure(c) {
       break;
     }
   }
+  // Turn the existing low-poly pieces into simple procedural joints. Their zero pose is unchanged,
+  // while CPUs can now run, brace, jab, and tumble without replacing any character's bespoke model.
+  const sourceParts = [...g.children].filter((part) => part.isMesh);
+  const makeJoint = (side, pivotY, pivotX, accepts) => {
+    const joint = new THREE.Group(); joint.position.set(side * pivotX, pivotY, 0); g.add(joint);
+    for (const part of sourceParts) {
+      if (part.parent !== g || Math.sign(part.position.x || 0) !== side || !accepts(part.position, part)) continue;
+      g.remove(part); part.position.sub(joint.position); joint.add(part);
+    }
+    return joint;
+  };
+  const armPivots = [-1, 1].map((side) => makeJoint(side, 1.04, 0.2, (p) => Math.abs(p.x) > 0.16 && p.y >= 0.56 && p.y < 1.44));
+  const legPivots = [-1, 1].map((side) => makeJoint(side, 0.68, 0.14, (p) => Math.abs(p.x) > 0.06 && p.y <= 0.68));
+  g.userData.animRig = { arms: armPivots, legs: legPivots, time: 0 };
   return g;
+}
+
+/** Procedural locomotion and attack pose for the third-person character figures. */
+export function animateFigure(figure, dt, { speed = 0, vertical = 0, grounded = true, attack = 0, hit = false } = {}) {
+  const rig = figure?.userData?.animRig;
+  if (!rig) return;
+  const run = Math.max(0, Math.min(1, speed / 12));
+  rig.time += dt * (5 + run * 8);
+  const stride = Math.sin(rig.time) * run;
+  const airborne = grounded ? 0 : 1;
+  const jab = Math.max(0, Math.min(1, attack));
+  const idle = 1 - run, breathe = Math.sin(rig.time * 0.8);
+  rig.legs[0].rotation.x = stride * 0.82 + airborne * (vertical > 2 ? -0.38 : 0.28);
+  rig.legs[1].rotation.x = -stride * 0.82 + airborne * (vertical > 2 ? 0.22 : -0.34);
+  rig.arms[0].rotation.x = -stride * 0.48 + Math.sin(rig.time * 0.45) * 0.035 * idle + jab * 0.5 + (hit ? -0.55 : 0);
+  rig.arms[1].rotation.x = stride * 0.48 - Math.sin(rig.time * 0.45) * 0.035 * idle - jab * 1.0 + (hit ? -0.55 : 0);
+  rig.arms[0].rotation.z = (hit ? -0.22 : 0) + jab * 0.12;
+  rig.arms[1].rotation.z = (hit ? 0.22 : 0) - jab * 0.12;
+  figure.position.y = grounded ? Math.abs(Math.sin(rig.time * 2)) * 0.045 * run + breathe * 0.012 * idle : 0.055 + Math.sin(rig.time) * 0.025;
+  figure.rotation.x = hit ? -0.22 : Math.min(0.16, speed * 0.005) + (jab ? 0.12 * jab : 0);
+  figure.rotation.z = Math.sin(rig.time) * 0.035 * run + breathe * 0.012 * idle;
 }
 
 // ---------------------------------------------------------------- first-person body style (what YOU see)

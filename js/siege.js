@@ -1,20 +1,20 @@
 // SPIRE SIEGE (on TOPPLE TOWERS): 2, 4 or 8 teams, each with a tower and a SPAWN CORE inside it (first floor).
-//   - KO'd (void, or 150%+ damage) = respawn at your core... if it's still standing.
+//   - KO'd (void or health depleted) = respawn at your core... if it's still standing.
 //   - Cores take damage from anything (bombs hurt them most). They also die if you blast the floor out from under them.
 //   - Destroy every enemy core to win. Lose your core and then get KO'd = you're out.
 // CPU teams: 1-2 bots each. They brawl whoever's near, and lob bombs at enemy towers the rest of the time.
-import * as THREE from '../vendor/three.module.min.js?v=12171428';
-import { GEO, mesh, setColor, hex } from './gfx.js?v=12171428';
-import { fighters, ringOut } from './combat.js?v=12171428';
-import { homingTargets, ENV } from './world.js?v=12171428';
-import { spires } from './maps.js?v=12171428';
-import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12171428';
-import { Dummy } from './dummy.js?v=12171428';
-import { spawn, BOMB } from './projectiles.js?v=12171428';
-import { impact } from './fx.js?v=12171428';
-import { play } from './sfx.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171726';
+import { GEO, mesh, setColor, hex } from './gfx.js?v=12171726';
+import { fighters, ringOut } from './combat.js?v=12171726';
+import { homingTargets, ENV } from './world.js?v=12171726';
+import { spires } from './maps.js?v=12171726';
+import { blockAt, TEAM_NAMES, TEAM_COLORS } from './blocks.js?v=12171726';
+import { Dummy } from './dummy.js?v=12171726';
+import { spawn, BOMB } from './projectiles.js?v=12171726';
+import { impact } from './fx.js?v=12171726';
+import { play } from './sfx.js?v=12171726';
 
-const CORE_HP = 200, KO_DAMAGE = 150;
+const CORE_HP = 200;
 const BOT_BOMB = { ...BOMB, lifetime: 2.8, damage: 10 };
 
 export class Siege {
@@ -32,6 +32,7 @@ export class Siege {
     // you: spawn on your first floor, next to your core
     pl.team = 0;
     pl.spawn.copy(this.teams[0].S.spawn).add(new THREE.Vector3(-2.4, 0.1, 0));
+    pl.maxHealth = 100; pl.health = pl.maxHealth;
     this.koSeen = pl.ringOuts; this.playerOut = false;
     // bots
     const per = nTeams >= 8 ? 1 : 2;
@@ -104,14 +105,14 @@ export class Siege {
     for (const b of this.bots) {
       if (b.dead) continue;
       if (live) { this.think(b, dt, now); b.update(dt, now); }
-      if (b.damage >= KO_DAMAGE) { ringOut(b); b.root.position.copy(b.spawn); b.vel.set(0, 0, 0); impact(b.spawn.clone().setY(b.spawn.y + 1), 0xffffff, 'K.O.', 1.2); }
+      if (b.health <= 0) { ringOut(b); b.root.position.copy(b.spawn); b.vel.set(0, 0, 0); impact(b.spawn.clone().setY(b.spawn.y + 1), 0xffffff, 'K.O.', 1.2); }
       if (b.ringOuts !== b.koSeen) {
         b.koSeen = b.ringOuts;
         if (!b.siegeTeam.coreAlive) { impact(b.root.position.clone(), b.siegeTeam.color, `${b.siegeTeam.name} BOT OUT`, 1.4); this.removeBot(b); }
       }
     }
     // you
-    if (pl.damage >= KO_DAMAGE && live) pl.respawn();
+    if (pl.health <= 0 && live) pl.respawn();
     if (pl.ringOuts !== this.koSeen) { this.koSeen = pl.ringOuts; if (!this.teams[0].coreAlive && live) this.playerOut = true; }
     // team elimination
     for (const t of this.teams) if (!t.out && !t.coreAlive && (t.k === 0 ? this.playerOut : t.members.every((m) => m.dead))) {
