@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12171726';
-import * as P from './physics.js?v=12171726';
-import { GEO, mesh } from './gfx.js?v=12171726';
-import { impact } from './fx.js?v=12171726';
-import { play } from './sfx.js?v=12171726';
+import * as THREE from '../vendor/three.module.min.js?v=12172112';
+import * as P from './physics.js?v=12172112';
+import { GEO, mesh } from './gfx.js?v=12172112';
+import { impact } from './fx.js?v=12172112';
+import { play } from './sfx.js?v=12172112';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -16,6 +16,7 @@ export const bodies = [];          // physics props
 export const movers = [];
 export const trampolines = [];
 export const rails = [];           // grind rails: { pts, cum, len, min, max }
+export const loops = [];            // high-speed vertical loop routes
 export const gates = [];           // speed gates: { pos, n, r, ring, readyAt }
 export const PLAYER_SPAWN = new THREE.Vector3(0, 0.1, 8);
 export const DUMMY_SPAWN = new THREE.Vector3(0, 0.1, -5);
@@ -72,7 +73,7 @@ export function ballistic(from, to, apexY) {
 
 // ------------------------------------------------------------ bodies (props)
 export function makeBody(scene, kind, pos, size, color, opts = {}) {
-  const geo = kind === 'ball' ? GEO.sphere : GEO.box;
+  const geo = kind === 'ball' ? GEO.sphere : kind === 'debris' ? GEO.hex : GEO.box;
   const m = mesh(geo, color, { parent: scene });
   const sz = typeof size === 'number' ? new THREE.Vector3(size, size, size) : size;
   m.scale.copy(sz); m.position.copy(pos);
@@ -80,7 +81,7 @@ export function makeBody(scene, kind, pos, size, color, opts = {}) {
   const half = sz.clone().multiplyScalar(0.5);
   const col = kind === 'ball' ? P.addSphere(pos, sz.x / 2) : P.addBox(pos.clone().sub(half), pos.clone().add(half));
   const b = {
-    kind, mesh: m, col, half, pos: pos.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(),
+    kind, debris: kind === 'debris' || !!opts.debris, mesh: m, col, half, pos: pos.clone(), vel: new THREE.Vector3(), spin: new THREE.Vector3(),
     radius: Math.min(sz.x, sz.y, sz.z) * 0.5, mass: opts.mass || 5, floating: !!opts.floating, home: pos.clone(),
     bounce: opts.bounce ?? 0.2, anchor: !!opts.anchor, pullable: opts.pullable ?? true,
     heldBy: null, target: null, targetQuat: null, lastRelease: -99, thrownTime: -99, throwerTeam: -1, seed: Math.random() * 10,
@@ -90,6 +91,36 @@ export function makeBody(scene, kind, pos, size, color, opts = {}) {
   if (opts.homing) homingTargets.push({ kind: 'anchor', ref: b, range: 30, bounceUp: 12, arriveRadius: b.radius + 0.5,
     point: (o) => o.copy(b.pos).setY(b.pos.y + half.y + 0.3) });
   return b;
+}
+
+/** A vertical momentum loop. Entry and exit share a tangent so runners carry speed straight through. */
+export function makeLoop(scene, start, radius, direction, color = 0x48f0d4, { width = 4.8, minSpeed = 18 } = {}) {
+  const forward = direction.clone().setY(0).normalize();
+  const lateral = new THREE.Vector3(-forward.z, 0, forward.x);
+  const center = start.clone().add(new THREE.Vector3(0, radius, 0));
+  const group = new THREE.Group(); group.position.copy(center); scene.add(group);
+  const segments = 72, positions = [], indices = [];
+  const pointAt = (a, side = 0) => new THREE.Vector3(
+    forward.x * radius * Math.sin(a) + lateral.x * side,
+    -radius * Math.cos(a),
+    forward.z * radius * Math.sin(a) + lateral.z * side
+  );
+  for (let i = 0; i <= segments; i++) {
+    const a = i / segments * Math.PI * 2;
+    for (const side of [-width / 2, width / 2]) { const p = pointAt(a, side); positions.push(p.x, p.y, p.z); }
+    if (i < segments) { const v = i * 2; indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
+  }
+  const surface = new THREE.BufferGeometry();
+  surface.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); surface.setIndex(indices); surface.computeVertexNormals();
+  mesh(surface, 0x343246, { parent: group, outline: false });
+  for (const side of [-width / 2, width / 2]) {
+    const points = Array.from({ length: segments }, (_, i) => pointAt(i / segments * Math.PI * 2, side));
+    const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, segments, 0.12, 7, true), new THREE.MeshBasicMaterial({ color, toneMapped: false })));
+  }
+  const loop = { start: start.clone(), center, radius, forward, lateral, width, minSpeed, color };
+  loops.push(loop);
+  return loop;
 }
 
 const _d = new THREE.Vector3();
@@ -133,7 +164,7 @@ export function updateBodies(dt, now, damageables) {
         if (d.team === b.throwerTeam) continue;
         if (P.capsulePointDist(d.feet(), d.radius, d.height, b.pos) < b.radius) {
           const spd = b.vel.length();
-          d.hit({ damage: 6 * spd / 10, base: 4, growth: 7, dir: b.vel.clone().normalize(), point: b.pos.clone() });
+          d.hit({ damage: b.debris ? Math.min(20, 8 + spd * 0.52) : 6 * spd / 10, base: b.debris ? 5 : 4, growth: b.debris ? 8 : 7, dir: b.vel.clone().normalize(), point: b.pos.clone() });
           b.vel.multiplyScalar(-0.3); b.thrownTime = -99;
           impact(b.pos, 0xffd933, 'BONK!', 1);
           break;
@@ -159,7 +190,7 @@ export function buildLights(scene) {
 
 /** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
 export function resetWorldLists() {
-  bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; gates.length = 0;
+  bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; loops.length = 0; gates.length = 0;
   for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile' && !homingTargets[i].persist) homingTargets.splice(i, 1);
 }
 

@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12171726';
-import * as P from './physics.js?v=12171726';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates } from './world.js?v=12171726';
-import { CHARS } from './characters.js?v=12171726';
+import * as THREE from '../vendor/three.module.min.js?v=12172112';
+import * as P from './physics.js?v=12172112';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12172112';
+import { CHARS } from './characters.js?v=12172112';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -39,6 +39,7 @@ export class Player {
     this.statMul = 1; this.bonusDashes = 0;
     this.t = { grounded: -99, jumpPressed: -99, flipPressed: -99, dashGravityUntil: 0, dashReady: 0, homingReady: 0, hitstunUntil: 0, wallCooldownUntil: 0, wallContact: -99, landed: -99, railReady: 0, padReady: 0, surgeReady: 0 };
     this.rail = null; this.railS = 0; this.railDir = 1; this.grindSpeed = 0; this.lastRail = null; this.hopChain = 0; this.preVy = 0; this.skipMove = false;
+    this.loopRoute = null; this.loopAngle = 0; this.loopSpeed = 0;
     this.airDashes = 1; this.wallJumps = 0; this.wallRunTime = 0; this.slideTime = 0; this.homingTime = 0; this.homingStart = 0;
     this.lastWallCol = null; this.wallContactNormal = new THREE.Vector3(); this.wallContactCol = null;
     this.homingTarget = null; this.surfing = false; this.wasSurfing = false; this.gliding = false; this.flips = 0;
@@ -93,7 +94,7 @@ export class Player {
         if (g.col.tags.boostpad) this.hitPad(g.col.tags.boostpad);
       }
     }
-    if (this.state !== 'grind' && !(rideable && rideable.seek)) this.tryGrind(groundOk);
+    if (this.state !== 'grind' && this.state !== 'loop' && !(rideable && rideable.seek)) this.tryGrind(groundOk);
     const rising = this.vel.y - this.platformVel.y > 1;
     if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) {
       if (ENV.bouncy && this.preVy < -5 && !this.stomping) {
@@ -107,6 +108,8 @@ export class Player {
     }
     else if (this.grounded && !groundOk) this.state = 'air';
 
+    if (this.state === 'ground') this.tryStartLoop(groundOk);
+
     switch (this.state) {
       case 'ground': this.updateGround(f, wish, dt, rideable); break;
       case 'slide': this.updateSlide(wish, dt); break;
@@ -115,17 +118,67 @@ export class Player {
       case 'homing': this.updateHoming(dt); break;
       case 'anchor': this.updateAnchor(dt); break;
       case 'grind': this.updateGrind(f, dt); break;
+      case 'loop': this.updateLoop(f, dt); break;
     }
     if (this.surfing && !this.wasSurfing) this.onEvent('surf');
     this.wasSurfing = this.surfing;
 
-    this.updateBoost(f, wish, head, dt);
+    if (this.state !== 'loop') this.updateBoost(f, wish, head, dt);
     if (ENV.turbo) this.boost = 100;
     this.preVy = this.vel.y;
     if (this.skipMove) this.skipMove = false; else this.move(dt);
     if (this.grounded && !this.jumped) this.snap();
     this.checkGates();
     if (this.pos.y < ENV.killY) this.respawn();
+  }
+
+  // Marked Overpass loops take over the movement arc so gravity and collision response cannot
+  // knock a runner off the inside. Entry remains skill-gated by line, direction, and speed.
+  tryStartLoop(groundOk) {
+    if (!groundOk || this.state !== 'ground' || this.inHitstun || this.now < (this.t.loopReadyAt || 0) || this.now - this.t.jumpPressed <= T.buffer) return false;
+    for (const loop of loops) {
+      const offset = v1.copy(this.pos).sub(loop.start);
+      const along = offset.dot(loop.forward), lane = offset.dot(loop.lateral);
+      if (along < -2.1 || along > 1.0 || Math.abs(lane) > loop.width * 0.5 - this.radius) continue;
+      const speed = this.vel.dot(loop.forward);
+      if (speed < loop.minSpeed) continue;
+      this.loopRoute = loop; this.loopAngle = 0; this.loopSpeed = speed;
+      this.state = 'loop'; this.t.jumpPressed = -99; this.t.grounded = -99;
+      this.boosting = false; this.onEvent('loopstart');
+      return true;
+    }
+    return false;
+  }
+
+  updateLoop(f, dt) {
+    const loop = this.loopRoute;
+    if (!loop) { this.state = 'air'; return; }
+    if (f.dash.held && this.boost > 0) {
+      if (!this.boosting) this.onEvent('boost');
+      this.boosting = true; this.boost = Math.max(0, this.boost - T.boostDrain * dt); this.boostIdle = 0;
+      this.loopSpeed = Math.min(42, this.loopSpeed + 12 * dt);
+    } else {
+      this.boosting = false; this.boostIdle += dt;
+      if (this.boostIdle > T.boostRegenDelay) this.boost = Math.min(100, this.boost + this.char.boostRegen * dt);
+    }
+    this.loopAngle += this.loopSpeed * dt / loop.radius;
+    const exitEarly = this.now - this.t.jumpPressed <= T.buffer && this.loopAngle > 0.35;
+    const complete = this.loopAngle >= Math.PI * 2;
+    if (exitEarly || complete) {
+      const a = exitEarly ? this.loopAngle : Math.PI * 2;
+      const tangent = v2.copy(loop.forward).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)).normalize();
+      this.pos.copy(loop.center).addScaledVector(loop.forward, loop.radius * Math.sin(a)).addScaledVector(UP, -loop.radius * Math.cos(a));
+      this.vel.copy(tangent).multiplyScalar(this.loopSpeed);
+      if (exitEarly) { this.vel.y += 2; this.t.jumpPressed = -99; this.onEvent('loopjump'); }
+      else { this.pos.copy(loop.start).addScaledVector(loop.forward, 0.15); this.onEvent('loopexit'); }
+      this.loopRoute = null; this.state = 'air'; this.t.loopReadyAt = this.now + 0.75;
+      this.t.landed = this.now; this.skipMove = true; this.boosting = false;
+      return;
+    }
+    const a = this.loopAngle;
+    this.pos.copy(loop.center).addScaledVector(loop.forward, loop.radius * Math.sin(a)).addScaledVector(UP, -loop.radius * Math.cos(a));
+    this.vel.copy(loop.forward).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)).multiplyScalar(this.loopSpeed);
+    this.skipMove = true;
   }
 
   updateGround(f, wish, dt, rideable) {
@@ -421,7 +474,7 @@ export class Player {
 
   // ------------------------------------------------------------ grind rails
   tryGrind(groundOk) {
-    if (this.state === 'homing' || this.state === 'anchor' || this.stomping || this.inHitstun) return;
+    if (this.state === 'homing' || this.state === 'anchor' || this.state === 'loop' || this.stomping || this.inHitstun) return;
     if (this.vel.y > 3) return;                                   // still rising off a jump: let it peak
     if (groundOk && Math.hypot(this.vel.x, this.vel.z) < 3) return; // standing next to a rail shouldn't suck you on
     const hit = nearestRail(this.pos, T.grindCatch, this.now < this.t.railReady ? this.lastRail : null);
@@ -563,7 +616,7 @@ export class Player {
 
   // ------------------------------------------------------------ external
   knockback(dv, hitstun) {
-    this.stomping = false;
+    this.stomping = false; this.loopRoute = null; this.t.loopReadyAt = this.now + 0.75;
     this.anchorCount = 0; this.homingTarget = null; this.rail = null; this.skipMove = false;
     this.vel.add(dv); this.state = 'air'; this.t.grounded = -99; this.t.hitstunUntil = this.now + hitstun; this.jumped = true;
   }
@@ -578,7 +631,7 @@ export class Player {
   }
 
   respawn() {
-    this.rail = null; this.skipMove = false; this.hopChain = 0;
+    this.rail = null; this.loopRoute = null; this.skipMove = false; this.hopChain = 0;
     this.pos.copy(this.spawn); this.vel.set(0, 0, 0); this.state = 'air'; this.stomping = false; this.homingTarget = null; this.anchorCount = 0;
     this.onRespawn();
   }
