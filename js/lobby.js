@@ -3,16 +3,16 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12171200';
-import * as THREE from '../vendor/three.module.min.js?v=12171200';
-import * as P from './physics.js?v=12171200';
-import { GEO, mesh, hex } from './gfx.js?v=12171200';
-import { CHARS, buildFigure } from './characters.js?v=12171200';
-import { MAPS, loadMap } from './maps.js?v=12171200';
-import { updateSky, SKIES } from './sky.js?v=12171200';
-import { drawLogo } from './logo.js?v=12171200';
-import { play } from './sfx.js?v=12171200';
-import { GAME_MODES, bestText } from './modes.js?v=12171200';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12171428';
+import * as THREE from '../vendor/three.module.min.js?v=12171428';
+import * as P from './physics.js?v=12171428';
+import { GEO, mesh, hex } from './gfx.js?v=12171428';
+import { CHARS, buildFigure } from './characters.js?v=12171428';
+import { MAPS, loadMap } from './maps.js?v=12171428';
+import { updateSky, SKIES } from './sky.js?v=12171428';
+import { drawLogo } from './logo.js?v=12171428';
+import { play } from './sfx.js?v=12171428';
+import { GAME_MODES, bestText } from './modes.js?v=12171428';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -99,7 +99,8 @@ export class Lobby {
       rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
       cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], causeway: [[250, 180, 270], [0, 18, 0]],
-      mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]] };
+      mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]],
+      overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
     for (const m of MAPS) {
       try {

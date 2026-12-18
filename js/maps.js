@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12171200';
-import * as P from './physics.js?v=12171200';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12171200';
-import { applySky } from './sky.js?v=12171200';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12171200';
+import * as THREE from '../vendor/three.module.min.js?v=12171428';
+import * as P from './physics.js?v=12171428';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12171428';
+import { applySky } from './sky.js?v=12171428';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12171428';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12171200';
+  makeRail, boostPad, speedGate, gates, floater } from './world.js?v=12171428';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -30,6 +30,8 @@ export const MAPS = [
   { id: 'causeway', name: "TITAN'S CAUSEWAY", blurb: 'huge mesa network · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [220, 700], killY: -95 },
   { id: 'mall', name: 'MEGAMALL MAYHEM', blurb: 'three floors · open atrium · moving lifts', sky: 'night', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [240, 760], killY: -72 },
   { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
+  { id: 'overpass', name: 'NEON OVERPASS', blurb: 'split-level freeway · traffic lifts · speed routes', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
+  { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
 let root = null;
@@ -52,7 +54,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse })[map.id](root);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
@@ -1015,4 +1017,126 @@ function buildShipyard(scene) {
     void spool;
   }
   seaAndClouds(scene, 2600, 420, { sea: 0x0b3151, cloud: 0x6384a0, seaY: -92 });
+}
+
+// ------------------------------------------------------------ NEON OVERPASS
+// A split-level freeway exchange: broad low lanes for clean sightlines, raised crossing roads for flanks,
+// traffic decks that change the timing of a route, and rails that let players keep speed through the grid.
+function buildOverpass(scene) {
+  const asphalt = 0x34364c, upper = 0x4b4961, cyan = 0x48f0d4, pink = 0xff4fa3, amber = 0xffd84d;
+  slab(scene, new THREE.Vector3(0, -1, 0), new THREE.Vector3(330, 2, 48), asphalt);
+  slab(scene, new THREE.Vector3(0, -1, 0), new THREE.Vector3(48, 2, 330), asphalt);
+  slab(scene, new THREE.Vector3(0, 18, -68), new THREE.Vector3(300, 1.6, 30), upper);
+  slab(scene, new THREE.Vector3(0, 18, 68), new THREE.Vector3(300, 1.6, 30), upper);
+  slab(scene, new THREE.Vector3(-68, 18, 0), new THREE.Vector3(30, 1.6, 300), upper);
+  slab(scene, new THREE.Vector3(68, 18, 0), new THREE.Vector3(30, 1.6, 300), upper);
+  sign(scene, 'NEON OVERPASS · PICK A LANE, MAKE IT COUNT', new THREE.Vector3(0, 8, -25), '#d5fbff', 1.35);
+
+  // Dashed emissive lane marks make direction and depth easy to read at speed.
+  for (let p = -142; p <= 142; p += 32) {
+    const dashX = mesh(GEO.box, p % 64 ? cyan : amber, { parent: scene, outline: false, emissive: 0.5 });
+    dashX.scale.set(13, 0.07, 0.38); dashX.position.set(p, 0.06, 0);
+    const dashZ = mesh(GEO.box, p % 64 ? pink : amber, { parent: scene, outline: false, emissive: 0.5 });
+    dashZ.scale.set(0.38, 0.07, 13); dashZ.position.set(0, 0.06, p);
+  }
+  // Tall, separated supports leave clear gaps underneath each overpass and double as wall-run routes.
+  for (const x of [-112, -24, 24, 112]) for (const z of [-68, 68])
+    column(scene, x, z, 3.2, 0, 17, (x + z) % 2 ? cyan : pink, { geo: GEO.cyl, cap: 0x353247, emissive: 0.18 });
+  for (const x of [-68, 68]) for (const z of [-112, -24, 24, 112])
+    column(scene, x, z, 3.2, 0, 17, (x + z) % 2 ? pink : cyan, { geo: GEO.cyl, cap: 0x353247, emissive: 0.18 });
+
+  // Each outside launch pad climbs onto an upper lane; the return pads keep nobody stranded above traffic.
+  for (const s of [-1, 1]) {
+    launchPad(scene, new THREE.Vector3(s * 142, 0, -10), new THREE.Vector3(s * 111, 18.8, -68), 13);
+    launchPad(scene, new THREE.Vector3(s * 142, 0, 10), new THREE.Vector3(s * 111, 18.8, 68), 13);
+    launchPad(scene, new THREE.Vector3(-10, 0, s * 142), new THREE.Vector3(-68, 18.8, s * 111), 13);
+    launchPad(scene, new THREE.Vector3(10, 0, s * 142), new THREE.Vector3(68, 18.8, s * 111), 13);
+    boostPad(scene, new THREE.Vector3(s * 53, 0.08, 0), new THREE.Vector3(s, 0.04, 0), { speed: 32, w: 4.2, l: 9 });
+    boostPad(scene, new THREE.Vector3(0, 0.08, s * 53), new THREE.Vector3(0, 0.04, s), { speed: 32, w: 4.2, l: 9 });
+  }
+
+  // Two moving traffic decks cross beneath the raised lanes; shoot while jumping over or ride them as cover.
+  for (const z of [-37, 37]) drifter(scene, new THREE.Vector3(0, 9, z), new THREE.Vector3(22, 1.8, 12), new THREE.Vector3(64, 0, 0), 14, z < 0 ? 0xff8b52 : 0x55bdd0);
+  for (const x of [-37, 37]) drifter(scene, new THREE.Vector3(x, 9, 0), new THREE.Vector3(12, 1.8, 22), new THREE.Vector3(0, 0, 64), 16, x < 0 ? 0x55bdd0 : 0xff8b52);
+
+  // Four upper express routes curve into the intersections instead of dead-ending at the arena edge.
+  makeRail(scene, [[-136, 21, -68], [-96, 25, -68], [-48, 24, -68], [0, 26, -45], [48, 24, -68], [96, 25, -68], [136, 21, -68]], cyan, { posts: false });
+  makeRail(scene, [[136, 21, 68], [96, 25, 68], [48, 24, 68], [0, 26, 45], [-48, 24, 68], [-96, 25, 68], [-136, 21, 68]], pink, { posts: false });
+  makeRail(scene, [[-68, 21, 136], [-68, 25, 96], [-68, 24, 48], [-45, 26, 0], [-68, 24, -48], [-68, 25, -96], [-68, 21, -136]], amber, { posts: false });
+  makeRail(scene, [[68, 21, -136], [68, 25, -96], [68, 24, -48], [45, 26, 0], [68, 24, 48], [68, 25, 96], [68, 21, 136]], cyan, { posts: false });
+  for (const [x, z, dx, dz] of [[-110, -68, 1, 0], [110, 68, -1, 0], [-68, 110, 0, -1], [68, -110, 0, 1]])
+    speedGate(scene, new THREE.Vector3(x, 22.5, z), new THREE.Vector3(dx, 0, dz), 3.2);
+  bumperChain(scene, [[-18, 4, 0], [0, 9, 0], [18, 4, 0]]);
+  for (let i = 0; i < 6; i++) makeBody(scene, 'crate', new THREE.Vector3(-12 + i * 4.8, 0.4, 19), 0.75, i % 2 ? 0xff9f43 : 0x5ccddd, { mass: 7 });
+  seaAndClouds(scene, 1900, 330, { sea: 0x1c1936, cloud: 0x79446f, seaY: -78 });
+}
+
+// ------------------------------------------------------------ SUNSPARK CONSERVATORY
+// A greenhouse arena laid out as three garden tiers around a clear central hub. The routes are short enough
+// to keep opponents readable, but the height changes, wall-run spines, rails and movable sun-decks reward lines.
+function buildGlasshouse(scene) {
+  const greens = [0x62d69c, 0x71c9b7, 0x8bb8d9, 0xe3bd65];
+  const hub = island(scene, 0, 0, 0, 26, 0x4e846e);
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 0, 0), 0xffd84d, { launchSpeed: 24 });
+  sign(scene, 'SUNSPARK CONSERVATORY · OWN THE HIGH GROUND', new THREE.Vector3(0, 9, -14), '#e2fff1', 1.25);
+
+  const ring = (count, radius, size, baseY, wave, offset) => Array.from({ length: count }, (_, i) => {
+    const a = i / count * Math.PI * 2 + offset;
+    const y = baseY + Math.sin(i * 1.73 + offset) * wave;
+    const n = island(scene, Math.cos(a) * radius, y, Math.sin(a) * radius, size + (i % 3) * 1.2, greens[i % greens.length]);
+    if (i % 3 === 0) makeTrampoline(scene, scene, n.top, greens[(i + 1) % greens.length], { launchSpeed: 20 + (i % 2) * 3 });
+    return n;
+  });
+  const inner = ring(10, 62, 13, 10, 5, 0.05);
+  const outer = ring(14, 110, 17, 22, 8, 0.15);
+
+  let linkIndex = 0;
+  const link = (a, b) => {
+    const dir = new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize();
+    const from = new THREE.Vector3(a.x + dir.x * (a.r - 1.5), a.y, a.z + dir.z * (a.r - 1.5));
+    const to = new THREE.Vector3(b.x - dir.x * (b.r - 1.5), b.y, b.z - dir.z * (b.r - 1.5));
+    launchPad(scene, from, to, 9 + Math.abs(b.y - a.y) * 0.35);
+    if (linkIndex % 2 === 0) launchPad(scene, to, from, 9 + Math.abs(b.y - a.y) * 0.35);
+    const mid = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, 8, 0));
+    if (linkIndex % 2 === 0) speedGate(scene, mid, dir, 2.8);
+    if (linkIndex % 3 === 0) makeRail(scene, [from.clone().add(new THREE.Vector3(0, 3, 0)), mid, to.clone().add(new THREE.Vector3(0, 3, 0))], greens[linkIndex % greens.length], { posts: false });
+    linkIndex++;
+  };
+  for (let i = 0; i < inner.length; i++) link(inner[i], inner[(i + 1) % inner.length]);
+  for (let i = 0; i < outer.length; i++) link(outer[i], outer[(i + 1) % outer.length]);
+  for (let i = 0; i < inner.length; i++) link(hub, inner[i]);
+  for (let i = 0; i < outer.length; i++) link(inner[Math.round(i * inner.length / outer.length) % inner.length], outer[i]);
+
+  // Tall greenhouse ribs create climb routes around the hub; the open quadrants keep long shots possible.
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = Math.cos(a) * 39, z = Math.sin(a) * 39;
+    const color = greens[i % greens.length];
+    column(scene, x, z, 2.1, 0, 24 + (i % 3) * 5, color, { geo: GEO.cyl, cap: 0xf0df9b, emissive: 0.12 });
+    if (i % 2 === 0) makeBody(scene, 'rock', new THREE.Vector3(x * 1.25, 28 + (i % 3) * 4, z * 1.25), new THREE.Vector3(2.2, 1.3, 2.2), 0xc0e6d1,
+      { mass: 400, floating: true, anchor: true, pullable: false, homing: true });
+  }
+
+  // Four high canopy walkways let players cross the arena overhead, with a moving platform on each diagonal.
+  for (const s of [-1, 1]) {
+    slab(scene, new THREE.Vector3(0, 39, s * 69), new THREE.Vector3(142, 1, 5), 0x6c997d);
+    slab(scene, new THREE.Vector3(s * 69, 39, 0), new THREE.Vector3(5, 1, 142), 0x6c997d);
+    makeRail(scene, [[-68, 41, s * 69], [-32, 45, s * 69], [0, 44, 0], [32, 45, s * 69], [68, 41, s * 69]], greens[s < 0 ? 1 : 2], { posts: false });
+  }
+  for (const [x, z] of [[-42, -42], [42, -42], [-42, 42], [42, 42]])
+    drifter(scene, new THREE.Vector3(x, 29, z), new THREE.Vector3(14, 1.6, 12), new THREE.Vector3(-x * 0.8, 0, -z * 0.8), 13, 0xe0ca81);
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI * 2 / 10, x = Math.cos(a) * 130, z = Math.sin(a) * 130;
+    const wall = slab(scene, new THREE.Vector3(x, 16, z), new THREE.Vector3(Math.abs(Math.cos(a)) > 0.7 ? 3 : 28, 32, Math.abs(Math.sin(a)) > 0.7 ? 28 : 3), 0x76b9aa);
+    wall.tags.wallrun = true;
+    const glow = mesh(GEO.box, 0xb7f4dd, { parent: scene, emissive: 0.35, outline: false });
+    glow.scale.set(0.25, 28, 0.25); glow.position.set(x, 16, z);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4, x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+    const blossom = mesh(GEO.lowSphere, greens[i % greens.length], { parent: scene, emissive: 0.2, outline: false });
+    blossom.scale.set(3.8, 0.22, 1.25); blossom.position.set(x, 0.18 + (i % 2) * 0.06, z); blossom.rotation.y = a;
+  }
+  for (const [x, z, dx, dz] of [[0, -88, 0, 1], [88, 0, -1, 0], [0, 88, 0, -1], [-88, 0, 1, 0]])
+    speedGate(scene, new THREE.Vector3(x, 30, z), new THREE.Vector3(dx, 0.1, dz), 3);
+  seaAndClouds(scene, 1550, 250, { sea: 0x264d58, cloud: 0xaddbc2, seaY: -64 });
 }
