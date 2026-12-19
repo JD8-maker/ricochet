@@ -3,8 +3,9 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import * as THREE from '../vendor/three.module.min.js?v=12191200';
-import { play } from './sfx.js?v=12191200';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12191300';
+import * as THREE from '../vendor/three.module.min.js?v=12191300';
+import { play } from './sfx.js?v=12191300';
 
 const OPTS = [
   { id: 'resume', name: 'RESUME', desc: 'back to it', color: 0x4dff66 },
@@ -55,18 +56,15 @@ export class Pause {
     this.drawn = this.hi;
     const x = this.canvas.getContext('2d');
     x.clearRect(0, 0, CW, CH);
-    x.fillStyle = 'rgba(14,8,30,0.95)'; x.beginPath(); x.roundRect(4, 4, CW - 8, CH - 8, 34); x.fill();
-    x.lineWidth = 8; x.strokeStyle = '#ff3df2'; x.stroke();
+    panel(x, CW, CH, UI.yellow);
     x.textBaseline = 'middle'; x.textAlign = 'left';
-    x.fillStyle = '#ffffff'; x.font = '900 60px "Arial Black", Impact, sans-serif';
-    x.fillText('PAUSED', 40, HEAD * S / 2 + 8);
+    headline(x, 'PAUSED', 40, HEAD * S / 2 + 14, 66, UI.yellow);
     x.textAlign = 'right'; x.font = '800 24px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.7)';
     x.fillText('stick to pick · A = GO', CW - 36, HEAD * S / 2 + 10);
     OPTS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * S + 6, h = ROW * S - 12, on = i === this.hi;
-      x.fillStyle = on ? '#' + o.color.toString(16).padStart(6, '0') : 'rgba(255,255,255,0.07)';
-      x.beginPath(); x.roundRect(20, y, CW - 40, h, 20); x.fill();
-      x.textAlign = 'left'; x.fillStyle = on ? '#14081e' : '#ffffff'; x.font = '900 46px "Arial Black", Impact, sans-serif';
+      bar(x, on ? 20 : 34, y, CW - 54, h, on ? UI.yellow : '#000', on);
+      x.textAlign = 'left'; x.fillStyle = on ? '#14081e' : '#ffffff'; x.font = 'italic 900 46px \"Arial Black\", Impact, sans-serif';
       x.fillText((on ? '▶ ' : '') + o.name, 44, y + h / 2 + 2);
       x.textAlign = 'right'; x.fillStyle = on ? '#14081e' : '#b8a8e8'; x.font = '600 26px system-ui, sans-serif';
       x.fillText(o.desc, CW - 44, y + h / 2 + 2);

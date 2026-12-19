@@ -10,13 +10,14 @@
 //   Y explode early: detonate where it is
 //   VR uses A/B/X/Y; desktop uses 1-4.
 // Moving the right stick left/right still selects which bullet to control.
-import * as THREE from '../vendor/three.module.min.js?v=12191200';
-import * as P from './physics.js?v=12191200';
-import { active as projectiles, spawn } from './projectiles.js?v=12191200';
-import { fighters } from './combat.js?v=12191200';
-import { GEO, mesh, hex } from './gfx.js?v=12191200';
-import { impact } from './fx.js?v=12191200';
-import { play } from './sfx.js?v=12191200';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12191300';
+import * as THREE from '../vendor/three.module.min.js?v=12191300';
+import * as P from './physics.js?v=12191300';
+import { active as projectiles, spawn } from './projectiles.js?v=12191300';
+import { fighters } from './combat.js?v=12191300';
+import { GEO, mesh, hex } from './gfx.js?v=12191300';
+import { impact } from './fx.js?v=12191300';
+import { play } from './sfx.js?v=12191300';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -86,23 +87,22 @@ export class Commander {
     m.drawn = key;
     const x = this.canvas.getContext('2d'), s = CW / PW;
     x.clearRect(0, 0, CW, CH);
-    x.fillStyle = 'rgba(18,10,34,0.94)'; x.beginPath(); x.roundRect(4, 4, CW - 8, CH - 8, 26); x.fill();
-    x.lineWidth = 6; x.strokeStyle = hex(m.p.cfg.color); x.stroke();
+    panel(x, CW, CH, hex(m.p.cfg.color));
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#ffffff'; x.font = '900 34px "Arial Black", Impact, sans-serif'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffffff'; x.font = 'italic 900 34px \"Arial Black\", Impact, sans-serif'; x.textBaseline = 'middle';
     x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 - 7, CW - 170);
-    x.textAlign = 'right'; x.font = '900 22px "Arial Black", Impact, sans-serif'; x.fillStyle = '#ffffff';
+    x.textAlign = 'right'; x.font = 'italic 900 22px \"Arial Black\", Impact, sans-serif'; x.fillStyle = '#ffffff';
     x.fillText(m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1', CW - 28, HEAD * s / 2 - 7);
     x.textAlign = 'left'; x.font = '700 13px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.72)';
     x.fillText('PRESS A / B / X / Y  ·  PC: 1 / 2 / 3 / 4', 28, HEAD * s - 13, CW - 56);
     OPTIONS.forEach((o, i) => {
       const y = (HEAD + i * ROW) * s + 6, h = ROW * s - 6;
-      x.fillStyle = 'rgba(255,255,255,0.06)'; x.beginPath(); x.roundRect(14, y, CW - 28, h, 14); x.fill();
+      bar(x, 14, y, CW - 28, h, '#000', false);
       x.fillStyle = hex(o.color); x.beginPath(); x.roundRect(24, y + 8, 46, h - 16, 10); x.fill();
       x.fillStyle = '#1a0b2e'; x.font = '900 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(o.key, 47, y + h / 2 + 1);
       x.textAlign = 'left';
-      x.fillStyle = '#ffffff'; x.font = '900 32px "Arial Black", Impact, sans-serif'; x.fillText(o.name, 86, y + h / 2 + 1);
+      x.fillStyle = '#ffffff'; x.font = 'italic 900 32px \"Arial Black\", Impact, sans-serif'; x.fillText(o.name, 86, y + h / 2 + 1);
       x.fillStyle = '#b8a8e8'; x.font = '600 22px system-ui, sans-serif'; x.textAlign = 'right'; x.fillText(o.desc, CW - 30, y + h / 2 + 2);
       x.textAlign = 'left';
     });

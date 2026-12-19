@@ -1,5 +1,5 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import * as THREE from '../vendor/three.module.min.js?v=12191300';
 
 const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 165, 165, 165, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
@@ -89,12 +89,13 @@ export function textTexture(text, color = '#fff', fontPx = 96, stroke = true) {
   if (t) return t;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  ctx.font = `900 ${fontPx}px Impact, "Arial Black", sans-serif`;
+  ctx.font = `italic 900 ${fontPx}px Impact, "Arial Black", sans-serif`;
   const w = Math.ceil(ctx.measureText(text).width) + fontPx * 0.6;
   c.width = w; c.height = Math.ceil(fontPx * 1.4);
-  ctx.font = `900 ${fontPx}px Impact, "Arial Black", sans-serif`;
+  ctx.font = `italic 900 ${fontPx}px Impact, "Arial Black", sans-serif`;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (stroke) { ctx.lineWidth = fontPx * 0.16; ctx.strokeStyle = '#120d1c'; ctx.strokeText(text, w / 2, c.height / 2); }
+  if (stroke) { const d = fontPx * 0.07; ctx.lineJoin = 'round'; ctx.lineWidth = fontPx * 0.18; ctx.strokeStyle = '#050814'; ctx.fillStyle = '#050814';
+    ctx.strokeText(text, w / 2 + d, c.height / 2 + d); ctx.fillText(text, w / 2 + d, c.height / 2 + d); ctx.strokeText(text, w / 2, c.height / 2); }
   ctx.fillStyle = color; ctx.fillText(text, w / 2, c.height / 2);
   t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

@@ -2,12 +2,12 @@
 //   - each ring: +6 boost and a chime that climbs in pitch while you chain them
 //   - carrying ANY rings cuts incoming damage by 30% (combat.js) — but a hit SPILLS up to 12 of them
 //   - CPUs spill rings too when you hit them, so aggression pays you in boost
-import * as THREE from '../vendor/three.module.min.js?v=12191200';
-import * as P from './physics.js?v=12191200';
-import { pads, rails, railPoint, gates } from './world.js?v=12191200';
-import { hitHooks } from './combat.js?v=12191200';
-import { play } from './sfx.js?v=12191200';
-import { impact } from './fx.js?v=12191200';
+import * as THREE from '../vendor/three.module.min.js?v=12191300';
+import * as P from './physics.js?v=12191300';
+import { pads, rails, railPoint, gates } from './world.js?v=12191300';
+import { hitHooks } from './combat.js?v=12191300';
+import { play } from './sfx.js?v=12191300';
+import { impact } from './fx.js?v=12191300';
 
 const MAX = 360, SPILL_LIFE = 5;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Vector3();

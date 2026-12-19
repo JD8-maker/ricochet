@@ -11,19 +11,20 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import * as THREE from '../vendor/three.module.min.js?v=12191200';
-import * as P from './physics.js?v=12191200';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12191200';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12191200';
-import { homingTargets, movers, ENV } from './world.js?v=12191200';
-import { impact } from './fx.js?v=12191200';
-import { play } from './sfx.js?v=12191200';
-import { raceCourse } from './maps.js?v=12191200';
-import { CHARS, buildFigure } from './characters.js?v=12191200';
-import { Dummy } from './dummy.js?v=12191200';
-import { Siege } from './siege.js?v=12191200';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12191200';
-import { SLOTS, WEAPONS } from './weapons.js?v=12191200';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12191300';
+import * as THREE from '../vendor/three.module.min.js?v=12191300';
+import * as P from './physics.js?v=12191300';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12191300';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12191300';
+import { homingTargets, movers, ENV } from './world.js?v=12191300';
+import { impact } from './fx.js?v=12191300';
+import { play } from './sfx.js?v=12191300';
+import { raceCourse } from './maps.js?v=12191300';
+import { CHARS, buildFigure } from './characters.js?v=12191300';
+import { Dummy } from './dummy.js?v=12191300';
+import { Siege } from './siege.js?v=12191300';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12191300';
+import { SLOTS, WEAPONS } from './weapons.js?v=12191300';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -895,8 +896,10 @@ export class Modes {
     const x = this.bc.getContext('2d');
     x.clearRect(0, 0, 1024, 320);
     x.font = `900 ${text.length > 9 ? 110 : 170}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 22; x.strokeStyle = '#1a0b2e'; x.strokeText(text, 512, 140); x.fillStyle = color; x.fillText(text, 512, 140);
-    if (sub) { x.font = '900 52px "Arial Black", Impact, sans-serif'; x.lineWidth = 12; x.strokeText(sub, 512, 268); x.fillStyle = '#ffffff'; x.fillText(sub, 512, 268); }
+    x.save(); x.fillStyle = UI.ink; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(60, 70); x.lineTo(1000, 70); x.lineTo(964, 210); x.lineTo(24, 210); x.fill(); x.restore();
+    chevrons(x, 60, 60, 900, 14); chevrons(x, 24, 210, 900, 14);
+    headline(x, text, 512, 140, text.length > 9 ? 110 : 160, color, { align: 'center', maxW: 980 });
+    if (sub) { x.font = 'italic 900 52px \"Arial Black\", Impact, sans-serif'; headline(x, sub, 512, 268, 52, UI.yellow, { align: 'center', maxW: 980 }); }
     this.btex.needsUpdate = true;
     this.banner.visible = true; this.bannerUntil = this.game.now + secs;
   }
