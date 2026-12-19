@@ -3,16 +3,16 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12182148';
-import * as THREE from '../vendor/three.module.min.js?v=12182148';
-import * as P from './physics.js?v=12182148';
-import { GEO, mesh, hex } from './gfx.js?v=12182148';
-import { CHARS, buildFigure } from './characters.js?v=12182148';
-import { MAPS, loadMap } from './maps.js?v=12182148';
-import { updateSky, SKIES } from './sky.js?v=12182148';
-import { drawLogo } from './logo.js?v=12182148';
-import { play } from './sfx.js?v=12182148';
-import { GAME_MODES, bestText } from './modes.js?v=12182148';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12191200';
+import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import * as P from './physics.js?v=12191200';
+import { GEO, mesh, hex } from './gfx.js?v=12191200';
+import { CHARS, buildFigure } from './characters.js?v=12191200';
+import { MAPS, loadMap } from './maps.js?v=12191200';
+import { updateSky, SKIES } from './sky.js?v=12191200';
+import { drawLogo } from './logo.js?v=12191200';
+import { play } from './sfx.js?v=12191200';
+import { GAME_MODES, bestText } from './modes.js?v=12191200';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);

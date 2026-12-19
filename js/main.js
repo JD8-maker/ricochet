@@ -1,33 +1,34 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12182148';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12182148';
-import { Events } from './events.js?v=12182148';
-import { Juice } from './juice.js?v=12182148';
-import { updateBlocks } from './blocks.js?v=12182148';
-import { loadMap, MAPS } from './maps.js?v=12182148';
-import { Lobby } from './lobby.js?v=12182148';
-import { Player } from './player.js?v=12182148';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12182148';
-import { Hand } from './hands.js?v=12182148';
-import { Tricks } from './tricks.js?v=12182148';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12182148';
-import { Commander } from './command.js?v=12182148';
-import { Pause } from './pause.js?v=12182148';
-import { CHARS } from './characters.js?v=12182148';
-import { updateSky } from './sky.js?v=12182148';
-import { ArmShot } from './armshot.js?v=12182148';
-import { drawLogo } from './logo.js?v=12182148';
-import { Music } from './music.js?v=12182148';
-import { Modes, GAME_MODES } from './modes.js?v=12182148';
-import { Weapons } from './weapons.js?v=12182148';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12182148';
-import { Dummy, MODES } from './dummy.js?v=12182148';
-import { Body } from './body.js?v=12182148';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12182148';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12182148';
-import { initFx, updateFx, impact } from './fx.js?v=12182148';
-import { initAudio, play } from './sfx.js?v=12182148';
-import { GEO, mesh, setColor } from './gfx.js?v=12182148';
+import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12191200';
+import { Events } from './events.js?v=12191200';
+import { Juice } from './juice.js?v=12191200';
+import { updateBlocks } from './blocks.js?v=12191200';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12191200';
+import { Rings } from './rings.js?v=12191200';
+import { Lobby } from './lobby.js?v=12191200';
+import { Player } from './player.js?v=12191200';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12191200';
+import { Hand } from './hands.js?v=12191200';
+import { Tricks } from './tricks.js?v=12191200';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12191200';
+import { Commander } from './command.js?v=12191200';
+import { Pause } from './pause.js?v=12191200';
+import { CHARS } from './characters.js?v=12191200';
+import { updateSky } from './sky.js?v=12191200';
+import { ArmShot } from './armshot.js?v=12191200';
+import { drawLogo } from './logo.js?v=12191200';
+import { Music } from './music.js?v=12191200';
+import { Modes, GAME_MODES } from './modes.js?v=12191200';
+import { Weapons } from './weapons.js?v=12191200';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12191200';
+import { Dummy, MODES } from './dummy.js?v=12191200';
+import { Body } from './body.js?v=12191200';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12191200';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12191200';
+import { initFx, updateFx, impact } from './fx.js?v=12191200';
+import { initAudio, play } from './sfx.js?v=12191200';
+import { GEO, mesh, setColor } from './gfx.js?v=12191200';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
@@ -47,12 +48,15 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 game.scene = scene; game.camera = camera; game.renderer = renderer;
 
 buildLights(scene);
+mapHooks.push((m) => game.rings && game.rings.layout(new THREE.Vector3(...m.spawn), new THREE.Vector3(...m.dummy)));
 loadMap('park', scene);
 initFx(scene);
 initProjectiles(scene);
 
 // ------------------------------------------------------------ player
 const player = new Player(PLAYER_SPAWN);
+game.rings = new Rings(scene, player);
+{ const m0 = MAPS.find((m) => m.id === 'park') || MAPS[0]; game.rings.layout(new THREE.Vector3(...m0.spawn), new THREE.Vector3(...m0.dummy)); }
 scene.add(player.root);
 player.rig.add(camera);
 player.headObj = camera;
@@ -497,6 +501,7 @@ function loop() {
   modes.tick(dt, now);
   events.tick(dt, now);
   ram(now); grindFx(dt, now);
+  if (!commander.menu) game.rings.tick(wdt, now);
   juice.tick(dt, wdt, now);
   music.poke();
   const close = (modes.isBrawl || modes.isArena) && (player.health < 35 || dummy.health < 35);

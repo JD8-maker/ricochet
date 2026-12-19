@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12182148';
-import * as P from './physics.js?v=12182148';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12182148';
-import { applySky } from './sky.js?v=12182148';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12182148';
+import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import * as P from './physics.js?v=12191200';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12191200';
+import { applySky } from './sky.js?v=12191200';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12191200';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12182148';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12191200';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -41,6 +41,7 @@ export let raceCourse = null;
 // TOPPLE TOWERS: per team { tower, color, spawn (Vector3 on the spawn floor), door (Vector3 outside the doorway) }
 export let spires = [];
 
+export const mapHooks = [];   // (map) after every load
 export function loadMap(id, scene) {
   const map = MAPS.find((m) => m.id === id) || MAPS[0];
   if (root) {
@@ -70,6 +71,7 @@ export function loadMap(id, scene) {
   bakeStatic(root, (o) => dyn.has(o));
   scene.fog = map.fog ? new THREE.Fog(sky.horizon, map.fog[0], map.fog[1]) : null;
   currentMap = map;
+  for (const fn of mapHooks) fn(map);
   return map;
 }
 

@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12182148';
-import * as P from './physics.js?v=12182148';
-import { GEO, mesh } from './gfx.js?v=12182148';
-import { impact } from './fx.js?v=12182148';
-import { play } from './sfx.js?v=12182148';
+import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import * as P from './physics.js?v=12191200';
+import { GEO, mesh } from './gfx.js?v=12191200';
+import { impact } from './fx.js?v=12191200';
+import { play } from './sfx.js?v=12191200';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -17,7 +17,8 @@ export const movers = [];
 export const trampolines = [];
 export const rails = [];           // grind rails: { pts, cum, len, min, max }
 export const loops = [];            // high-speed vertical loop routes
-export const gates = [];           // speed gates: { pos, n, r, ring, readyAt }
+export const gates = [];
+export const pads = [];             // boost pads: { pos, dir } (ring trails follow them)           // speed gates: { pos, n, r, ring, readyAt }
 export const PLAYER_SPAWN = new THREE.Vector3(0, 0.1, 8);
 export const DUMMY_SPAWN = new THREE.Vector3(0, 0.1, -5);
 
@@ -211,7 +212,7 @@ export function buildLights(scene) {
 
 /** Wipe map-owned gameplay lists (colliders are cleared by physics.clearMap). */
 export function resetWorldLists() {
-  bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; loops.length = 0; gates.length = 0;
+  bodies.length = 0; movers.length = 0; trampolines.length = 0; rails.length = 0; loops.length = 0; gates.length = 0; pads.length = 0;
   for (let i = homingTargets.length - 1; i >= 0; i--) if (homingTargets[i].kind !== 'projectile' && !homingTargets[i].persist) homingTargets.splice(i, 1);
 }
 
@@ -421,6 +422,7 @@ export function boostPad(scene, pos, dir, { speed = 30, w = 3, l = 5 } = {}) {
   const hx = Math.abs(d.z) * w * 0.5 + Math.abs(d.x) * l * 0.5, hz = Math.abs(d.x) * w * 0.5 + Math.abs(d.z) * l * 0.5;
   const col = P.addBox(new THREE.Vector3(pos.x - hx * 0.8, pos.y - 0.2, pos.z - hz * 0.8), new THREE.Vector3(pos.x + hx * 0.8, pos.y + 0.08, pos.z + hz * 0.8));
   col.tags.boostpad = { dir: d, speed };
+  pads.push({ pos: pos.clone(), dir: d });
   return col;
 }
 // Speed gate: a floating hoop. Fly through it and your speed gets multiplied (x1.3, capped at 80 m/s).

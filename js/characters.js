@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12182148';
-import { GEO, mesh } from './gfx.js?v=12182148';
+import * as THREE from '../vendor/three.module.min.js?v=12191200';
+import { GEO, mesh } from './gfx.js?v=12191200';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -35,7 +35,7 @@ export const CHARS = [
   { id: 'kai', name: 'KAI', role: 'LIZARD NINJA', blurb: 'Wall-runs never end, unlimited wall jumps, 3 jumps.',
     jumps: 3, speed: 1.15, grav: 1.0, weight: 0.9, punch: 1.05, boost: 32, boostRegen: 22, dash: 1.15, airDashes: 2, special: 'wallmaster',
     colors: { body: 0x2a2630, accent: 0x1e1c22, shoe: 0x2a2420, glove: 0x2a2630, extra: 0xb02a2a, extra2: 0x3fae9a, ui: 0x3fd6b4 }, style: 'ninja' },
-  { id: 'marcus', name: 'MARCUS', role: 'BIG-LIPPED BRAWLER', blurb: 'Big smile, bigger slam. Air-slide to unleash a ground-pound shockwave.',
+  { id: 'marcus', name: 'MARCUS', role: 'BEAN BRAWLER', blurb: 'Round, rowdy, unstoppable. Air-slide to unleash a ground-pound shockwave.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.1, punch: 1.25, boost: 30, boostRegen: 20, dash: 1.0, airDashes: 2, special: 'stomp',
     colors: { body: 0x542b43, accent: 0x9b6140, shoe: 0xe9e9f2, glove: 0xb87850, extra: 0xc75f70, extra2: 0x16110f }, style: 'marcus' },
   { id: 'mako', name: 'MAKO', role: 'WAVE RIDER', blurb: 'Air-slide to surge forward on a tidal burst.',
@@ -384,30 +384,40 @@ export function buildFigure(c) {
       add(GEO.box, k.extra2, 0.12, 0.07, 0.48, -0.18, 1.22, 0.22, 0.32, 0, -0.35);
       break;
     }
-    case 'marcus': { // MARCUS: warm smile, dark hair, plum jacket and his signature broad grin
+    case 'marcus': { // MARCUS (Bryant-style mascot): a big round plum bean body on chunky white sneakers,
+      // round head with ears + swoopy hair cap, huge expressive cartoon eyes and brows, floating oversized mitts
       const skin = k.accent, hair = k.extra2 || 0x16110f;
       for (const side of [-1, 1]) {
-        add(GEO.box, k.shoe, 0.16, 0.11, 0.28, side * 0.14, 0.06, -0.04);
-        add(GEO.capsule, k.body, 0.085, 0.38, 0.09, side * 0.13, 0.34, 0);
-        add(GEO.box, k.body, 0.15, 0.12, 0.16, side * 0.13, 0.54, 0);
+        add(GEO.sphere, 0xe9e9f2, 0.24, 0.14, 0.34, side * 0.15, 0.07, -0.03);          // fat white sneakers
+        add(GEO.box, 0x2a2a30, 0.22, 0.025, 0.3, side * 0.15, 0.005, -0.03, 0, 0, 0, 0, false);
+        add(GEO.box, k.extra, 0.2, 0.03, 0.05, side * 0.15, 0.12, -0.17, 0, 0, 0, 0.3, false);
+        add(GEO.capsule, k.body, 0.1, 0.16, 0.1, side * 0.13, 0.22, 0);                  // stubby legs
       }
-      add(GEO.capsule, k.body, 0.33, 0.32, 0.26, 0, 0.91, 0);
-      add(GEO.box, k.extra, 0.3, 0.035, 0.025, 0, 1.08, -0.17, 0, 0, Math.PI / 4);
-      arms(1.08, 0.22, 0.4, 0.06, skin, k.glove, 0.1, 0.22, k.body);
-      // Familiar face: close-cropped hair, warm skin, and a broad, friendly grin.
-      add(GEO.sphere, skin, 0.34, 0.36, 0.31, 0, 1.48, 0);
-      add(GEO.sphere, hair, 0.35, 0.15, 0.32, 0, 1.72, 0.015);
-      add(GEO.box, hair, 0.56, 0.08, 0.12, 0, 1.64, -0.25);
+      add(GEO.sphere, k.body, 0.76, 0.72, 0.6, 0, 0.7, 0);                              // BIG bean body
+      add(GEO.sphere, 0x6e3a58, 0.6, 0.44, 0.5, 0, 0.74, -0.06);                          // front shade
+      add(GEO.box, k.extra, 0.5, 0.05, 0.02, 0, 0.8, -0.3, 0, 0, 0, 0.35, false);          // chest stripe
+      add(GEO.box, k.extra, 0.36, 0.05, 0.02, 0, 0.7, -0.31, 0, 0, 0, 0.35, false);
+      // floating mitts (no arms, Bryant style)
       for (const side of [-1, 1]) {
-        add(GEO.sphere, skin, 0.08, 0.1, 0.08, side * 0.32, 1.45, 0);
-        add(GEO.sphere, 0xffffff, 0.075, 0.085, 0.035, side * 0.11, 1.52, -0.28, 0, 0, 0, 0, false);
-        add(GEO.sphere, hair, 0.034, 0.045, 0.022, side * 0.105, 1.515, -0.313, 0, 0, 0, 0, false);
-        add(GEO.box, hair, 0.11, 0.026, 0.025, side * 0.11, 1.63, -0.28, 0, 0, side * -0.12);
+        add(GEO.sphere, k.glove, 0.2, 0.2, 0.2, side * 0.52, 0.82, -0.08);
+        add(GEO.capsule, k.glove, 0.06, 0.12, 0.06, side * 0.5, 0.97, -0.08, 0, 0, side * 0.4);
+        add(GEO.capsule, k.glove, 0.06, 0.12, 0.06, side * 0.56, 0.96, -0.08, 0, 0, side * -0.2);
       }
-      add(GEO.sphere, skin, 0.06, 0.075, 0.055, 0, 1.42, -0.3);
-      add(GEO.sphere, k.extra, 0.235, 0.105, 0.06, 0, 1.32, -0.31);
-      add(GEO.sphere, 0x4a1d29, 0.155, 0.034, 0.018, 0, 1.33, -0.36);
-      add(GEO.box, 0xffffff, 0.12, 0.025, 0.01, 0, 1.35, -0.377, 0, 0, 0, 0, false);
+      // head
+      add(GEO.sphere, skin, 0.46, 0.44, 0.42, 0, 1.24, 0);
+      for (const side of [-1, 1]) add(GEO.sphere, skin, 0.08, 0.13, 0.08, side * 0.23, 1.25, 0);   // ears
+      add(GEO.sphere, hair, 0.48, 0.24, 0.44, 0, 1.4, 0.02);                              // hair cap
+      add(GEO.box, hair, 0.42, 0.08, 0.1, 0, 1.4, -0.18, 0.4);                             // swoop front
+      for (const side of [-1, 1]) {
+        add(GEO.sphere, 0xffffff, 0.15, 0.11, 0.05, side * 0.1, 1.26, -0.2, 0, 0, 0, 0, false);  // big eyes
+        add(GEO.sphere, 0x2a140c, 0.065, 0.065, 0.03, side * 0.1, 1.255, -0.225, 0, 0, 0, 0, false);
+        add(GEO.sphere, 0xffffff, 0.022, 0.022, 0.01, side * 0.1 + 0.015, 1.27, -0.24, 0, 0, 0, 0, false);
+        add(GEO.box, hair, 0.14, 0.03, 0.03, side * 0.1, 1.34, -0.2, 0, 0, side * -0.18);  // brows
+        add(GEO.sphere, 0xff7a8a, 0.07, 0.035, 0.02, side * 0.15, 1.18, -0.19, 0, 0, 0, 0, false); // blush
+      }
+      add(GEO.sphere, skin, 0.05, 0.05, 0.05, 0, 1.2, -0.22);                              // nose
+      add(GEO.sphere, 0x4a1d29, 0.12, 0.04, 0.02, 0, 1.12, -0.2, 0, 0, 0, 0, false);       // grin
+      add(GEO.box, 0xffffff, 0.09, 0.018, 0.01, 0, 1.13, -0.215, 0, 0, 0, 0, false);
       break;
     }
   }
