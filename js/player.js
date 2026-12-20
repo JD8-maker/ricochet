@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12201100';
-import * as P from './physics.js?v=12201100';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12201100';
-import { CHARS } from './characters.js?v=12201100';
+import * as THREE from '../vendor/three.module.min.js?v=12201200';
+import * as P from './physics.js?v=12201200';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12201200';
+import { CHARS } from './characters.js?v=12201200';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -607,7 +607,7 @@ export class Player {
     const opponentHit = t && t.kind === 'opponent';
     this.state = 'air';
     if (opponentHit) {
-      this.t.homingReady = this.now + 1.55;
+      this.t.homingReady = this.now + (this.homingCooldown ? this.homingCooldown(t, this.now) : 1.55);
       this.t.dashReady = Math.max(this.t.dashReady, this.now + 0.45);
     } else {
       this.refill();

@@ -11,28 +11,28 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12201100';
-import * as THREE from '../vendor/three.module.min.js?v=12201100';
-import * as P from './physics.js?v=12201100';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12201100';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12201100';
-import { homingTargets, movers, ENV } from './world.js?v=12201100';
-import { impact } from './fx.js?v=12201100';
-import { play } from './sfx.js?v=12201100';
-import { raceCourse } from './maps.js?v=12201100';
-import { CHARS, buildFigure } from './characters.js?v=12201100';
-import { Dummy, getCpuLevel } from './dummy.js?v=12201100';
-import { Boss } from './boss.js?v=12201100';
-import { Siege } from './siege.js?v=12201100';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12201100';
-import { SLOTS, WEAPONS } from './weapons.js?v=12201100';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12201200';
+import * as P from './physics.js?v=12201200';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12201200';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12201200';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12201200';
+import { impact } from './fx.js?v=12201200';
+import { play } from './sfx.js?v=12201200';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12201200';
+import { CHARS, buildFigure } from './characters.js?v=12201200';
+import { Dummy, getCpuLevel } from './dummy.js?v=12201200';
+import { Boss } from './boss.js?v=12201200';
+import { Siege } from './siege.js?v=12201200';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12201200';
+import { SLOTS, WEAPONS } from './weapons.js?v=12201200';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '100 HP + medkits · 3 lives vs a CPU' },
-  { id: 'team', name: 'TEAM BRAWL', desc: '4–24 fighters · 100 HP · medkits · three lives' },
-  { id: 'royale', name: 'BATTLE ROYALE', desc: '4–24 fighters · medkits · three lives · last standing' },
+  { id: 'team', name: 'TEAM BRAWL', desc: '4–32 fighters · 100 HP · medkits · three lives' },
+  { id: 'royale', name: 'BATTLE ROYALE', desc: '4–32 fighters · medkits · three lives · last standing' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: 'one life · 50 HP · quick eliminations' },
   { id: 'sword', name: 'BLADE DUEL', desc: '100 HP · medkits · twin-blade fighters · no guns' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
@@ -178,13 +178,19 @@ export class Modes {
 
   setupArena(mode) {
     const g = this.game, d = g.dummy, playerSpawn = g.player.spawn.clone(), cpuSpawn = d.spawn.clone();
-    const count = [4, 8, 12, 16, 24].includes(Number(g.settings.arenaPlayers)) ? Number(g.settings.arenaPlayers) : 8;
+    const count = [4, 8, 12, 16, 24, 32].includes(Number(g.settings.arenaPlayers)) ? Number(g.settings.arenaPlayers) : 8;
     this.ensureExtraDummies(count - 2);
     const center = playerSpawn.clone().add(cpuSpawn).multiplyScalar(0.5);
     const radius = Math.min(11, 6.25 + (count - 4) * 0.2), teamCounts = [0, 0];
+    const districtOrder = MEGAMIX_DISTRICTS.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const randomPts = this.map === 'megamix' ? [] : this.randomSpawns(count - 1);
     const roster = Array.from({ length: count }, (_, i) => {
       const angle = -Math.PI / 2 + i * Math.PI * 2 / count;
-      const spawn = new THREE.Vector3(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius);
+      let spawn = new THREE.Vector3(center.x + Math.cos(angle) * radius, center.y, center.z + Math.sin(angle) * radius);
+      if (this.map === 'megamix' && MEGAMIX_DISTRICTS.length && i > 0) {   // drop into a random district
+        const dc = MEGAMIX_DISTRICTS[districtOrder[(i - 1) % districtOrder.length]], k = Math.floor((i - 1) / districtOrder.length);
+        spawn = dc.clone().add(new THREE.Vector3(8 + k * 3 + Math.random() * 3, 9, 6 + k * 2 + Math.random() * 3));
+      } else if (i > 0 && randomPts[i - 1]) spawn = randomPts[i - 1].clone();   // CPUs start scattered, not in one huddle
       const team = mode === 'team' ? i % 2 : i;
       const name = mode === 'team' ? (team === 0 ? 'BLUE ' : 'RED ') + (++teamCounts[team]) : i === 0 ? 'YOU' : 'CPU ' + i;
       return { fighter: i === 0 ? g.player : i === 1 ? d : this.extraDummies[i - 2], team, spawn, name };
@@ -261,6 +267,7 @@ export class Modes {
     }
     this.siege.stop();
     if (this.boss) this.boss.stop();
+    this.stormWarned = false; if (this.stormWall) this.stormWall.visible = false;
     for (const cpu of this.extraDummies || []) { cpu.active = false; cpu.arenaOut = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); cpu.vel.set(0, 0, 0); cpu.teamName = ''; const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); } this.game.dummy.teamName = '';
     if (this.game.player) { this.game.player.arenaOut = false; this.game.player.active = true; this.game.player.root.visible = true; if (!fighters.includes(this.game.player)) fighters.push(this.game.player); }
     this.arenaRoster = []; this.arenaStocks = new Map();
@@ -307,10 +314,18 @@ export class Modes {
   }
   bigMap() { return this.map !== 'park'; }
 
+  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
+  /** Random solid-ground spawn points around the map (shuffled fresh every match). */
+  randomSpawns(n) {
+    const pts = this.spots(n * 2, 6, this.mapRange(), 0.3).filter((q) => P.raycast(q.clone().setY(q.y + 0.5), new THREE.Vector3(0, -1, 0), 3, (c) => !c.tags.projectile && !c.tags.lava, 0.3));
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    return pts;
+  }
+
   spawnGunPickups() {
     // Every gun type is always available, with duplicates so the lobby's weapon hunt doesn't feel sparse.
     const copies = this.map === 'park' || this.map === 'close' ? 2 : 3;
-    const range = ({ park: 32, close: 44, pinball: 52, cloudline: 72, causeway: 210, spires: 90, mall: 170, shipyard: 225 })[this.map] || 170;
+    const range = this.mapRange();
     const total = SLOTS.length * copies;
     const points = this.spots(total, this.bigMap() ? 9 : 4.5, range, 1.8);
     // Preserve a visible spawn for every slot even on maps with very few collidable surfaces.
@@ -709,6 +724,8 @@ export class Modes {
     if (this.isArena) this.tickArena(now);
     if (this.mode === 'hill' && this.phase === 'live') this.tickHill(dt, now);
     if (this.mode === 'boss' && this.phase === 'live') this.tickBoss(dt, now);
+    if (this.isArena && this.map === 'megamix' && this.phase === 'live') this.tickMegaStorm(dt, now);
+    else if (this.stormWall) this.stormWall.visible = false;
     if (this.mode === 'storm' && this.phase === 'live' && now > this.stormT) {
       // The sky throws bullets at the arena: free ammo for TRAJECTORY (Y), danger for everyone.
       this.stormT = now + 0.9;
@@ -881,6 +898,31 @@ export class Modes {
     this.say(title, won ? '#4dff66' : '#ff4d4d', 4.8, sub); play(won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.5);
   }
 
+  // MEGAMIX storm: after 40 s the safe zone shrinks from the outer districts to the reactor hub. Outside it you
+  // lose 6 HP/s. CPUs caught outside fire a STORM JUMP cannon-hop toward the hub (they can't read highways).
+  tickMegaStorm(dt, now) {
+    if (!this.stormWall) {
+      this.stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 120, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xa04dff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }));
+      this.stormWall.position.y = 20; this.scene.add(this.stormWall);
+    }
+    const r = this.zoneR = Math.max(34, 290 - Math.max(0, this.t - 40) * 1.6);
+    this.stormWall.visible = true; this.stormWall.scale.set(r, 1, r);
+    if (this.t > 40 && !this.stormWarned) { this.stormWarned = true; this.say('STORM INCOMING', '#c07bff', 1.6, 'get to the reactor hub'); }
+    for (const f of this.arenaRoster) {
+      if (f.arenaOut || f.active === false || f.health <= 0) continue;
+      const p = f.feet ? f.feet() : f.pos, d = Math.hypot(p.x, p.z);
+      if (d <= r) continue;
+      f.health = Math.max(0, f.health - 6 * dt);
+      if (f !== this.game.player && f.vel && f.grounded && now > (f.stormHopT || 0)) {
+        f.stormHopT = now + 5;
+        const to = new THREE.Vector3(-p.x, 0, -p.z).normalize().multiplyScalar(Math.min(d - 24, 150)).add(p).setY(0.5);
+        const v = ballistic(p.clone().setY(p.y + 0.3), to, Math.max(p.y, 0) + 25);
+        f.vel.copy(v); f.stunT = now + 0.4;
+        impact(p.clone().setY(p.y + 1), 0xc07bff, 'STORM JUMP!', 0.8); play('boing', p, 0.6);
+      }
+    }
+  }
+
   tickBoss(dt, now) {
     const g = this.game, b = this.boss;
     const res = b.tick(dt, now);
@@ -1027,7 +1069,7 @@ export class Modes {
         txt = 'TEAM BRAWL  BLUE ' + teamStocks(0) + '  vs  RED ' + teamStocks(1) + '   YOU ' + Math.ceil(g.player.health) + ' HP   ' + fmt(this.t);
       } else {
         const alive = this.arenaRoster.filter((f) => !f.arenaOut).length;
-        txt = 'BATTLE ROYALE  ' + alive + '/' + this.arenaRoster.length + ' LEFT   YOU ' + stocks(g.player) + ' · ' + Math.ceil(g.player.health) + ' HP   ' + fmt(this.t);
+        txt = (this.map === 'megamix' && this.zoneR ? 'ZONE ' + Math.round(this.zoneR) + 'm · ' : '') + 'BATTLE ROYALE  ' + alive + '/' + this.arenaRoster.length + ' LEFT   YOU ' + stocks(g.player) + ' · ' + Math.ceil(g.player.health) + ' HP   ' + fmt(this.t);
       }
     } else if (this.isBrawl) {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;

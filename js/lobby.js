@@ -3,17 +3,17 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12201100';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12201100';
-import * as THREE from '../vendor/three.module.min.js?v=12201100';
-import * as P from './physics.js?v=12201100';
-import { GEO, mesh, hex } from './gfx.js?v=12201100';
-import { CHARS, buildFigure } from './characters.js?v=12201100';
-import { MAPS, loadMap } from './maps.js?v=12201100';
-import { updateSky, SKIES } from './sky.js?v=12201100';
-import { drawLogo } from './logo.js?v=12201100';
-import { play } from './sfx.js?v=12201100';
-import { GAME_MODES, bestText } from './modes.js?v=12201100';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12201200';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12201200';
+import * as P from './physics.js?v=12201200';
+import { GEO, mesh, hex } from './gfx.js?v=12201200';
+import { CHARS, buildFigure } from './characters.js?v=12201200';
+import { MAPS, loadMap } from './maps.js?v=12201200';
+import { updateSky, SKIES } from './sky.js?v=12201200';
+import { drawLogo } from './logo.js?v=12201200';
+import { play } from './sfx.js?v=12201200';
+import { GAME_MODES, bestText } from './modes.js?v=12201200';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -31,7 +31,7 @@ export class Lobby {
     this.hoverId = null; this.dirty = true;
     game.settings = game.settings || {};
     if (!['map', 'all', 'off'].includes(game.settings.guns)) game.settings.guns = 'map';
-    if (![4, 8, 12, 16, 24].includes(Number(game.settings.arenaPlayers))) game.settings.arenaPlayers = 8;
+    if (![4, 8, 12, 16, 24, 32].includes(Number(game.settings.arenaPlayers))) game.settings.arenaPlayers = 8;
 
     // platform
     const floor = mesh(GEO.cyl, 0x2b2840, { parent: this.root }); floor.scale.set(14, 0.6, 14); floor.position.set(0, -0.3, 3);
@@ -101,7 +101,7 @@ export class Lobby {
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
       cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], causeway: [[250, 180, 270], [0, 18, 0]],
       mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]],
-      overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]], lagoon: [[110, 90, 140], [0, 0, 0]], rapids: [[120, 110, 140], [0, 30, 0]], reactor: [[70, 55, 80], [0, 4, 0]] };
+      overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]], lagoon: [[110, 90, 140], [0, 0, 0]], rapids: [[120, 110, 140], [0, 30, 0]], reactor: [[70, 55, 80], [0, 4, 0]], megamix: [[320, 260, 360], [0, 0, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
     for (const m of MAPS) {
       try {
@@ -236,7 +236,7 @@ export class Lobby {
     {
       const oy = 856, lv = getCpuLevel(), col = { easy: '#4dd2ff', hard: '#ffaa22', brutal: '#ff3d5a' }[lv];
       const cpuW = 190, countX = ox + 198, countW = ow - 198;
-      const count = [4, 8, 12, 16, 24].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
+      const count = [4, 8, 12, 16, 24, 32].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
       const cpuHover = this.hoverId === 'opt:cpu', countHover = this.hoverId === 'opt:arenaPlayers';
       card(x, ox, oy, cpuW, 42, cpuHover ? '#ffffff' : col, '#0d1640', true);
       x.fillStyle = col; x.beginPath(); x.roundRect(ox + 9, oy + 9, 42, 23, 11); x.fill();
@@ -295,7 +295,7 @@ export class Lobby {
     }
     if (kind === 'opt' && val === 'mode') { const i = GAME_MODES.findIndex((m) => m.id === (S.mode || 'shootout')); S.mode = GAME_MODES[(i + 1) % GAME_MODES.length].id; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'guns') { const opts = ['map', 'all', 'off']; S.guns = opts[(opts.indexOf(S.guns) + 1) % opts.length]; play('catch', null, 0.6); }
-    else if (kind === 'opt' && val === 'arenaPlayers') { const opts = [4, 8, 12, 16, 24], i = opts.indexOf(Number(S.arenaPlayers)); S.arenaPlayers = opts[(i + 1 + opts.length) % opts.length]; play('catch', null, 0.6); }
+    else if (kind === 'opt' && val === 'arenaPlayers') { const opts = [4, 8, 12, 16, 24, 32], i = opts.indexOf(Number(S.arenaPlayers)); S.arenaPlayers = opts[(i + 1 + opts.length) % opts.length]; play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'music') { S.music = S.music === false; play('catch', null, 0.6); if (this.game.onSettings) this.game.onSettings(); }
     else if (kind === 'opt' && val === 'cpu') { setCpuLevel(CPU_ORDER[(CPU_ORDER.indexOf(getCpuLevel()) + 1) % CPU_ORDER.length]); play('catch', null, 0.6); }
     else if (kind === 'opt' && val === 'events') { S.events = S.events === false; play('catch', null, 0.6); }

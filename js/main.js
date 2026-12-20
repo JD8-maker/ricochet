@@ -1,34 +1,35 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12201100';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12201100';
-import { Events } from './events.js?v=12201100';
-import { Juice } from './juice.js?v=12201100';
-import { updateBlocks } from './blocks.js?v=12201100';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12201100';
-import { Rings } from './rings.js?v=12201100';
-import { Lobby } from './lobby.js?v=12201100';
-import { Player } from './player.js?v=12201100';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12201100';
-import { Hand } from './hands.js?v=12201100';
-import { Tricks } from './tricks.js?v=12201100';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12201100';
-import { Commander } from './command.js?v=12201100';
-import { Pause } from './pause.js?v=12201100';
-import { CHARS } from './characters.js?v=12201100';
-import { updateSky } from './sky.js?v=12201100';
-import { ArmShot } from './armshot.js?v=12201100';
-import { drawLogo } from './logo.js?v=12201100';
-import { Music } from './music.js?v=12201100';
-import { Modes, GAME_MODES } from './modes.js?v=12201100';
-import { Weapons } from './weapons.js?v=12201100';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12201100';
-import { Dummy, MODES } from './dummy.js?v=12201100';
-import { Body } from './body.js?v=12201100';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12201100';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12201100';
-import { initFx, updateFx, impact } from './fx.js?v=12201100';
-import { initAudio, play } from './sfx.js?v=12201100';
-import { GEO, mesh, setColor } from './gfx.js?v=12201100';
+import * as THREE from '../vendor/three.module.min.js?v=12201200';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12201200';
+import { Events } from './events.js?v=12201200';
+import { Juice } from './juice.js?v=12201200';
+import { updateBlocks } from './blocks.js?v=12201200';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12201200';
+import { Rings } from './rings.js?v=12201200';
+import { Lobby } from './lobby.js?v=12201200';
+import { Player } from './player.js?v=12201200';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12201200';
+import { Hand } from './hands.js?v=12201200';
+import { Tricks } from './tricks.js?v=12201200';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12201200';
+import { Frontiers } from './frontiers.js?v=12201200';
+import { Commander } from './command.js?v=12201200';
+import { Pause } from './pause.js?v=12201200';
+import { CHARS } from './characters.js?v=12201200';
+import { updateSky } from './sky.js?v=12201200';
+import { ArmShot } from './armshot.js?v=12201200';
+import { drawLogo } from './logo.js?v=12201200';
+import { Music } from './music.js?v=12201200';
+import { Modes, GAME_MODES } from './modes.js?v=12201200';
+import { Weapons } from './weapons.js?v=12201200';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12201200';
+import { Dummy, MODES } from './dummy.js?v=12201200';
+import { Body } from './body.js?v=12201200';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12201200';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12201200';
+import { initFx, updateFx, impact } from './fx.js?v=12201200';
+import { initAudio, play } from './sfx.js?v=12201200';
+import { GEO, mesh, setColor } from './gfx.js?v=12201200';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
@@ -96,6 +97,8 @@ const music = new Music(); game.music = music;
 // BULLET TIME: the world (bullets, props, enemies, platforms) runs at 35% for a moment. You don't.
 let slowUntil = 0, stopUntil = 0;
 game.bulletTime = (secs) => { slowUntil = Math.max(slowUntil, game.now + secs); };
+const frontiers = new Frontiers(game, scene); game.frontiers = frontiers; frontiers.installParry(player);
+player.homingCooldown = (t, now) => frontiers.homingCooldown(player, t, now);
 // HIT-STOP: on a heavy hit the world freezes for a few frames (you and your head never do)
 game.hitStop = (secs) => { stopUntil = Math.max(stopUntil, game.now + Math.min(0.14, secs)); };
 const juice = new Juice(game, scene); game.juice = juice;
@@ -131,7 +134,7 @@ const lobby = new Lobby(game, scene); game.lobby = lobby;
 const modes = new Modes(game, scene, camera); game.modes = modes;
 const events = new Events(game, modes); game.events = events;
 function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
-function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); }
+function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); if (game.frontiers) game.frontiers.clear(); }
 function enterLobby() {
   modes.stop(); events.reset(); music.play('menu');
   game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
@@ -263,7 +266,7 @@ player.onEvent = (e) => {
   if (e === 'dash') player.t.lastDashAt = player.now;
   if (e === 'hop' && player.hopChain >= 3) impact(player.pos.clone(), 0xffe14d, `HOP x${player.hopChain}`, 0.7);
   if (e === 'grind') { left.pulse && left.pulse(0.4, 60); right.pulse && right.pulse(0.4, 60); }
-  if (e === 'slide') slideKick(); if (e === 'tornado') tornadoWave();
+  if (e === 'slide') slideKick(); if (e === 'tornado') { tornadoWave(); frontiers.spawnCyclone(player.pos.clone(), player.now); }
   overdrive.register(e); tricks.onPlayerEvent(e);
   if (e === 'flip') startFlip(); if (e === 'stomp') stompWave();
   if (e === 'lava') impact(player.pos.clone(), 0xff7a1a, 'TOASTY!', 1.2);
@@ -459,7 +462,7 @@ function loop() {
   // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
   if (!commander.menu && !player.arenaOut) {
     player.simulate(frame, camera, dt, now);
-    tickCyloop(player, now);
+    tickCyloop(player, now); frontiers.tick(dt, now);
     if (!game.inLobby) tickPerfectDodge(player, projectiles, now, game);
   }
   if (!commander.menu) { tricks.tick(dt, camera); updateFlip(dt); }

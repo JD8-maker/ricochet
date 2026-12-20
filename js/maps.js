@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12201100';
-import * as P from './physics.js?v=12201100';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201100';
-import { applySky } from './sky.js?v=12201100';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201100';
+import * as THREE from '../vendor/three.module.min.js?v=12201200';
+import * as P from './physics.js?v=12201200';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201200';
+import { applySky } from './sky.js?v=12201200';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201200';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12201100';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12201200';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -34,6 +34,7 @@ export const MAPS = [
   { id: 'lagoon', name: 'LOOPHOLE LAGOON', blurb: 'four loops · boost circuit · checkerboard hills · noon', sky: 'noon', spawn: [0, 0.1, 34], dummy: [0, 0.1, -34], fog: [200, 700], killY: -40 },
   { id: 'rapids', name: 'RAINBOW RAPIDS', blurb: 'spiral sky-highway · dash-ring chains · downhill', sky: 'sunset', spawn: [0, 70.1, 5], dummy: [0, 70.1, -5], fog: [220, 760], killY: -40 },
   { id: 'reactor', name: 'REACTOR CORE', blurb: 'boss-ready ring arena · catwalks · dash rings · night', sky: 'night', spawn: [0, 0.1, 24], dummy: [0, 0.1, -10], fog: [140, 520], killY: -36 },
+  { id: 'megamix', name: 'MEGAMIX', blurb: 'every stage stitched into one abomination · 16 districts · royale', sky: 'sunset', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [300, 1100], killY: -45 },
   { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
@@ -58,7 +59,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
   makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2 });
   makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2 });
@@ -1356,4 +1357,70 @@ function buildReactor(scene) {
   for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-3 + i * 2, 0.4, 30), 0.7, C.crate, { mass: 6 });
   sign(scene, 'REACTOR CORE · DO NOT TOUCH THE GLOWY BIT', new THREE.Vector3(0, 9, -34), '#c8fff4', 1.1);
   seaAndClouds(scene, 900, 140, { sea: 0x0d1024, cloud: 0x3a3a6a, seaY: -36 });
+}
+
+// ------------------------------------------------------------ MEGAMIX
+// Every stage's vibe stitched into one map: a reactor hub in the middle, 16 themed districts around a 190 m
+// ring, and highways between them (rails, dash-ring chains, launch pads). Built from cheap pieces so up to 32
+// real CPUs can brawl across it. District centres are exported for royale spawns.
+export const MEGAMIX_DISTRICTS = [];
+function buildMegamix(scene) {
+  MEGAMIX_DISTRICTS.length = 0;
+  const R = rng(2112), V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // hub: a small reactor arena
+  island(scene, 0, 0, 0, 34, 0x2b3046);
+  column(scene, 0, 0, 3.5, 0, 1.6, 0x444a66, { geo: GEO.cyl, cap: 0x48f0d4, wallrun: false });
+  makeTrampoline(scene, scene, V(0, 1.6, 0), 0xffd21f, { launchSpeed: 26 });
+  const core = mesh(GEO.sphere, 0x48f0d4, { parent: scene, emissive: 1, outline: false }); core.scale.setScalar(2.6); core.position.y = 3.2;
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; column(scene, Math.cos(a) * 22, Math.sin(a) * 22, 2, 0, 9, i % 2 ? 0x3a4060 : 0x50587a, { geo: GEO.cyl, cap: i % 2 ? 0x48f0d4 : 0xff2a3a }); }
+  sign(scene, 'MEGAMIX · EVERY STAGE · ONE ABOMINATION', V(0, 12, -18), '#ffe7bb', 1.4);
+
+  const D = {
+    lagoon(c) { island(scene, c.x, 0, c.z, 30, 0x5fd35a); makeLoop(scene, V(c.x, 0.1, c.z), 6, V(1, 0, 0), 0xffd84d, { width: 5.2, minSpeed: 20 }); boostPad(scene, V(c.x - 17, 0.08, c.z), V(1, 0, 0), { speed: 32, w: 4, l: 6 }); },
+    city(c) { slab(scene, V(c.x, -1, c.z), V(56, 2, 56), 0x2a2a3e); for (let i = 0; i < 9; i++) { const x = c.x + (i % 3 - 1) * 16, z = c.z + (Math.floor(i / 3) - 1) * 16; if (i === 4) continue; slab(scene, V(x, 4 + (i % 3) * 3, z), V(7, 8 + (i % 3) * 6, 7), [0x3b3f66, 0x55466e, 0x2f5a6e][i % 3]).tags.wallrun = true; } },
+    volcano(c) { island(scene, c.x, 0, c.z, 30, 0x4a3a3e); const l = mesh(GEO.cyl, 0xff5a14, { parent: scene, emissive: 0.8, outline: false }); l.scale.set(18, 0.2, 18); l.position.set(c.x, 0.05, c.z); P.addCyl(c.x, c.z, 9, -1, 0.1).tags.lava = true; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; column(scene, c.x + Math.cos(a) * 18, c.z + Math.sin(a) * 18, 2.2, 0, 4 + i * 1.5, 0x3a2a2e, { cap: 0xff8a2a }); } },
+    ice(c) { slab(scene, V(c.x, -1, c.z), V(54, 2, 54), 0xbfeeff).tags.ice = true; for (const [dx, dz] of [[-12, 8], [10, -10]]) { const sm = mesh(GEO.sphere, 0xffffff, { parent: scene }); sm.scale.setScalar(3); sm.position.set(c.x + dx, 1.5, c.z + dz); P.addSphere(V(c.x + dx, 1.5, c.z + dz), 1.5); } },
+    rail(c) { island(scene, c.x, 0, c.z, 22, 0x3a2a5a); for (let k = 0; k < 3; k++) makeRail(scene, Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2 + k; return [c.x + Math.cos(a) * (16 + k * 4), 3 + k * 2 + Math.sin(a * 2) * 1.5, c.z + Math.sin(a) * (16 + k * 4)]; }), [0xff4fa3, 0x48f0d4, 0xffd84d][k], { posts: false }); },
+    spires(c) { island(scene, c.x, 0, c.z, 26, 0xd8c8a8); for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.4, x = c.x + Math.cos(a) * 14, z = c.z + Math.sin(a) * 14; column(scene, x, z, 3.5, 0, 16, [0xff4d4d, 0x4d8dff, 0x4dff88, 0xffd84d][i], { geo: GEO.box, cap: 0xffffff }); launchPad(scene, V(c.x + Math.cos(a) * 6, 0, c.z + Math.sin(a) * 6), V(x, 16, z), 5); } },
+    space(c) { island(scene, c.x, 0, c.z, 18, 0xc8d0e0); for (let i = 0; i < 7; i++) { const p = V(c.x + (R() - 0.5) * 50, 6 + R() * 16, c.z + (R() - 0.5) * 50); const r = 2 + R() * 3; const m = mesh(GEO.lowSphere, 0x6a6a7a, { parent: scene }); m.scale.setScalar(r * 2); m.position.copy(p); P.addSphere(p, r); } makeTrampoline(scene, scene, V(c.x, 0, c.z), 0x7ff0ff, { launchSpeed: 30 }); },
+    tidal(c) { island(scene, c.x, 0, c.z, 24, 0x48c8b0); for (let i = 0; i < 3; i++) floater(scene, V(c.x + (i - 1) * 14, -0.4, c.z + 22), V(7, 0.8, 7), 0x2a9fe0); column(scene, c.x, c.z, 4, 0, 7, 0xd8c890, { geo: GEO.hex, cap: 0x48f0d4 }); },
+    pinball(c) { island(scene, c.x, 0, c.z, 28, 0x1a1030); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bumperChain(scene, [[c.x + Math.cos(a) * 14, 1.5, c.z + Math.sin(a) * 14]]); } boostPad(scene, V(c.x, 0.08, c.z + 10), V(0, 0, -1), { speed: 36, w: 4, l: 6 }); },
+    cloudline(c) { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; const n = island(scene, c.x + Math.cos(a) * 18, 4 + i * 2, c.z + Math.sin(a) * 18, 7, 0x79d8ed); if (i % 2 === 0) makeTrampoline(scene, scene, n.top, 0xffc47a, { launchSpeed: 20 }); } island(scene, c.x, 0, c.z, 10, 0x7788bd); },
+    causeway(c) { for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; island(scene, c.x + Math.cos(a) * 16, 3 + i * 3, c.z + Math.sin(a) * 16, 10, [0xc77b4a, 0xe6b15b, 0x8f6bba, 0x56b9ac][i]); } island(scene, c.x, 0, c.z, 12, 0xd8a76c); },
+    mall(c) { slab(scene, V(c.x, -1, c.z), V(50, 2, 50), 0xd8d0c0); slab(scene, V(c.x - 14, 7, c.z), V(20, 1, 44), 0xb8b0a0); slab(scene, V(c.x + 14, 14, c.z), V(20, 1, 44), 0xa8a090); launchPad(scene, V(c.x + 4, 0, c.z + 16), V(c.x - 14, 7.5, c.z + 14), 4); launchPad(scene, V(c.x - 14, 7.5, c.z - 14), V(c.x + 14, 14.5, c.z - 14), 4); },
+    shipyard(c) { slab(scene, V(c.x, -1, c.z), V(56, 2, 40), 0x4a5568); for (let i = 0; i < 6; i++) slab(scene, V(c.x - 20 + i * 8, 1.5 + (i % 2) * 3, c.z + (i % 3 - 1) * 10), V(6, 3 + (i % 2) * 6, 3), [0xff6b3d, 0x3d9bff, 0xffd23d][i % 3]); drifter(scene, V(c.x, 9, c.z), V(10, 1, 6), V(16, 0, 0), 10, 0xff8b52); },
+    overpass(c) { slab(scene, V(c.x, -1, c.z), V(60, 2, 14), 0x34364c); slab(scene, V(c.x, -1, c.z), V(14, 2, 60), 0x34364c); boostPad(scene, V(c.x - 22, 0.08, c.z), V(1, 0, 0), { speed: 34, w: 4, l: 7 }); boostPad(scene, V(c.x, 0.08, c.z + 22), V(0, 0, -1), { speed: 34, w: 4, l: 7 }); },
+    glasshouse(c) { island(scene, c.x, 0, c.z, 26, 0x5ba55a); column(scene, c.x, c.z, 12, 0, 4, 0x6ab06a, { geo: GEO.hex, cap: 0x8fe08f }); column(scene, c.x, c.z, 6, 4, 8, 0x7ac07a, { geo: GEO.hex, cap: 0xaff0af }); for (const s of [-1, 1]) wallrunWall(scene, V(c.x + s * 20 - 0.5, 0, c.z - 8), V(c.x + s * 20 + 0.5, 6, c.z + 8), 0x9fe8ff); },
+    rapids(c) { island(scene, c.x, 0, c.z, 22, 0x5be37a); column(scene, c.x, c.z, 5, 0, 30, 0x6a4fb0, { cap: 0xd9c8ff }); makeRail(scene, Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI * 4; return [c.x + Math.cos(a) * 9, 30 - i * 1.7, c.z + Math.sin(a) * 9]; }), 0xffd84d, { posts: false }); launchPad(scene, V(c.x + 14, 0, c.z), V(c.x, 30, c.z), 4); },
+  };
+  const names = Object.keys(D), RING = 190;
+  const centres = names.map((n, i) => { const a = i / names.length * Math.PI * 2; return { n, c: V(Math.cos(a) * RING, 0, Math.sin(a) * RING) }; });
+  for (const { n, c } of centres) {
+    D[n](c);
+    sign(scene, n.toUpperCase() + ' DISTRICT', V(c.x, 14, c.z), '#ffffff', 1.4);
+    MEGAMIX_DISTRICTS.push(c.clone());
+  }
+  // highways: neighbour districts linked by rails (odd) or dash-ring chains + launch pads (even)
+  centres.forEach(({ c }, i) => {
+    const nx = centres[(i + 1) % centres.length].c, dir = nx.clone().sub(c).normalize();
+    const a = c.clone().addScaledVector(dir, 20), b = nx.clone().addScaledVector(dir, -20);
+    if (i % 2) makeRail(scene, [a.clone().setY(2), a.clone().lerp(b, 0.5).setY(10), b.clone().setY(2)], [0xff4fa3, 0x48f0d4, 0xffd84d][i % 3], { posts: false });
+    else {
+      launchPad(scene, a.clone().setY(0), a.clone().lerp(b, 0.35).setY(0), 1);
+      const r1 = a.clone().lerp(b, 0.33).setY(8), r2 = a.clone().lerp(b, 0.66).setY(8);
+      dashRing(scene, r1, r2.clone().sub(r1).normalize(), 34); dashRing(scene, r2, b.clone().setY(1).sub(r2).normalize(), 30);
+      launchPad(scene, b.clone().setY(0), a.clone().setY(0), 10);
+    }
+  });
+  // spokes from the hub to every 4th district: dash rings out, rail back
+  for (let i = 0; i < centres.length; i += 4) {
+    const c = centres[i].c, dir = c.clone().normalize();
+    const p0 = dir.clone().multiplyScalar(30), p1 = c.clone().addScaledVector(dir, -24);
+    const q = p0.clone().lerp(p1, 0.25).setY(9);
+    launchPad(scene, dir.clone().multiplyScalar(26), q, 6);
+    const v = ballistic(q, p1.clone().setY(1), 22);            // ring fires a solved arc onto the district edge
+    dashRing(scene, q, v.clone().normalize(), v.length());
+    makeRail(scene, [p1.clone().setY(2.5), p0.clone().lerp(p1, 0.5).setY(14), p0.clone().setY(2.5)], 0xffffff, { posts: false });
+  }
+  seaAndClouds(scene, 2400, 380, { sea: 0x35286a, cloud: 0xffc6a8, seaY: -45 });
 }
