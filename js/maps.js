@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201001';
-import { applySky } from './sky.js?v=12201001';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201100';
+import { applySky } from './sky.js?v=12201100';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201100';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12201001';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12201100';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -32,6 +32,8 @@ export const MAPS = [
   { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
   { id: 'overpass', name: 'NEON OVERPASS', blurb: 'loop routes · wall runs · split-level freeway', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
   { id: 'lagoon', name: 'LOOPHOLE LAGOON', blurb: 'four loops · boost circuit · checkerboard hills · noon', sky: 'noon', spawn: [0, 0.1, 34], dummy: [0, 0.1, -34], fog: [200, 700], killY: -40 },
+  { id: 'rapids', name: 'RAINBOW RAPIDS', blurb: 'spiral sky-highway · dash-ring chains · downhill', sky: 'sunset', spawn: [0, 70.1, 5], dummy: [0, 70.1, -5], fog: [220, 760], killY: -40 },
+  { id: 'reactor', name: 'REACTOR CORE', blurb: 'boss-ready ring arena · catwalks · dash rings · night', sky: 'night', spawn: [0, 0.1, 24], dummy: [0, 0.1, -10], fog: [140, 520], killY: -36 },
   { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
@@ -56,7 +58,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
   makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2 });
   makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2 });
@@ -1250,4 +1252,108 @@ function buildLagoon(scene) {
   for (let i = 0; i < 5; i++) makeBody(scene, 'crate', new THREE.Vector3(-6 + i * 3, 0.4, 20), 0.75, C.crate, { mass: 6 });
   sign(scene, 'LOOPHOLE LAGOON · NEVER HIT THE BRAKES', new THREE.Vector3(0, 9, 36), '#fff6c2', 1.2);
   seaAndClouds(scene, 1400, 200, { sea: 0x2a9fe0, cloud: 0xffffff, seaY: -40 });
+}
+
+// ------------------------------------------------------------ RAINBOW RAPIDS
+// A sky-highway that corkscrews DOWN around a giant crystal spire: start on the top deck at 60 m and ride the
+// road down through boost pads and a loop. Every gap between road decks is bridged by a dash-ring chain or a rail,
+// and launch pads at the bottom throw you all the way back to the top.
+function buildRapids(scene) {
+  const cols = [0xff4f6d, 0xff9a3c, 0xffd84d, 0x5be37a, 0x48c8f0, 0x9b7bff];
+  // central spire
+  column(scene, 0, 0, 9, -30, 70, 0x6a4fb0, { geo: GEO.hex, cap: 0xd9c8ff, emissive: 0.15 });
+  for (let y = -20; y < 70; y += 12) { const b = mesh(GEO.hex, 0xffd84d, { parent: scene, emissive: 0.5, outline: false }); b.scale.set(18.6, 0.8, 18.6); b.position.set(0, y, 0); }
+  const top = { top: new THREE.Vector3(0, 70, 0) };          // you start on the spire's crown
+  sign(scene, 'RAINBOW RAPIDS · DOWNHILL ALL THE WAY', new THREE.Vector3(0, 78, -6), '#fff0c2', 1.2);
+  // road decks: 12 segments, each a box spiralling down; a gap after every second one
+  const R = 46, N = 12, drop = 4.6;
+  let prevEnd = null;
+  for (let i = 0; i < N; i++) {
+    const a0 = Math.PI / 2 + i * (Math.PI * 2 / 6) * 0.5, a1 = a0 + Math.PI / 6 * 0.78;
+    const y = 56 - i * drop;
+    const p0 = new THREE.Vector3(Math.cos(a0) * R, y, Math.sin(a0) * R), p1 = new THREE.Vector3(Math.cos(a1) * R, y - drop * 0.4, Math.sin(a1) * R);
+    const mid = p0.clone().lerp(p1, 0.5), len = p0.distanceTo(p1);
+    const dir = p1.clone().sub(p0).setY(0).normalize();
+    // axis-aligned colliders can't rotate: lay each deck as a run of short square tiles along the chord
+    const tiles = Math.ceil(len / 4);
+    for (let t = 0; t <= tiles; t++) {
+      const q = p0.clone().lerp(p1, t / tiles);
+      slab(scene, q.clone().setY(q.y - 0.4), new THREE.Vector3(7, 0.8, 7), cols[i % cols.length]);
+    }
+    if (i % 3 === 1) boostPad(scene, mid.clone().setY(mid.y + 0.08), dir, { speed: 34, w: 4, l: 6 });
+    if (prevEnd) {
+      if (i % 2 === 0) {           // dash-ring chain across the gap
+        const gapDir = p0.clone().sub(prevEnd), d = gapDir.length(); gapDir.normalize();
+        const r1 = prevEnd.clone().addScaledVector(gapDir, d * 0.15).setY(prevEnd.y + 2.2);
+        const r2 = prevEnd.clone().addScaledVector(gapDir, d * 0.6).setY(Math.max(prevEnd.y, p0.y) + 3.2);
+        dashRing(scene, r1, r2.clone().sub(r1).normalize(), 32);
+        dashRing(scene, r2, p0.clone().setY(p0.y + 1).sub(r2).normalize(), 30);
+      } else {                      // rail bridge
+        makeRail(scene, [prevEnd.clone().setY(prevEnd.y + 1.2), prevEnd.clone().lerp(p0, 0.5).setY(Math.max(prevEnd.y, p0.y) + 3), p0.clone().setY(p0.y + 1.2)], cols[i % cols.length], { posts: false });
+      }
+    } else {
+      // first deck: top island -> first road deck by dash rings
+      const start = new THREE.Vector3(0, 72, 10.5);
+      dashRing(scene, start, p0.clone().setY(p0.y + 2).sub(start).normalize(), 30);
+    }
+    if (i % 4 === 3) speedGate(scene, p1.clone().setY(p1.y + 3), dir, 3);
+    prevEnd = p1;
+  }
+  // bottom bowl + return launchers; the last deck grinds down into the bowl
+  island(scene, 0, 0, 0, 34, 0x5be37a);
+  makeRail(scene, [prevEnd.clone().setY(prevEnd.y + 1.2), prevEnd.clone().multiplyScalar(0.82).setY(prevEnd.y + 2), prevEnd.clone().setLength(28).setY(1.2)], 0xffffff, { posts: false });
+  makeLoop(scene, new THREE.Vector3(0, 0.1, 22), 6, new THREE.Vector3(-1, 0, 0), 0xffd84d, { width: 5.2, minSpeed: 20 });
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2 + 0.4;
+    launchPad(scene, new THREE.Vector3(Math.cos(a) * 24, 0, Math.sin(a) * 24), top.top.clone().add(new THREE.Vector3(Math.cos(a) * 4, 0, Math.sin(a) * 4)), 8);
+  }
+  bumperChain(scene, [[14, 6, -14], [14, 12, -14]]);
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-3 + i * 2, 70.4, -3), 0.7, C.crate, { mass: 6 });
+  seaAndClouds(scene, 1400, 220, { sea: 0x5a3a8a, cloud: 0xffc6a8, seaY: -40 });
+}
+
+// ------------------------------------------------------------ REACTOR CORE
+// A round arena wrapped around a glowing reactor: built for the OVERCLOCK boss but plays great for brawls too.
+// The floor is open (nowhere for the boss to hide), the six coolant pillars are wall-runnable cover, and a
+// catwalk ring at 12 m is reachable by launch pads; dash rings fling you from the catwalk back into the fight.
+function buildReactor(scene) {
+  const FLOOR = 0x2b3046, CYAN = 0x48f0d4, RED = 0xff2a3a, YEL = 0xffd21f;
+  island(scene, 0, 0, 0, 40, FLOOR);
+  // hazard rings painted on the floor
+  for (const [r, c] of [[38.5, YEL], [20, CYAN], [8, RED]]) {
+    const t = new THREE.Mesh(new THREE.RingGeometry(r - 0.5, r, 72), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
+    t.rotation.x = -Math.PI / 2; t.position.y = 0.03; scene.add(t);
+  }
+  // the reactor: short core you can stand on, glowing ball above it, bumpers around it
+  column(scene, 0, 0, 4, 0, 1.6, 0x444a66, { geo: GEO.cyl, cap: CYAN, wallrun: false });
+  const glow = mesh(GEO.sphere, CYAN, { parent: scene, emissive: 1, outline: false }); glow.scale.setScalar(3); glow.position.y = 3.4;
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 1.6, 0), YEL, { launchSpeed: 24 });
+  // six coolant pillars
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, x = Math.cos(a) * 25, z = Math.sin(a) * 25;
+    column(scene, x, z, 2.2, 0, 11.4, i % 2 ? 0x3a4060 : 0x50587a, { geo: GEO.cyl, cap: i % 2 ? CYAN : RED, emissive: 0.1 });
+    const band = mesh(GEO.ring, i % 2 ? CYAN : RED, { parent: scene, emissive: 0.8, outline: false }); band.scale.set(5, 5, 5); band.rotation.x = Math.PI / 2; band.position.set(x, 5, z);
+  }
+  // catwalk ring at 12 m: twelve square sections hung between the pillars
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 31, z = Math.sin(a) * 31;
+    slab(scene, new THREE.Vector3(x, 11.6, z), new THREE.Vector3(9, 0.6, 9), 0x5a6280);
+    if (i % 3 === 0) {
+      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      launchPad(scene, new THREE.Vector3(Math.cos(a) * 16, 0, Math.sin(a) * 16), new THREE.Vector3(x, 12, z), 5);
+      const from = new THREE.Vector3(x, 14, z).addScaledVector(out, -4.5);
+      dashRing(scene, from, new THREE.Vector3(-out.x, -0.35, -out.z), 30);
+    }
+  }
+  // catwalk rail lap
+  makeRail(scene, Array.from({ length: 25 }, (_, i) => { const a = i / 24 * Math.PI * 2 + 0.13; return [Math.cos(a) * 36.5, 13.6, Math.sin(a) * 36.5]; }), YEL, { posts: false });
+  // floor boost pads in a pinwheel around the core (circle the boss at full speed)
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2 + Math.PI / 6, r = 15;
+    boostPad(scene, new THREE.Vector3(Math.cos(a) * r, 0.08, Math.sin(a) * r), new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), { speed: 32, w: 3.4, l: 6 });
+  }
+  for (const a of [0.5, 2.6, 4.7]) speedGate(scene, new THREE.Vector3(Math.cos(a) * 31, 6, Math.sin(a) * 31), new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), 3);
+  for (let i = 0; i < 4; i++) makeBody(scene, 'crate', new THREE.Vector3(-3 + i * 2, 0.4, 30), 0.7, C.crate, { mass: 6 });
+  sign(scene, 'REACTOR CORE · DO NOT TOUCH THE GLOWY BIT', new THREE.Vector3(0, 9, -34), '#c8fff4', 1.1);
+  seaAndClouds(scene, 900, 140, { sea: 0x0d1024, cloud: 0x3a3a6a, seaY: -36 });
 }

@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12201001';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12201001';
-import { makeHittable, ringOut } from './combat.js?v=12201001';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, active as projectiles } from './projectiles.js?v=12201001';
-import { GUN_VORTEX } from './weapons.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12201100';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12201100';
+import { makeHittable, ringOut } from './combat.js?v=12201100';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12201100';
+import { GUN_VORTEX } from './weapons.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12201100';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -22,7 +22,7 @@ export const CPU_ORDER = ['easy', 'hard', 'brutal'];
 export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
   grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
-  clasher: CLASHER_BOLT,
+  clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM,
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
   const cfg = p.cfg;
@@ -87,6 +87,7 @@ export class Dummy {
     this.vis.visible = true; this.weight = 1; this.char = null;
   }
 
+  floorAt(pos, dir, d) { return !!P.raycast(pos.clone().addScaledVector(dir, d).setY(pos.y + 1), _down, 4, solid, 0.4); }
   jump(dir) {
     this.vel.y = 9.5 * Math.sqrt(this.char.grav * ENV.grav);
     if (dir) { this.vel.x = dir.x * 7 * this.char.speed; this.vel.z = dir.z * 7 * this.char.speed; }
@@ -119,6 +120,10 @@ export class Dummy {
       this.targetOff = L.lead > 0 && !P.raycast(this.target.pos.clone().setY(this.target.pos.y + 0.3), _down, 30, solid, 0.6);
     }
     if (L.dodge || L.swat) this.react(now, L);
+    // JUGGLE: we just launched them -> chase up after them for an air follow-up (keeps combos going both ways)
+    if (this.juggleUntil && now < this.juggleUntil && !huntingItem && tp.y > pos.y + 1 && flat < 7 && (this.grounded || this.jumpsLeft > 0) && this.vel.y < 4) {
+      this.juggleUntil = 0; this.jump(dir); this.vel.y = Math.max(this.vel.y, 9 + Math.min(6, tp.y - pos.y)); this.nextPunch = Math.min(this.nextPunch, now + 0.15);
+    }
     if (this.grounded) {
       this.jumpsLeft = ch.jumps; this.lastGround.copy(pos);
       const usingClasher = shooterMode && this.mapGun === 'clasher';
@@ -134,6 +139,16 @@ export class Dummy {
         this.vel.x = dir.x * 17 * ch.speed; this.vel.z = dir.z * 17 * ch.speed; this.vel.y = 3.5;
         play('whoosh', pos, 0.5);
         if (!this.windup) { this.windup = now + L.wind + 0.12; this.attackKick = !this.attackKick; }
+        return;
+      }
+      // UNSTICK: trying to move but going nowhere (wall, lip, prop) for a second -> hop and swap strafe side
+      if (want && Math.hypot(this.vel.x, this.vel.z) < 1.2) { this.stuckT = (this.stuckT || 0) + dt; } else this.stuckT = 0;
+      if (this.stuckT > 0.9) { this.stuckT = 0; this.strafeSide = -(this.strafeSide || 1); this.jump(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(this.strafeSide).add(dir).normalize()); return; }
+      // GAP CLOSER: far away on a big map -> a long boost dash so CPUs keep up with a fast player
+      if (L.lunge && want && !huntingItem && !this.edgeAhead && flat > 22 && now > (this.boostT || 0) && this.floorAt(pos, dir, 7) && this.floorAt(pos, dir, 14)) {
+        this.boostT = now + 3.2 - L.lunge;
+        this.vel.x = dir.x * (20 + L.lunge * 6); this.vel.z = dir.z * (20 + L.lunge * 6); this.vel.y = Math.max(this.vel.y, 4);
+        play('whoosh', pos, 0.6);
         return;
       }
       const sp = L.spd * ch.speed;
@@ -161,6 +176,7 @@ export class Dummy {
         this.attackAnimUntil = now + 0.28;
         if (pos.distanceTo(tp) < reach + 0.4) {
           const k = dir.clone().setY(0.45);
+          if (L.lunge) this.juggleUntil = now + 1;           // combo follow-up window
           this.target.hit({ damage: 7 * ch.punch * L.dmg * (sword ? 1.1 : 1), base: 7 * (0.85 + L.dmg * 0.15) * (sword ? 1.2 : 1), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
         }
       }
@@ -304,6 +320,16 @@ export class Dummy {
         spawn(PELLET, muzzle.clone(), dir.clone().add(spread).normalize().multiplyScalar(speed), this.team, this, now);
       }
       play('punch', muzzle, 0.6);
+      return true;
+    }
+    if (cfg === STING || cfg === SWARM) {     // bursts: a needle spray or a 3-missile volley that curves in
+      const n = cfg === STING ? 6 : 3;
+      for (let i = 0; i < n; i++) {
+        const spread = new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5) * 0.5 + (cfg === SWARM ? 0.4 : 0), (Math.random() - 0.5)).multiplyScalar(cfg === STING ? 0.08 : 0.5);
+        const q = spawn(cfg, muzzle.clone(), dir.clone().add(spread).normalize().multiplyScalar(speed), this.team, this, now + i * 0.001);
+        if (cfg === SWARM) { const v = q.vel.clone(); q.command(aim.clone(), this.target, speed, this, now); q.guide.turn = 2 + i * 0.4; q.vel.copy(v); }
+      }
+      play(cfg === STING ? 'pew' : 'whoosh', muzzle, 0.7);
       return true;
     }
     const p = spawn(cfg, muzzle, dir.multiplyScalar(speed), this.team, this, now);

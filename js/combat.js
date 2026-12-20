@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }

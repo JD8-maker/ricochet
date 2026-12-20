@@ -1,8 +1,8 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12201001';
-import { CHARS } from './characters.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12201100';
+import { CHARS } from './characters.js?v=12201100';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -568,6 +568,14 @@ export class Player {
       const ax = v4.dot(g.n);
       if (Math.abs(ax) > 1.4 || v4.addScaledVector(g.n, -ax).length() > g.r) continue;
       g.readyAt = this.now + 1;
+      if (g.dash) {                                               // dash ring: exact launch, refill air jumps
+        if (this.state === 'grind') { this.rail = null; }
+        this.state = 'air'; this.t.grounded = -99; this.jumped = true;
+        this.vel.copy(g.dash.dir).multiplyScalar(g.dash.speed);
+        if (this.refill) this.refill();
+        this.onEvent('dashring');
+        continue;
+      }
       const spd = Math.min(80, Math.max(this.vel.length() * 1.3, 24));
       const dir = this.vel.lengthSq() > 1 ? v4.copy(this.vel).normalize() : v4.copy(g.n);
       if (dir.dot(g.n) < 0) g.n.negate();                        // gates work both ways

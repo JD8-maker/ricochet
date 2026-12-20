@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GEO, mesh } from './gfx.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GEO, mesh } from './gfx.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -433,6 +433,22 @@ export function speedGate(scene, pos, dir, r = 3.2) {
   const inner = mesh(GEO.ring, 0xff3fa4, { parent: scene, emissive: 0.9, outline: false });
   inner.scale.setScalar(r * 1.6); inner.position.copy(pos); inner.lookAt(pos.clone().add(n));
   gates.push({ pos: pos.clone(), n, r, ring, inner, readyAt: 0 });
+}
+
+// DASH RING: a gold hoop that fires you along a FIXED line at a fixed speed, no matter how you entered.
+// Chain them to cross gaps; each one refills your air jumps. One-way: the arrow side is the exit.
+export function dashRing(scene, pos, dir, speed = 34, r = 2.4) {
+  const n = dir.clone().normalize();
+  const ring = mesh(GEO.ring, 0xffd21f, { parent: scene, emissive: 1, outline: false });
+  ring.scale.setScalar(r * 2); ring.position.copy(pos); ring.lookAt(pos.clone().add(n));
+  const inner = mesh(GEO.ring, 0xff2a3a, { parent: scene, emissive: 0.9, outline: false });
+  inner.scale.setScalar(r * 1.5); inner.position.copy(pos); inner.lookAt(pos.clone().add(n));
+  const arrow = mesh(GEO.cone, 0xffd21f, { parent: scene, emissive: 0.9, outline: false });
+  arrow.scale.set(0.5, 0.9, 0.5); arrow.position.copy(pos).addScaledVector(n, 0.6);
+  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+  const g = { pos: pos.clone(), n, r, ring, inner, arrow, readyAt: 0, dash: { dir: n.clone(), speed } };
+  gates.push(g);
+  return g;
 }
 
 // ------------------------------------------------------------ PUSHABLE STAGE PIECES

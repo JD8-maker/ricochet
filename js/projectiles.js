@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GEO, mesh, setColor } from './gfx.js?v=12201001';
-import { homingTargets, bodies } from './world.js?v=12201001';
-import { fighters } from './combat.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GEO, mesh, setColor } from './gfx.js?v=12201100';
+import { homingTargets, bodies } from './world.js?v=12201100';
+import { fighters } from './combat.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -39,6 +39,19 @@ export const ROCKET = {
   name: 'Rocket', speed: 24, gravity: 0, radius: 0.16, lifetime: 4, maxBounces: 0, restitution: 0, mass: 'medium',
   damage: 11, base: 9, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
   cooldown: 0.3, catchBonus: 0.2, maxHold: 4, color: 0xff3b2e, trail: 0.3, explode: 3.6,
+};
+
+// STINGER: full-auto needle. Tiny damage each, but it shreds and stacks combo hits fast.
+export const STING = {
+  name: 'Stinger Needle', speed: 75, gravity: 0, radius: 0.05, lifetime: 0.7, maxBounces: 0, restitution: 0, mass: 'light',
+  damage: 1.6, base: 1.2, growth: 1.6, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.1, catchBonus: 0, maxHold: 4, color: 0xffe94d, trail: 0.08,
+};
+// SWARM: a mini-missile that loosely homes on whoever you aimed nearest to. Small pop, small push.
+export const SWARM = {
+  name: 'Swarm Missile', speed: 26, gravity: 0, radius: 0.1, lifetime: 2.6, maxBounces: 0, restitution: 0, mass: 'medium',
+  damage: 4, base: 4, growth: 5, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.3, catchBonus: 0.1, maxHold: 4, color: 0xff6bd5, trail: 0.22, explode: 1.6,
 };
 
 // Rockets: splash knockback on everyone in range, INCLUDING the shooter (rocket jump), who takes no damage.
@@ -332,7 +345,7 @@ class Projectile {
     const d = to.length();
     if ((!g.fighter && d < 0.6) || g.t > 6) { this.guide = null; return; } // arrived at a spot: carry on straight
     const want = to.divideScalar(d).multiplyScalar(g.speed);
-    this.vel.lerp(want, Math.min(1, (g.fighter ? 8 : 12) * dt));
+    this.vel.lerp(want, Math.min(1, (g.turn || (g.fighter ? 8 : 12)) * dt));
   }
   // ---- extra command modes (bullet menu) -------------------------------------------------
   /** ORBIT: circle the player as a shield, hitting anyone who touches it; when time's up, release(p) is called. */

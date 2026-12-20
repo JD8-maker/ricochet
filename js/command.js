@@ -10,14 +10,14 @@
 //   Y explode early: detonate where it is
 //   VR uses A/B/X/Y; desktop uses 1-4.
 // Moving the right stick left/right still selects which bullet to control.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12201001';
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { active as projectiles, spawn } from './projectiles.js?v=12201001';
-import { fighters } from './combat.js?v=12201001';
-import { GEO, mesh, hex } from './gfx.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12201100';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { active as projectiles, spawn } from './projectiles.js?v=12201100';
+import { fighters } from './combat.js?v=12201100';
+import { GEO, mesh, hex } from './gfx.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;

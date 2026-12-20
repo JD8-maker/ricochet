@@ -10,17 +10,19 @@
 //   9 BOMB    - lobbed, bouncy, 2.2 s fuse, giant blast: wrecks tower blocks. Drop one at your feet = BOMB JUMP
 //  10 CLASHER- non-damaging lock-on burst that closes distance for a melee follow-up
 //  11 SPINDRIVE - a speed-fed, rideable ricochet shot; use RIDE to surf its route
+//  12 STINGER - full-auto needle gun: HOLD the trigger. Weak per hit, great for building combos
+//  13 SWARM   - fires 4 mini-missiles that curve onto whoever is nearest your aim
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import * as P from './physics.js?v=12201001';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12201001';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT } from './projectiles.js?v=12201001';
-import { fighters } from './combat.js?v=12201001';
-import { ENV, railTangent } from './world.js?v=12201001';
-import { impact } from './fx.js?v=12201001';
-import { play } from './sfx.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import * as P from './physics.js?v=12201100';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12201100';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM } from './projectiles.js?v=12201100';
+import { fighters } from './combat.js?v=12201100';
+import { ENV, railTangent } from './world.js?v=12201100';
+import { impact } from './fx.js?v=12201100';
+import { play } from './sfx.js?v=12201100';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -35,8 +37,10 @@ export const WEAPONS = {
   bomb:      { name: 'BOMB',      ammo: 3, regen: 1.8, cooldown: 0.45, color: 0xff2e63, recoil: [1.5, 3] },
   clasher:   { name: 'CLASHER',   ammo: 3, regen: 3.0, cooldown: 0.9, color: 0x55dcff },
   spindrive: { name: 'SPINDRIVE', ammo: 4, regen: 2.2, cooldown: 0.5, color: 0x42f5d1 },
+  stinger:   { name: 'STINGER',   ammo: 40, regen: 0.12, cooldown: 0.075, color: 0xffe94d, recoil: [0.25, 0.6], auto: true },
+  swarm:     { name: 'SWARM',     ammo: 3, regen: 2.6, cooldown: 0.8, color: 0xff6bd5, recoil: [3, 5] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -54,6 +58,19 @@ export function recoil(pl, dir, [ground, air]) {
     pl.vel.y = Math.max(pl.vel.y, -dir.y * k * (grounded ? 1.15 : 1));
     pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true;
   } else if (grounded && k > 5) { pl.vel.y = Math.max(pl.vel.y, 2.5); pl.state = 'air'; pl.t.grounded = -99; pl.jumped = true; } // big kick lifts you a hair so friction can't eat it
+}
+
+/** Nearest enemy inside a cone around `aim` (cosine >= minDot), or null. */
+export function aimTarget(pl, origin, aim, range = 60, minDot = 0.6) {
+  let best = null, bestS = -Infinity;
+  for (const f of fighters) {
+    if (!f || f === pl || f.team === pl.team || f.dead || f.active === false || f.arenaOut || !f.feet) continue;
+    const to = f.feet().clone().setY(f.feet().y + 1).sub(origin), d = to.length();
+    if (d > range || d < 0.5) continue;
+    const dot = to.divideScalar(d).dot(aim); if (dot < minDot) continue;
+    const s = dot - d / range * 0.3; if (s > bestS) { bestS = s; best = f; }
+  }
+  return best;
 }
 
 function gunModel(id, parent) {
@@ -95,6 +112,13 @@ function gunModel(id, parent) {
     add(GEO.cyl, 0x5b6475, 0.07, 0.17, 0.07, 0, 0.04, -0.15, Math.PI / 2);
     const ring = add(GEO.ring, W.color, 0.17, 0.17, 0.17, 0, 0.07, -0.17, Math.PI / 2);
     ring.userData.spin = true;
+  } else if (id === 'stinger') {
+    add(GEO.box, 0x3a3420, 0.07, 0.09, 0.2, 0, 0.01, 0.0);
+    add(GEO.box, 0x222222, 0.03, 0.12, 0.04, 0, -0.07, 0.03);
+    for (const x of [-0.018, 0.018]) add(GEO.cyl, W.color, 0.02, 0.26, 0.02, x, 0.04, -0.2, Math.PI / 2);
+  } else if (id === 'swarm') {
+    add(GEO.box, 0x3a1f36, 0.14, 0.12, 0.24, 0, 0.04, -0.06);
+    for (const [x, y] of [[-0.035, 0.07], [0.035, 0.07], [-0.035, 0.01], [0.035, 0.01]]) add(GEO.cyl, W.color, 0.05, 0.05, 0.05, x, y, -0.19, Math.PI / 2);
   } else if (id === 'spindrive') {
     add(GEO.box, 0x16383b, 0.09, 0.1, 0.2, 0, 0.01, -0.02);
     add(GEO.cyl, 0x263e48, 0.07, 0.22, 0.07, 0, 0.04, -0.18, Math.PI / 2);
@@ -218,7 +242,7 @@ export class Weapons {
     const W = WEAPONS[this.current], h = frame[this.hand.side];
     if (this.hand.holding || h.grip.held) { this.releaseHook(); return; }
     if (this.current === 'grapple') { this.tickGrapple(h, dt, now); return; }
-    if (h.trigger.pressed && now >= this.nextFire) {
+    if ((W.auto ? h.trigger.held : h.trigger.pressed) && now >= this.nextFire) {
       if (this.ammo[this.current] <= 0) { play('block', this.hand.worldPos(new THREE.Vector3()), 0.3); this.nextFire = now + 0.25; return; }
       this.nextFire = now + W.cooldown;
       this.ammo[this.current]--; this.regenT[this.current] = 0;
@@ -265,6 +289,18 @@ export class Weapons {
       play('whoosh', pos, 0.6); this.hand.pulse(0.5, 60);
     } else if (id === 'clasher') {
       this.fireClasher(pl, pos, d, now);
+    } else if (id === 'stinger') {
+      const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04)).normalize();
+      shoot(STING, s); play('pew', pos, 0.35); this.hand.pulse(0.2, 20);
+    } else if (id === 'swarm') {
+      const target = aimTarget(pl, pos, d, 60, 0.6);
+      const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+      for (let i = 0; i < 4; i++) {
+        const fan = d.clone().addScaledVector(side, (i - 1.5) * 0.35).add(new THREE.Vector3(0, 0.25, 0)).normalize();
+        const p = shoot(SWARM, fan);
+        if (target) { p.command(target.feet().clone().setY(target.feet().y + 1), target, SWARM.speed, pl, now); p.guide.turn = 2.2 + i * 0.4; p.vel.copy(fan).multiplyScalar(SWARM.speed); }
+      }
+      play('whoosh', pos, 0.8); impact(pos, WEAPONS.swarm.color, target ? 'LOCKED!' : null, 0.6); this.hand.pulse(0.8, 90);
     }
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');

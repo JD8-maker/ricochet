@@ -1,34 +1,34 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12201001';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12201001';
-import { Events } from './events.js?v=12201001';
-import { Juice } from './juice.js?v=12201001';
-import { updateBlocks } from './blocks.js?v=12201001';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12201001';
-import { Rings } from './rings.js?v=12201001';
-import { Lobby } from './lobby.js?v=12201001';
-import { Player } from './player.js?v=12201001';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12201001';
-import { Hand } from './hands.js?v=12201001';
-import { Tricks } from './tricks.js?v=12201001';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12201001';
-import { Commander } from './command.js?v=12201001';
-import { Pause } from './pause.js?v=12201001';
-import { CHARS } from './characters.js?v=12201001';
-import { updateSky } from './sky.js?v=12201001';
-import { ArmShot } from './armshot.js?v=12201001';
-import { drawLogo } from './logo.js?v=12201001';
-import { Music } from './music.js?v=12201001';
-import { Modes, GAME_MODES } from './modes.js?v=12201001';
-import { Weapons } from './weapons.js?v=12201001';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12201001';
-import { Dummy, MODES } from './dummy.js?v=12201001';
-import { Body } from './body.js?v=12201001';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12201001';
-import { fighters, makeHittable, ringOut } from './combat.js?v=12201001';
-import { initFx, updateFx, impact } from './fx.js?v=12201001';
-import { initAudio, play } from './sfx.js?v=12201001';
-import { GEO, mesh, setColor } from './gfx.js?v=12201001';
+import * as THREE from '../vendor/three.module.min.js?v=12201100';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12201100';
+import { Events } from './events.js?v=12201100';
+import { Juice } from './juice.js?v=12201100';
+import { updateBlocks } from './blocks.js?v=12201100';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12201100';
+import { Rings } from './rings.js?v=12201100';
+import { Lobby } from './lobby.js?v=12201100';
+import { Player } from './player.js?v=12201100';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12201100';
+import { Hand } from './hands.js?v=12201100';
+import { Tricks } from './tricks.js?v=12201100';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12201100';
+import { Commander } from './command.js?v=12201100';
+import { Pause } from './pause.js?v=12201100';
+import { CHARS } from './characters.js?v=12201100';
+import { updateSky } from './sky.js?v=12201100';
+import { ArmShot } from './armshot.js?v=12201100';
+import { drawLogo } from './logo.js?v=12201100';
+import { Music } from './music.js?v=12201100';
+import { Modes, GAME_MODES } from './modes.js?v=12201100';
+import { Weapons } from './weapons.js?v=12201100';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12201100';
+import { Dummy, MODES } from './dummy.js?v=12201100';
+import { Body } from './body.js?v=12201100';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12201100';
+import { fighters, makeHittable, ringOut } from './combat.js?v=12201100';
+import { initFx, updateFx, impact } from './fx.js?v=12201100';
+import { initAudio, play } from './sfx.js?v=12201100';
+import { GEO, mesh, setColor } from './gfx.js?v=12201100';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
@@ -85,7 +85,7 @@ player.onRespawn = () => {
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, -2)), healthKO ? 0xff536c : 0x33ffff, healthKO ? 'K.O.!' : 'RING OUT!', 1.2);
   play('ringout', null, 0.8);
 };
-const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', tornado: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', surfstrike: 'homing', hominghit: 'punch', surge: 'whoosh', loopstart: 'whoosh', loopexit: 'whoosh', loopjump: 'jump' };
+const SOUND = { slam: null, grind: 'grab', railjump: 'jump', railend: 'whoosh', boostpad: 'whoosh', gate: 'catch', hop: 'jump', lava: 'pop', stompstart: 'whoosh', hover: 'whoosh', boost: 'whoosh', airjump: 'jump', glide: 'whoosh', climb: 'grab', jump: 'jump', walljump: 'jump', trampoline: 'boing', surf: 'boing', dash: 'whoosh', slide: 'whoosh', tornado: 'whoosh', fling: 'whoosh', wallrun: 'whoosh', homing: 'homing', surfstrike: 'homing', hominghit: 'punch', surge: 'whoosh', loopstart: 'whoosh', loopexit: 'whoosh', loopjump: 'jump', dashring: 'boing' };
 const tricks = new Tricks(game); game.tricks = tricks;
 const commander = new Commander(game, scene); game.commander = commander;
 const weapons = new Weapons(game, scene, right); game.weapons = weapons;
@@ -146,7 +146,7 @@ game.startMatch = (mapId) => {
   const map = MAPS.find((m) => m.id === mapId);
   player.spawn.set(...map.spawn); dummy.spawn.set(...map.dummy);
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
-  clearProjectiles(); teleport(player.spawn); player.damage = 0;
+  clearProjectiles(); teleport(player.spawn); player.damage = 0; player.health = player.maxHealth || 100; player.rings = 0;
   game.inLobby = false;
   const selectedGunMode = ['map', 'all', 'off'].includes(game.settings.guns) ? game.settings.guns : 'map';
   game.settings.guns = selectedGunMode;
@@ -256,7 +256,7 @@ for (let i = 0; i < 3; i++) {
   tornadoFx.add(ring);
 }
 scene.add(tornadoFx); tornadoFx.visible = false;
-const MOMENTUM_WORDS = { surfstrike: ['SURF STRIKE!', 0x4dffd2], gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff], surge: ['TIDE SURGE!', 0x48f0d4], loopstart: ['LOOP IT!', 0x48f0d4], loopexit: ['LOOP COMPLETE!', 0xffd84d], loopjump: ['LOOP LAUNCH!', 0xff4fa3] };
+const MOMENTUM_WORDS = { surfstrike: ['SURF STRIKE!', 0x4dffd2], gate: ['SPEED GATE!', 0x3ff2ff], railjump: ['RAIL LAUNCH!', 0xffe14d], boostpad: [null, 0x3ff2ff], surge: ['TIDE SURGE!', 0x48f0d4], loopstart: ['LOOP IT!', 0x48f0d4], loopexit: ['LOOP COMPLETE!', 0xffd84d], loopjump: ['LOOP LAUNCH!', 0xff4fa3], dashring: ['DASH RING!', 0xffd21f] };
 player.onEvent = (e) => {
   juice.onPlayerEvent(e);
   if (MOMENTUM_WORDS[e]) { const [w, c] = MOMENTUM_WORDS[e]; impact(player.center(new THREE.Vector3()).add(player.vel.clone().setLength(2)), c, w, 0.9); }
