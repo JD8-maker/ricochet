@@ -79,7 +79,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12201000';
+import * as THREE from '../vendor/three.module.min.js?v=12201001';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }
