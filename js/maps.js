@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12191300';
-import * as P from './physics.js?v=12191300';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12191300';
-import { applySky } from './sky.js?v=12191300';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12191300';
+import * as THREE from '../vendor/three.module.min.js?v=12201000';
+import * as P from './physics.js?v=12201000';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201000';
+import { applySky } from './sky.js?v=12201000';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201000';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12191300';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop } from './world.js?v=12201000';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -31,6 +31,7 @@ export const MAPS = [
   { id: 'mall', name: 'MEGAMALL MAYHEM', blurb: 'three floors · open atrium · moving lifts', sky: 'night', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [240, 760], killY: -72 },
   { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
   { id: 'overpass', name: 'NEON OVERPASS', blurb: 'loop routes · wall runs · split-level freeway', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
+  { id: 'lagoon', name: 'LOOPHOLE LAGOON', blurb: 'four loops · boost circuit · checkerboard hills · noon', sky: 'noon', spawn: [0, 0.1, 34], dummy: [0, 0.1, -34], fog: [200, 700], killY: -40 },
   { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
@@ -55,7 +56,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
   makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2 });
   makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2 });
@@ -340,6 +341,8 @@ function buildVolcano(scene) {
   // spawn mesa
   const mesa = column(scene, 0, 130, 16, -40, 6, 0x4a3a3e, { cap: 0x7a6a5a, wallrun: false });
   for (let i = 0; i < 3; i++) makeBody(scene, 'crate', new THREE.Vector3(-5 + i * 1.2, 6.36, 125), 0.7, C.crate, { mass: 6 });
+  boostPad(scene, new THREE.Vector3(0, 6.08, 121), new THREE.Vector3(0, 0, -1), { speed: 34, w: 4, l: 7 });
+  speedGate(scene, new THREE.Vector3(0, 12, 104), new THREE.Vector3(0, 0.2, -1), 3.4);
   sign(scene, 'THE FLOOR IS LAVA (IT YEETS YOU)', new THREE.Vector3(0, 13, 118), '#ffb21a', 1.3);
 
   // the volcano: stacked wall-runnable tiers, lava streaks, a launch tramp in the throat
@@ -424,6 +427,12 @@ function buildIce(scene) {
     for (const s of [-1, 1]) { const e = mesh(GEO.sphere, 0x16121f, { parent: scene, outline: false }); e.scale.setScalar(0.18); e.position.set(x + s * 0.3, 3.6, z - 0.75); }
     const hat = mesh(GEO.cyl, 0x2a2a3a, { parent: scene }); hat.scale.set(1.1, 0.8, 1.1); hat.position.set(x, 4.3, z);
   }
+  // speed kit: a loop on the north lip, an icy rail lap around the rim, gates on the corners
+  makeLoop(scene, new THREE.Vector3(0, 0.1, 37), 6, new THREE.Vector3(1, 0, 0), 0x7ff0ff, { width: 5.2, minSpeed: 20 });
+  boostPad(scene, new THREE.Vector3(-26, 0.08, 37), new THREE.Vector3(1, 0, 0), { speed: 32, w: 4, l: 7 });
+  boostPad(scene, new THREE.Vector3(26, 0.08, -37), new THREE.Vector3(-1, 0, 0), { speed: 32, w: 4, l: 7 });
+  makeRail(scene, [[-40, 2.5, -40], [0, 5, -43], [40, 2.5, -40], [43, 5, 0], [40, 2.5, 40]], 0xbff4ff, { posts: false });
+  for (const [x, z] of [[-38, -38], [38, 38]]) speedGate(scene, new THREE.Vector3(x, 4, z), new THREE.Vector3(-x, 0, z).normalize(), 3);
   sign(scene, 'BLUE = ICE (NO BRAKES)  ·  WHITE = SNOW', new THREE.Vector3(0, 6, -4), '#bff4ff', 1.1);
 
   // floes
@@ -506,6 +515,8 @@ function buildSpace(scene) {
   for (const s of [-1, 1]) {
     slab(scene, new THREE.Vector3(s * 34, -0.5, 0), new THREE.Vector3(30, 0.5, 10), 0x2b4aa8);
     slab(scene, new THREE.Vector3(s * 20, -0.5, 0), new THREE.Vector3(2, 0.5, 2), DARK);
+    boostPad(scene, new THREE.Vector3(s * 30, -0.17, 0), new THREE.Vector3(s, 0, 0), { speed: 34, w: 4, l: 8 });
+    speedGate(scene, new THREE.Vector3(s * 55, 6, 0), new THREE.Vector3(s, 0.3, 0), 3.4);
   }
   const mast = column(scene, 0, 0, 0.6, 0, 26, DARK, { geo: GEO.cyl });
   const beacon = mesh(GEO.sphere, 0xff3a5a, { parent: scene, emissive: 1 }); beacon.scale.setScalar(1.4); beacon.position.set(0, 26.6, 0);
@@ -785,7 +796,11 @@ function buildSpires(scene) {
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) / 8) * Math.PI * 2 + Math.PI / 8;
     island(scene, Math.cos(a) * 52, 9 + (i % 2) * 6, Math.sin(a) * 52, 3, 0xb9a888);
+    speedGate(scene, new THREE.Vector3(Math.cos(a) * 52, 15 + (i % 2) * 6, Math.sin(a) * 52), new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), 2.8);
   }
+  // orbit rail: a full lap above the bridges, ride it to circle the siege and pick a roof
+  makeRail(scene, Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [Math.cos(a) * 34, 11 + Math.sin(a * 2) * 2.5, Math.sin(a) * 34]; }), 0xffd84d, { posts: false });
+  for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) boostPad(scene, new THREE.Vector3(Math.cos(a) * 7, 2.48, Math.sin(a) * 7), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), { speed: 30, w: 2.6, l: 4 });
   bumperChain(scene, [[0, 14, 0], [0, 22, 0]]);
   seaAndClouds(scene, 2000, 260, { sea: 0x1b0f2e, cloud: 0xffa9c6, seaY: -70 });
 }
@@ -892,6 +907,8 @@ function buildCauseway(scene) {
   }
   for (let i = 0; i < 7; i++) makeBody(scene, 'crate', new THREE.Vector3(-8 + i * 2.6, 0.38, 12), 0.7, C.crate, { mass: 6 });
   bumperChain(scene, [[0, 4, 0], [0, 9, 0], [0, 15, 0]]);
+  makeLoop(scene, new THREE.Vector3(0, 0.1, -10), 6, new THREE.Vector3(1, 0, 0), 0xffe14d, { width: 5.2, minSpeed: 20 });
+  boostPad(scene, new THREE.Vector3(-16, 0.08, -10), new THREE.Vector3(1, 0, 0), { speed: 32, w: 4, l: 5 });
   seaAndClouds(scene, 1800, 280, { sea: 0x3a2851, cloud: 0xf3c58f, seaY: -95 });
 }
 
@@ -1151,4 +1168,86 @@ function buildGlasshouse(scene) {
   for (const [x, z, dx, dz] of [[0, -88, 0, 1], [88, 0, -1, 0], [0, 88, 0, -1], [-88, 0, 1, 0]])
     speedGate(scene, new THREE.Vector3(x, 30, z), new THREE.Vector3(dx, 0.1, dz), 3);
   seaAndClouds(scene, 1550, 250, { sea: 0x264d58, cloud: 0xaddbc2, seaY: -64 });
+}
+
+// ------------------------------------------------------------ LOOPHOLE LAGOON
+// A sunny checkerboard plateau wrapped in a one-way boost circuit with a loop on every straight. The middle is
+// a stepped hill with a corkscrew rail that spits you back onto the circuit; corner springs throw you onto sky
+// islands whose rails drop straight back into the next loop. Never stop, never brake.
+function buildLagoon(scene) {
+  const GRASS_A = 0x5fd35a, GRASS_B = 0x3fae46, DIRT = 0xb8743a, ROAD = 0x2f3550;
+  const cols = [0x48f0d4, 0xffd84d, 0xff4fa3, 0x7f8cff];
+  const S = 112, T = 8;                       // plateau size, checker tile
+  slab(scene, new THREE.Vector3(0, -6, 0), new THREE.Vector3(S, 12, S), DIRT);
+  for (let x = -S / 2; x < S / 2; x += T) for (let z = -S / 2; z < S / 2; z += T) {
+    const t = mesh(GEO.box, ((x + z) / T) & 1 ? GRASS_A : GRASS_B, { parent: scene, outline: false });
+    t.scale.set(T, 0.04, T); t.position.set(x + T / 2, 0.01, z + T / 2);
+  }
+  // dirt stripes down the cliff face (reads as layered earth from the air)
+  for (const y of [-3, -7.5]) for (const [sx, sz, w, d] of [[0, S / 2, S + 0.2, 0.2], [0, -S / 2, S + 0.2, 0.2], [S / 2, 0, 0.2, S + 0.2], [-S / 2, 0, 0.2, S + 0.2]]) {
+    const b = mesh(GEO.box, 0x8a4f24, { parent: scene, outline: false }); b.scale.set(w + 0.1, 1.4, d + 0.1); b.position.set(sx, y, sz);
+  }
+
+  // the circuit: clockwise road at 44 m out, a loop centred on each straight, boost pads before and after
+  const R = 44;
+  const sides = [[0, R, -1, 0], [-R, 0, 0, -1], [0, -R, 1, 0], [R, 0, 0, 1]];   // [cx, cz, dirx, dirz]
+  sides.forEach(([cx, cz, dx, dz], i) => {
+    const road = mesh(GEO.box, ROAD, { parent: scene, outline: false });
+    road.scale.set(dx ? 2 * R + 8 : 8, 0.05, dz ? 2 * R + 8 : 8); road.position.set(cx, 0.03, cz);
+    for (let k = -R + 6; k <= R - 6; k += 9) {          // lane dashes
+      const d = mesh(GEO.box, 0xffffff, { parent: scene, outline: false, emissive: 0.3 });
+      d.scale.set(dx ? 3 : 0.25, 0.06, dz ? 3 : 0.25); d.position.set(cx + (dx ? k : 0), 0.05, cz + (dz ? k : 0));
+    }
+    const dir = new THREE.Vector3(dx, 0, dz);
+    makeLoop(scene, new THREE.Vector3(cx, 0.1, cz), 6.4, dir, cols[i], { width: 5.6, minSpeed: 20 });
+    boostPad(scene, new THREE.Vector3(cx - dx * 25, 0.08, cz - dz * 25), dir, { speed: 33, w: 5, l: 8 });
+    boostPad(scene, new THREE.Vector3(cx + dx * 26, 0.08, cz + dz * 26), dir, { speed: 31, w: 5, l: 6 });
+  });
+  // corner springs: launch onto a floating island, rail back down into the next straight
+  const corners = [[-R, R], [-R, -R], [R, -R], [R, R]];
+  corners.forEach(([x, z], i) => {
+    const out = new THREE.Vector3(x, 0, z).normalize();
+    const isle = island(scene, x * 1.45, 16, z * 1.45, 7, cols[(i + 1) % 4]);
+    launchPad(scene, new THREE.Vector3(x * 0.86, 0, z * 0.86), isle.top.clone().addScaledVector(out, -2), 7);
+    const [nx, nz, ndx, ndz] = sides[(i + 1) % 4];
+    const landing = new THREE.Vector3(nx - ndx * 34, 1.6, nz - ndz * 34);
+    makeRail(scene, [isle.top.clone().add(new THREE.Vector3(0, 1.4, 0)), isle.top.clone().lerp(landing, 0.5).add(new THREE.Vector3(0, 4, 0)), landing], cols[(i + 1) % 4], { posts: false });
+    speedGate(scene, new THREE.Vector3(x * 1.2, 10, z * 1.2), out, 3);
+    // palm tree on every island
+    const trunk = mesh(GEO.cyl, 0x9a6a3a, { parent: scene }); trunk.scale.set(0.6, 6, 0.6); trunk.position.set(isle.x, 19, isle.z);
+    for (let k = 0; k < 5; k++) {
+      const leaf = mesh(GEO.box, 0x2fbf4f, { parent: scene }); leaf.scale.set(0.5, 0.15, 3.4);
+      leaf.position.set(isle.x, 22, isle.z); leaf.rotation.set(0.35, k / 5 * Math.PI * 2, 0); leaf.translateZ(1.6);
+    }
+  });
+
+  // centre hill: three stacked wall-runnable tiers, spring on top, corkscrew rail spiralling down and out
+  [[14, 3], [9.5, 6.5], [5.5, 10]].forEach(([r, h], i) => column(scene, 0, 0, r, 0, h, i % 2 ? GRASS_B : DIRT, { geo: GEO.hex, cap: GRASS_A, emissive: 0.05 }));
+  makeTrampoline(scene, scene, new THREE.Vector3(0, 10, 0), 0xffd84d, { launchSpeed: 26 });
+  const spiral = [];
+  for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 3.5, r = 8 + k * 0.75; spiral.push([Math.cos(a) * r, 12 - k * 0.42, Math.sin(a) * r]); }
+  makeRail(scene, spiral, 0xff4fa3, { posts: false });
+  for (let i = 0; i < 4; i++) {        // spokes: boost pads off the hill aimed at the circuit
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    boostPad(scene, new THREE.Vector3(Math.cos(a) * 18, 0.08, Math.sin(a) * 18), new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), { speed: 30, w: 3.4, l: 5 });
+  }
+  // wall-run fins between the hill and the road, and a few palms for scale
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, x = Math.cos(a) * 28, z = Math.sin(a) * 28;
+    const tang = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+    const h = new THREE.Vector3(Math.abs(tang.x) * 5 + 0.5, 0, Math.abs(tang.z) * 5 + 0.5);
+    wallrunWall(scene, new THREE.Vector3(x - h.x, 0, z - h.z), new THREE.Vector3(x + h.x, 5, z + h.z), cols[i]);
+  }
+  for (const [x, z] of [[-30, 14], [30, -14], [14, 30], [-14, -30], [52, 52], [-52, -52]]) {
+    const trunk = mesh(GEO.cyl, 0x9a6a3a, { parent: scene }); trunk.scale.set(0.7, 7, 0.7); trunk.position.set(x, 3.5, z);
+    P.addCyl(x, z, 0.5, 0, 7);
+    for (let k = 0; k < 6; k++) {
+      const leaf = mesh(GEO.box, 0x2fbf4f, { parent: scene }); leaf.scale.set(0.6, 0.15, 4);
+      leaf.position.set(x, 7, z); leaf.rotation.set(0.35, k / 6 * Math.PI * 2, 0); leaf.translateZ(1.9);
+    }
+  }
+  bumperChain(scene, [[0, 16, 0], [0, 22, 0]]);
+  for (let i = 0; i < 5; i++) makeBody(scene, 'crate', new THREE.Vector3(-6 + i * 3, 0.4, 20), 0.75, C.crate, { mass: 6 });
+  sign(scene, 'LOOPHOLE LAGOON · NEVER HIT THE BRAKES', new THREE.Vector3(0, 9, 36), '#fff6c2', 1.2);
+  seaAndClouds(scene, 1400, 200, { sea: 0x2a9fe0, cloud: 0xffffff, seaY: -40 });
 }

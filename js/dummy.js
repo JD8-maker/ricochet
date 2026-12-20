@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12191300';
-import * as P from './physics.js?v=12191300';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12191300';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12191300';
-import { makeHittable, ringOut } from './combat.js?v=12191300';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, active as projectiles } from './projectiles.js?v=12191300';
-import { GUN_VORTEX } from './weapons.js?v=12191300';
-import { impact } from './fx.js?v=12191300';
-import { play } from './sfx.js?v=12191300';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12191300';
+import * as THREE from '../vendor/three.module.min.js?v=12201000';
+import * as P from './physics.js?v=12201000';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12201000';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12201000';
+import { makeHittable, ringOut } from './combat.js?v=12201000';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, active as projectiles } from './projectiles.js?v=12201000';
+import { GUN_VORTEX } from './weapons.js?v=12201000';
+import { impact } from './fx.js?v=12201000';
+import { play } from './sfx.js?v=12201000';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12201000';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
