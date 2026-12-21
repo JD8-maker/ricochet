@@ -5,7 +5,7 @@ import re, pathlib, time, sys
 root = pathlib.Path(__file__).resolve().parent.parent
 build = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%m%d%H%M')
 pat = re.compile(r"""((?:from|import)\s*\(?\s*['"])(\.{1,2}/[^'"?]+\.js)(?:\?v=[^'"]*)?(['"])""")
-for f in [root / 'index.html', *sorted((root / 'js').glob('*.js'))]:
+for f in [root / 'index.html', *sorted((root / 'js').glob('*.js')), *sorted((root / 'vendor' / 'addons').glob('*.js'))]:
     s = f.read_text()
     q = '' if build == 'strip' else f'?v={build}'  # 'strip' = plain paths for local testing
     s2 = pat.sub(lambda m: f"{m.group(1)}{m.group(2)}{q}{m.group(3)}", s)

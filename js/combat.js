@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import { impact } from './fx.js?v=12201200';
-import { play } from './sfx.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import { impact } from './fx.js?v=12210100';
+import { play } from './sfx.js?v=12210100';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
@@ -47,6 +47,15 @@ export function applyHit(f, h) {
     kbScale > 0 ? Math.min(1.6, Math.max(0.6, kb / 12)) : 0.55);
   if (f.onHit) f.onHit(h, kb);
   for (const fn of hitHooks) fn(f, h, kb);
+}
+
+/** STUN: freeze a fighter in place (no launch) so close-up follow-ups land. Bosses shrug it off. */
+export function stun(f, secs = 1, now = globalThis.RICOCHET?.now ?? 0) {   // game clock (CPUs compare stunT to it)
+  if (!f || f.isBoss) return;
+  f.stunT = Math.max(f.stunT || 0, now + secs); f.windup = 0;
+  if (f.vel) { f.vel.x = 0; f.vel.z = 0; f.vel.y = Math.min(Math.max(f.vel.y, 1.5), 3); }
+  const p = f.feet ? f.feet().clone() : null;
+  if (p) impact(p.setY(p.y + (f.height || 1.6) + 0.3), 0xfff06b, 'STUNNED!', 0.8);
 }
 
 export function ringOut(f) { f.ringOuts++; f.damage = 0; f.health = f.maxHealth || 100; }

@@ -2,12 +2,12 @@
 //   - each ring: +6 boost and a chime that climbs in pitch while you chain them
 //   - carrying ANY rings cuts incoming damage by 30% (combat.js) — but a hit SPILLS up to 12 of them
 //   - CPUs spill rings too when you hit them, so aggression pays you in boost
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import * as P from './physics.js?v=12201200';
-import { pads, rails, railPoint, gates } from './world.js?v=12201200';
-import { hitHooks } from './combat.js?v=12201200';
-import { play } from './sfx.js?v=12201200';
-import { impact } from './fx.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import * as P from './physics.js?v=12210100';
+import { pads, rails, railPoint, gates } from './world.js?v=12210100';
+import { hitHooks } from './combat.js?v=12210100';
+import { play } from './sfx.js?v=12210100';
+import { impact } from './fx.js?v=12210100';
 
 const MAX = 360, SPILL_LIFE = 5;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Vector3();
@@ -96,6 +96,7 @@ export class Rings {
     }
     if (got) {
       pl.rings = (pl.rings || 0) + got; pl.boost = Math.min(100, pl.boost + 6 * got);
+      pl.health = Math.min(pl.maxHealth || 100, (pl.health ?? 100) + 2 * got);   // RINGS HEAL: +2 HP each
       this.chain += got; this.chainT = now + 0.9;
       play('ring', null, 0.7);
       if (this.chain % 10 === 0 || (this.chain >= 10 && got > 1 && this.chain % 10 < got))

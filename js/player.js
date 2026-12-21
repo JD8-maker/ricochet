@@ -1,8 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import * as P from './physics.js?v=12201200';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12201200';
-import { CHARS } from './characters.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import * as P from './physics.js?v=12210100';
+import { stun } from './combat.js?v=12210100';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12210100';
+import { CHARS } from './characters.js?v=12210100';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -11,7 +12,7 @@ export const T = {
   boostDelay: 0.16, boostDrain: 45, boostRegenDelay: 0.5, airJumpMul: 0.92,
   glideFall: 2.2, glideSpeed: 13, glideDive: 12, glideTurn: 1.8, flipPop: 5, maxFlips: 2,
   slideMin: 6, slideBoost: 2.5, slideFriction: 2.5, slideMaxTime: 1.2, slideJumpBonus: 1.5,
-  wallMin: 5.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 3.2, wallMaxTime: 3.2, wallCooldown: 0.35,
+  wallMin: 3.5, wallFloor: 9.5, wallGravity: 4, wallMaxSlip: 3, wallLift: 3.2, wallMaxTime: 3.2, wallCooldown: 0.35,
   wallJumpOut: 7, wallJumpUp: 8, maxWallJumps: 3,
   homingSpeed: 24, homingMaxTime: 1.2, anchorMax: 22, anchorFling: 1.15, radius: 0.3,
   // grind rails: catch radius, minimum + max grind speed, the rail's own push, jump-off bonus
@@ -24,6 +25,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 const _zeroV = new THREE.Vector3();
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
+// Tagged wall-run walls, plus any tall solid box/pillar (no props, pads, bullets or floors).
+function wallable(col) {
+  const t = col.tags; if (t.wallrun) return true;
+  if (t.trampoline || t.projectile || t.body || t.rideable || t.lava || t.boostpad) return false;
+  if (col.kind === 'box') return col.max.y - col.min.y > 2.2;
+  if (col.kind === 'cyl') return col.y1 - col.y0 > 2.2 && col.r < 30;
+  return false;
+}
 export class Player {
   constructor(spawn) {
     this.spawn = spawn.clone();
@@ -76,6 +85,15 @@ export class Player {
 
     this.roomscale(head);
     const wish = this.wishDir(f.move, head);
+    // MANTLE: climbing / hanging on something and you hit JUMP -> let go and vault up and over the ledge
+    if (this.state === 'anchor' && f.jump.pressed) {
+      const fwd = wish.lengthSq() > 0.01 ? v2.copy(wish).setY(0).normalize() : this.headFlat(v2);
+      if (this.onMantle) this.onMantle();
+      this.anchorCount = 0; this.state = 'air'; this.t.grounded = -99; this.jumped = true;
+      this.vel.set(fwd.x * 5, 10.5 * Math.sqrt(ENV.grav), fwd.z * 5);
+      this.refill(); f.jump.pressed = false;
+      this.onEvent('mantle');
+    }
     const tornado = f.slide.pressed && f.dash.held && this.boost >= 28 && now >= this.t.tornadoReady &&
       !this.inHitstun && ['ground', 'slide', 'air', 'wall'].includes(this.state);
 
@@ -311,7 +329,7 @@ export class Player {
     this.wallRunTime += dt;
     const c = this.center(v3);
     const probe = v4.copy(c).addScaledVector(this.wallNormal, -0.35);
-    const hit = P.overlapSphere(probe, 0.27, (col) => col.tags.wallrun);
+    const hit = P.overlapSphere(probe, 0.36, wallable);
     if (!hit) { this.endWall(); return; }
     this.wallNormal.copy(hit.n).setY(0).normalize();
     const along = v1.copy(this.vel).projectOnPlane(this.wallNormal); along.y = 0;
@@ -459,20 +477,25 @@ export class Player {
     const side = v2.set(vh.z, 0, -vh.x).normalize();
     const c = this.center(v3);
     for (const s of [-1, 1]) {
-      const p = v4.copy(c).addScaledVector(side, s * 0.45);
-      const hit = P.overlapSphere(p, 0.27, (col) => col.tags.wallrun);
+      const p = v4.copy(c).addScaledVector(side, s * 0.5);
+      const hit = P.overlapSphere(p, 0.4, wallable);
       if (hit && Math.abs(hit.n.y) < 0.3) { this.wallContactNormal.copy(hit.n); this.wallContactCol = hit.col; this.t.wallContact = this.now; return; }
     }
   }
 
   tryStartWallRun() {
-    if (this.state !== 'air' || !this.wallContactCol || !this.wallContactCol.tags.wallrun) return;
-    if (this.now - this.t.wallContact > 0.1) return;
+    if (this.state !== 'air' || !this.wallContactCol || !wallable(this.wallContactCol)) return;
+    if (this.now - this.t.wallContact > 0.25) return;
     if (this.now < this.t.wallCooldownUntil && this.wallContactCol === this.lastWallCol) return;
-    if (this.vel.y < -10) return;
+    if (this.vel.y < -16) return;
     const n = this.wallContactNormal;
     const along = v1.set(this.vel.x, 0, this.vel.z).projectOnPlane(n); along.y = 0;
-    if (along.length() < T.wallMin) return;
+    if (along.length() < T.wallMin) {
+      // ran nearly head-on into the wall: still catch it, peeling off along the side you were leaning toward
+      const flat = Math.hypot(this.vel.x, this.vel.z); if (flat < 3) return;
+      const t = v2.set(-n.z, 0, n.x); if (t.dot(this.headFlat(v4)) < 0) t.negate();
+      along.copy(t).multiplyScalar(Math.max(flat, T.wallMin));
+    }
     this.state = 'wall'; this.wallNormal.copy(n); this.wallRunTime = 0; this.lastWallCol = this.wallContactCol;
     const spd = Math.max(along.length(), T.wallFloor * this.statMul);
     this.vel.copy(along.normalize().multiplyScalar(spd)).setY(Math.max(this.vel.y * 0.3, T.wallLift));
@@ -617,8 +640,10 @@ export class Player {
     const inSpeed = this.vel.length();
     if (t.kind === 'trampoline') { trampolineLaunch(t.ref, this.vel, true, this.vel); this.onEvent('trampoline'); return; }
     if (t.kind === 'opponent') {
-      t.ref.hit({ damage: 7, base: 6, growth: 9, dir: this.vel.clone().normalize().add(new THREE.Vector3(0, 0.4, 0)), point: t.point(new THREE.Vector3()), source: this });
-      this.vel.copy(flat).multiplyScalar(-3).setY(t.bounceUp);
+      // homing hits STUN instead of launching: they hang right in front of you for a close-up follow-up
+      t.ref.hit({ damage: 7, base: 0, growth: 0, knockbackScale: 0, dir: this.vel.clone().normalize(), point: t.point(new THREE.Vector3()), source: this });
+      stun(t.ref, 1.1, this.now);
+      this.vel.copy(flat).multiplyScalar(-1.5).setY(Math.min(t.bounceUp, 6));
       this.onEvent('hominghit'); return;
     }
     if (t.kind === 'projectile') {

@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import { GEO, mesh } from './gfx.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import { GEO, mesh } from './gfx.js?v=12210100';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -47,6 +47,50 @@ export const CHARS = [
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
+// ---- MARCUS GLB: the user's model. Loaded once and cloned per figure. The lips are scaled down to a
+// normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
+let marcusPromise = null;
+function loadMarcus() {
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12210100').then(({ GLTFLoader }) => new Promise((res, rej) =>
+    new GLTFLoader().load('assets/marcus.glb', (gltf) => {
+      const m = gltf.scene;
+      m.updateMatrixWorld(true);
+      // a normal-sized mouth on the lower front of the head (all maths in the Face node's local space)
+      const head = m.getObjectByName('Head');
+      if (head) {
+        const toLocal = (obj) => { const b = new THREE.Box3().setFromObject(obj); return new THREE.Box3(head.parent.worldToLocal(b.min.clone()), head.parent.worldToLocal(b.max.clone())); };
+        const hb = toLocal(head), hc = hb.getCenter(new THREE.Vector3()), hs = hb.getSize(new THREE.Vector3());
+        const front = Math.max(hb.min.z, hb.max.z);
+        [['UpperLip', 0.03], ['LowerLip', -0.05]].forEach(([name, dy]) => {
+          const lip = m.getObjectByName(name); if (!lip) return;
+          const k = 0.22, lc = toLocal(lip).getCenter(new THREE.Vector3());
+          lip.scale.multiplyScalar(k);
+          const want = new THREE.Vector3(hc.x, hc.y - hs.y * (0.22 - dy), front - hs.z * 0.08);
+          lip.position.add(want.sub(lc.multiplyScalar(k)));   // lip centre after scaling lands on the mouth point
+        });
+      }
+      const peace = m.getObjectByName('PeaceHand'); if (peace) peace.visible = false;   // the animated mitts are his hands in-game
+      // normalise: 1.5 m tall, feet at y=0, facing -Z like every other figure
+      const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3());
+      const holder = new THREE.Group(), s = 1.5 / size.y; m.scale.multiplyScalar(s);
+      const b2 = new THREE.Box3().setFromObject(m), ctr = b2.getCenter(new THREE.Vector3());
+      m.position.x -= ctr.x; m.position.z -= ctr.z; m.position.y -= b2.min.y;
+      m.rotation.y = Math.PI; holder.add(m);
+      holder.traverse((o) => { o.raycast = () => {}; });
+      res(holder);
+    }, undefined, rej))).catch((e) => { console.warn('Marcus model failed, using procedural', e); return null; });
+  return marcusPromise;
+}
+function attachMarcusModel(g) {
+  loadMarcus().then((model) => {
+    if (!model) return;
+    for (const part of g.userData.marcusProcedural || []) part.visible = false;
+    for (const j of g.userData.animRig?.legs || []) j.visible = true;
+    const clone = model.clone(true); clone.position.y = 0.12; g.add(clone);
+    g.userData.marcusModel = clone;
+  });
+}
+
 export function buildFigure(c) {
   const k = c.colors, g = new THREE.Group();
   const add = (geo, color, sx, sy, sz, x, y, z, rx = 0, ry = 0, rz = 0, emissive = 0, outline = true) => {
@@ -393,6 +437,7 @@ export function buildFigure(c) {
         add(GEO.box, k.extra, 0.2, 0.03, 0.05, side * 0.15, 0.12, -0.17, 0, 0, 0, 0.3, false);
         add(GEO.capsule, k.body, 0.1, 0.16, 0.1, side * 0.13, 0.22, 0);                  // stubby legs
       }
+      const firstBodyPart = g.children.length;
       add(GEO.sphere, k.body, 0.76, 0.72, 0.6, 0, 0.7, 0);                              // BIG bean body
       add(GEO.sphere, 0x6e3a58, 0.6, 0.44, 0.5, 0, 0.74, -0.06);                          // front shade
       add(GEO.box, k.extra, 0.5, 0.05, 0.02, 0, 0.8, -0.3, 0, 0, 0, 0.35, false);          // chest stripe
@@ -418,6 +463,9 @@ export function buildFigure(c) {
       add(GEO.sphere, skin, 0.05, 0.05, 0.05, 0, 1.2, -0.22);                              // nose
       add(GEO.sphere, 0x4a1d29, 0.12, 0.04, 0.02, 0, 1.12, -0.2, 0, 0, 0, 0, false);       // grin
       add(GEO.box, 0xffffff, 0.09, 0.018, 0.01, 0, 1.13, -0.215, 0, 0, 0, 0, false);
+      // the user's own Marcus model (assets/marcus.glb) swaps in for the procedural bean + head once it loads
+      g.userData.marcusProcedural = g.children.slice(firstBodyPart).filter((m) => Math.abs(m.position.x) < 0.3);
+      attachMarcusModel(g);
       break;
     }
   }

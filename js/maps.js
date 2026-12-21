@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import * as P from './physics.js?v=12201200';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12201200';
-import { applySky } from './sky.js?v=12201200';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import * as P from './physics.js?v=12210100';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12210100';
+import { applySky } from './sky.js?v=12210100';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12210100';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12201200';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12210100';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -61,8 +61,8 @@ export function loadMap(id, scene) {
   P.beginMap(map.id);
   ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
-  makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2 });
-  makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.0, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2 });
+  makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2, floating: true });   // hovers at hand height: easy to grab
+  makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2, floating: true });
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();

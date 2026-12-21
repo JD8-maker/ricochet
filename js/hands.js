@@ -2,14 +2,14 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import * as P from './physics.js?v=12201200';
-import { mesh } from './gfx.js?v=12201200';
-import { active as projectiles, pushback } from './projectiles.js?v=12201200';
-import { bodies } from './world.js?v=12201200';
-import { fighters } from './combat.js?v=12201200';
-import { impact } from './fx.js?v=12201200';
-import { play } from './sfx.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import * as P from './physics.js?v=12210100';
+import { mesh } from './gfx.js?v=12210100';
+import { active as projectiles, pushback } from './projectiles.js?v=12210100';
+import { bodies } from './world.js?v=12210100';
+import { fighters } from './combat.js?v=12210100';
+import { impact } from './fx.js?v=12210100';
+import { play } from './sfx.js?v=12210100';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -234,6 +234,13 @@ export class Hand {
       if (b.heldBy && b.heldBy !== this && !b.anchor) { /* steal from other hand allowed */ }
       const tmp = { n: new THREE.Vector3(), depth: 0 };
       if (P.sphereContact(b.col, hp, 0.15, tmp) && 0.15 - tmp.depth < bestD) { best = b; bestD = 0.15 - tmp.depth; }
+    }
+    if (!best) {   // forgiving reach: anything small within ~0.55 m of the hand (swords especially) still counts
+      for (const b of bodies) {
+        if (b.anchor || b.mass > 25) continue;
+        const d = b.pos.distanceTo(hp) - (b.kind === 'sword' ? 0.35 : b.radius);
+        if (d < 0.55 && d < bestD) { best = b; bestD = d; }
+      }
     }
     if (!best) return this.tryClimb(hp);
     this.grab(best);

@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12201200';
-import * as P from './physics.js?v=12201200';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12201200';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12201200';
-import { makeHittable, ringOut } from './combat.js?v=12201200';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12201200';
-import { GUN_VORTEX } from './weapons.js?v=12201200';
-import { impact } from './fx.js?v=12201200';
-import { play } from './sfx.js?v=12201200';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12201200';
+import * as THREE from '../vendor/three.module.min.js?v=12210100';
+import * as P from './physics.js?v=12210100';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12210100';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12210100';
+import { makeHittable, ringOut } from './combat.js?v=12210100';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12210100';
+import { GUN_VORTEX } from './weapons.js?v=12210100';
+import { impact } from './fx.js?v=12210100';
+import { play } from './sfx.js?v=12210100';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12210100';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -267,8 +267,10 @@ export class Dummy {
       }
     }
     if (pos.y < ENV.killY) {
-      ringOut(this); pos.copy(this.spawn); this.vel.set(0, 0, 0); if (cpu) this.jumpsLeft = this.char.jumps;
-      impact(pos.clone().setY(pos.y + 1), 0x33ffff, 'RING OUT!', 1.5); play('ringout', pos);
+      const hpMode = globalThis.RICOCHET?.modes?.usesHealth;
+      if (hpMode) this.health = Math.max(0, this.health - 35); else ringOut(this);   // health modes: falling costs HP, not a stock
+      pos.copy(this.spawn); this.vel.set(0, 0, 0); if (cpu) this.jumpsLeft = this.char.jumps;
+      impact(pos.clone().setY(pos.y + 1), hpMode ? 0xffa53a : 0x33ffff, hpMode ? 'FELL! -35' : 'RING OUT!', 1.5); play('ringout', pos);
     }
     // face the player
     const tp = this.target.pos;
