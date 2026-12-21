@@ -10,14 +10,14 @@
 //   Y explode early: detonate where it is
 //   VR uses A/B/X/Y; desktop uses 1-4.
 // Moving the right stick left/right still selects which bullet to control.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12210100';
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { active as projectiles, spawn } from './projectiles.js?v=12210100';
-import { fighters } from './combat.js?v=12210100';
-import { GEO, mesh, hex } from './gfx.js?v=12210100';
-import { impact } from './fx.js?v=12210100';
-import { play } from './sfx.js?v=12210100';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { active as projectiles, spawn } from './projectiles.js?v=12210200';
+import { fighters } from './combat.js?v=12210200';
+import { GEO, mesh, hex } from './gfx.js?v=12210200';
+import { impact } from './fx.js?v=12210200';
+import { play } from './sfx.js?v=12210200';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -37,6 +37,9 @@ export const OPTIONS = [
 // panel geometry (metres at arm's length; scaled up when the bullet is far away)
 const PW = 0.34, ROW = 0.052, HEAD = 0.07, PH = HEAD + ROW * OPTIONS.length + 0.02;
 const CW = 512, CH = Math.round(CW * PH / PW);
+
+/** TRAJECTORY budget: heavy rounds (orbs, rockets, bombs, vortexes) 1 use, medium 2, light 3. */
+export function trajLimit(p) { const m = p.cfg.mass; return p.cfg.explode || p.cfg.vortex || p.cfg.fuse || m === 'heavy' ? 1 : m === 'medium' ? 2 : 3; }
 
 export class Commander {
   constructor(game, scene) {
@@ -91,7 +94,8 @@ export class Commander {
     // header: which bullet you stopped
     x.fillStyle = hex(m.p.cfg.color); x.beginPath(); x.arc(44, HEAD * s / 2 + 6, 16, 0, Math.PI * 2); x.fill();
     x.fillStyle = '#ffffff'; x.font = 'italic 900 34px \"Arial Black\", Impact, sans-serif'; x.textBaseline = 'middle';
-    x.fillText(m.p.cfg.name.toUpperCase(), 74, HEAD * s / 2 - 7, CW - 170);
+    const left = trajLimit(m.p) - (m.p.trajUses || 0);
+    x.fillText(m.p.cfg.name.toUpperCase() + '  ·  ' + left + ' USE' + (left === 1 ? '' : 'S') + ' LEFT', 74, HEAD * s / 2 - 7, CW - 170);
     x.textAlign = 'right'; x.font = 'italic 900 22px \"Arial Black\", Impact, sans-serif'; x.fillStyle = '#ffffff';
     x.fillText(m.list.length > 1 ? `◀ ${m.idx + 1}/${m.list.length} ▶` : '1/1', CW - 28, HEAD * s / 2 - 7);
     x.textAlign = 'left'; x.font = '700 13px system-ui, sans-serif'; x.fillStyle = 'rgba(255,255,255,0.72)';
@@ -183,7 +187,7 @@ export class Commander {
     if (p.tagHand !== hand) p.tag(hand, g.player, g.now);   // take control of it
     const o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
     const opt = OPTIONS.find((x) => x.id === id) || OPTIONS[0];
-    p.trajectoryAction = opt.id;
+    p.trajectoryAction = opt.id; p.trajUses = (p.trajUses || 0) + 1;   // each bullet can only be redirected 1-3 times
     const say = (txt, s = 0.6) => impact(p.pos, opt.color, txt, s);
     if (id === 'return') {
       // Prefer the original opponent, then fall back to the nearest live enemy.
@@ -238,7 +242,7 @@ export class Commander {
   }
 
   // ---------------------------------------------------------------- tagging
-  canTag(p) { return p.state === 'flying' && !p.tagHand && !p.ridden && !p.holder; }
+  canTag(p) { return p.state === 'flying' && !p.tagHand && !p.ridden && !p.holder && (p.trajUses || 0) < trajLimit(p); }
   tryTag(hand) {
     if (hand.in.grip.held || hand.in.trigger.held || hand.vel.length() > 2.2) return false;
     const hp = hand.worldPos(_a);

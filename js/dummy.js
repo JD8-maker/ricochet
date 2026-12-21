@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12210100';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12210100';
-import { makeHittable, ringOut } from './combat.js?v=12210100';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12210100';
-import { GUN_VORTEX } from './weapons.js?v=12210100';
-import { impact } from './fx.js?v=12210100';
-import { play } from './sfx.js?v=12210100';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12210200';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12210200';
+import { makeHittable, ringOut } from './combat.js?v=12210200';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12210200';
+import { GUN_VORTEX } from './weapons.js?v=12210200';
+import { impact } from './fx.js?v=12210200';
+import { play } from './sfx.js?v=12210200';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12210200';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -22,7 +22,7 @@ export const CPU_ORDER = ['easy', 'hard', 'brutal'];
 export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
   grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
-  clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM,
+  clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM, railmaker: SNIPE, portal: BOLT,
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
   const cfg = p.cfg;
@@ -74,14 +74,20 @@ export class Dummy {
   // CPU opponent: a real fighter with a random character's body, jumps, speed and weight
   becomeCPU(character = null) {
     const pool = CHARS.filter((c) => c.id !== (this.target.char && this.target.char.id));
-    this.char = character || pool[Math.floor(Math.random() * pool.length)];
+    const cached = this.figCache && Object.keys(this.figCache).filter((id) => pool.some((c) => c.id === id));
+    this.char = character || (cached && cached.length && Math.random() < 0.75 ? CHARS.find((c) => c.id === cached[Math.floor(Math.random() * cached.length)]) : pool[Math.floor(Math.random() * pool.length)]);
+    if (!this.char || !this.char.id) this.char = pool[Math.floor(Math.random() * pool.length)] || CHARS[0];
     if (this.fig) this.root.remove(this.fig);
-    this.fig = buildFigure(this.char); this.fig.scale.setScalar(1.05); this.root.add(this.fig);
+    this.figCache = this.figCache || {};                    // reuse built figures: rebuilding 30 of them at match start hitched
+    this.fig = this.figCache[this.char.id] || (this.figCache[this.char.id] = buildFigure(this.char));
+    this.fig.scale.setScalar(1.05); this.root.add(this.fig);
     this.vis.visible = false;
     this.weight = this.char.weight; this.jumpsLeft = this.char.jumps; this.nextPunch = 0; this.windup = 0;
     this.lastGround = this.spawn.clone(); this.edgeT = 0; this.edgeAhead = false; this.voidBelow = false;
-    impact(this.root.position.clone().setY(this.root.position.y + 2), 0xff5fa8, 'CPU: ' + this.char.name, 1.2);
+    if (!globalThis.RICOCHET?.modes?.isArena) impact(this.root.position.clone().setY(this.root.position.y + 2), 0xff5fa8, 'CPU: ' + this.char.name, 1.2);
   }
+  /** Lobby pre-warm: build one random fighter figure ahead of time (off-screen, nothing shown). */
+  prewarm() { const c = CHARS[Math.floor(Math.random() * CHARS.length)]; this.figCache = this.figCache || {}; if (!this.figCache[c.id]) this.figCache[c.id] = buildFigure(c); }
   becomeDummy() {
     if (this.fig) { this.root.remove(this.fig); this.fig = null; }
     this.vis.visible = true; this.weight = 1; this.char = null;

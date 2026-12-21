@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { GEO, mesh } from './gfx.js?v=12210100';
-import { impact } from './fx.js?v=12210100';
-import { play } from './sfx.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { GEO, mesh } from './gfx.js?v=12210200';
+import { impact } from './fx.js?v=12210200';
+import { play } from './sfx.js?v=12210200';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -370,7 +370,7 @@ export function makeRail(scene, ctrl, color = RAIL_COLORS[rails.length % RAIL_CO
     const p = pts[i]; const post = mesh(GEO.box, 0x2a2140, { parent: scene, outline: false });
     post.scale.set(0.12, 1.4, 0.12); post.position.set(p.x, p.y - 0.75, p.z);
   }
-  const r = { pts, cum, len: cum[cum.length - 1], min, max, color };
+  const r = { pts, cum, len: cum[cum.length - 1], min, max, color, mesh: tube };
   rails.push(r);
   return r;
 }

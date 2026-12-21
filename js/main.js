@@ -1,35 +1,35 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12210100';
-import { Events } from './events.js?v=12210100';
-import { Juice } from './juice.js?v=12210100';
-import { updateBlocks } from './blocks.js?v=12210100';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12210100';
-import { Rings } from './rings.js?v=12210100';
-import { Lobby } from './lobby.js?v=12210100';
-import { Player } from './player.js?v=12210100';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12210100';
-import { Hand } from './hands.js?v=12210100';
-import { Tricks } from './tricks.js?v=12210100';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12210100';
-import { Frontiers } from './frontiers.js?v=12210100';
-import { Commander } from './command.js?v=12210100';
-import { Pause } from './pause.js?v=12210100';
-import { CHARS } from './characters.js?v=12210100';
-import { updateSky } from './sky.js?v=12210100';
-import { ArmShot } from './armshot.js?v=12210100';
-import { drawLogo } from './logo.js?v=12210100';
-import { Music } from './music.js?v=12210100';
-import { Modes, GAME_MODES } from './modes.js?v=12210100';
-import { Weapons } from './weapons.js?v=12210100';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12210100';
-import { Dummy, MODES } from './dummy.js?v=12210100';
-import { Body } from './body.js?v=12210100';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12210100';
-import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12210100';
-import { initFx, updateFx, impact } from './fx.js?v=12210100';
-import { initAudio, play } from './sfx.js?v=12210100';
-import { GEO, mesh, setColor } from './gfx.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12210200';
+import { Events } from './events.js?v=12210200';
+import { Juice } from './juice.js?v=12210200';
+import { updateBlocks } from './blocks.js?v=12210200';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12210200';
+import { Rings } from './rings.js?v=12210200';
+import { Lobby } from './lobby.js?v=12210200';
+import { Player } from './player.js?v=12210200';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12210200';
+import { Hand } from './hands.js?v=12210200';
+import { Tricks } from './tricks.js?v=12210200';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12210200';
+import { Frontiers } from './frontiers.js?v=12210200';
+import { Commander } from './command.js?v=12210200';
+import { Pause } from './pause.js?v=12210200';
+import { CHARS } from './characters.js?v=12210200';
+import { updateSky } from './sky.js?v=12210200';
+import { ArmShot } from './armshot.js?v=12210200';
+import { drawLogo } from './logo.js?v=12210200';
+import { Music } from './music.js?v=12210200';
+import { Modes, GAME_MODES } from './modes.js?v=12210200';
+import { Weapons } from './weapons.js?v=12210200';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12210200';
+import { Dummy, MODES } from './dummy.js?v=12210200';
+import { Body } from './body.js?v=12210200';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12210200';
+import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12210200';
+import { initFx, updateFx, impact } from './fx.js?v=12210200';
+import { initAudio, play } from './sfx.js?v=12210200';
+import { GEO, mesh, setColor } from './gfx.js?v=12210200';
 
 const SNAP_DEG = 45;
 const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
@@ -142,7 +142,7 @@ const lobby = new Lobby(game, scene); game.lobby = lobby;
 const modes = new Modes(game, scene, camera); game.modes = modes;
 const events = new Events(game, modes); game.events = events;
 function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
-function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); if (game.frontiers) game.frontiers.clear(); }
+function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); if (game.frontiers) game.frontiers.clear(); if (game.weapons) game.weapons.clearGadgets(); }
 function enterLobby() {
   modes.stop(); events.reset(); music.play('menu');
   game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
@@ -165,6 +165,7 @@ game.startMatch = (mapId) => {
   weapons.setLoadout(gunMode, game.now || 0);
   leftWeapons.setLoadout(gunMode, game.now || 0);
   modes.start(game.settings.mode || 'shootout', mapId); music.play(mapId);
+  if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {});   // warm shaders without a stall
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
 };
@@ -479,7 +480,7 @@ function loop() {
   // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
   if (!commander.menu && !player.arenaOut) {
     player.simulate(frame, camera, dt, now);
-    tickCyloop(player, now); frontiers.tick(dt, now);
+    tickCyloop(player, now); frontiers.tick(dt, now); weapons.tickWorldGadgets(now, projectiles);
     if (!game.inLobby) tickPerfectDodge(player, projectiles, now, game);
   }
   if (!commander.menu) { tricks.tick(dt, camera); updateFlip(dt); }
@@ -494,6 +495,8 @@ function loop() {
     for (const mat of tornadoMats) mat.opacity = fade;
   }
   if (game.inLobby) lobby.tick(lobbyRays(vr), now);
+  // idle in the lobby: quietly pre-build the big-royale CPU pool (one every few frames) so a 32-player match starts smooth
+  if (game.inLobby && modes.extraDummies.length < 30 && (fpsFrames % 4) === 0) { modes.ensureExtraDummies(modes.extraDummies.length + 1); modes.extraDummies[modes.extraDummies.length - 1].prewarm(); }
   specials(now);
   updateBoostGauge(now);
   if (!player.arenaOut && frame.nextChar && frame.nextChar.pressed) { pickCharacter(CHARS[(CHARS.indexOf(player.char) + 1) % CHARS.length]); lobby.charId = player.char.id; lobby.refresh(); }

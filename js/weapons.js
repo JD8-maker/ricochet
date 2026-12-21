@@ -12,17 +12,20 @@
 //  11 SPINDRIVE - a speed-fed, rideable ricochet shot; use RIDE to surf its route
 //  12 STINGER - full-auto needle gun: HOLD the trigger. Weak per hit, great for building combos
 //  13 SWARM   - fires 4 mini-missiles that curve onto whoever is nearest your aim
+//  14 RAILMAKER - shoot a spot (up to 45 m): a grind rail is laid from your feet to it. Instant highway. 7 s each
+//  15 PORTAL  - shots alternate BLUE / ORANGE portals on any surface. Run, fly or shoot into one and you come out
+//               the other at full speed. Bullets go through too
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12210100';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM } from './projectiles.js?v=12210100';
-import { fighters } from './combat.js?v=12210100';
-import { ENV, railTangent } from './world.js?v=12210100';
-import { impact } from './fx.js?v=12210100';
-import { play } from './sfx.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12210200';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM } from './projectiles.js?v=12210200';
+import { fighters } from './combat.js?v=12210200';
+import { ENV, railTangent, makeRail, rails } from './world.js?v=12210200';
+import { impact } from './fx.js?v=12210200';
+import { play } from './sfx.js?v=12210200';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -38,9 +41,11 @@ export const WEAPONS = {
   clasher:   { name: 'CLASHER',   ammo: 3, regen: 3.0, cooldown: 0.9, color: 0x55dcff },
   spindrive: { name: 'SPINDRIVE', ammo: 4, regen: 2.2, cooldown: 0.5, color: 0x42f5d1 },
   stinger:   { name: 'STINGER',   ammo: 40, regen: 0.12, cooldown: 0.075, color: 0xffe94d, recoil: [0.25, 0.6], auto: true },
+  railmaker: { name: 'RAILMAKER', ammo: 3, regen: 2.4, cooldown: 0.5, color: 0xffd84d },
+  portal:    { name: 'PORTAL',    ammo: Infinity, cooldown: 0.35, color: 0x4dc3ff },
   swarm:     { name: 'SWARM',     ammo: 3, regen: 2.6, cooldown: 0.8, color: 0xff6bd5, recoil: [3, 5] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -112,6 +117,14 @@ function gunModel(id, parent) {
     add(GEO.cyl, 0x5b6475, 0.07, 0.17, 0.07, 0, 0.04, -0.15, Math.PI / 2);
     const ring = add(GEO.ring, W.color, 0.17, 0.17, 0.17, 0, 0.07, -0.17, Math.PI / 2);
     ring.userData.spin = true;
+  } else if (id === 'railmaker') {
+    add(GEO.box, 0x4a3a10, 0.08, 0.1, 0.22, 0, 0.01, -0.02);
+    add(GEO.cyl, W.color, 0.03, 0.34, 0.03, 0, 0.08, -0.2, Math.PI / 2);
+    const sp = add(GEO.ring, W.color, 0.12, 0.12, 0.12, 0, 0.08, -0.36, Math.PI / 2); sp.userData.spin = true;
+  } else if (id === 'portal') {
+    add(GEO.box, 0xdedede, 0.08, 0.1, 0.24, 0, 0.01, -0.02);
+    add(GEO.sphere, 0x4dc3ff, 0.09, 0.09, 0.09, 0, 0.09, -0.12);
+    add(GEO.sphere, 0xff9a3c, 0.07, 0.07, 0.07, 0, 0.09, -0.24);
   } else if (id === 'stinger') {
     add(GEO.box, 0x3a3420, 0.07, 0.09, 0.2, 0, 0.01, 0.0);
     add(GEO.box, 0x222222, 0.03, 0.12, 0.04, 0, -0.07, 0.03);
@@ -289,6 +302,10 @@ export class Weapons {
       play('whoosh', pos, 0.6); this.hand.pulse(0.5, 60);
     } else if (id === 'clasher') {
       this.fireClasher(pl, pos, d, now);
+    } else if (id === 'railmaker') {
+      this.fireRailmaker(pl, pos, d, now);
+    } else if (id === 'portal') {
+      this.firePortal(pos, d, now);
     } else if (id === 'stinger') {
       const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04)).normalize();
       shoot(STING, s); play('pew', pos, 0.35); this.hand.pulse(0.2, 20);
@@ -304,6 +321,69 @@ export class Weapons {
     }
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');
+  }
+
+  fireRailmaker(pl, origin, aim, now) {
+    const g = this.game, solid = (c) => !c.tags.projectile && !c.tags.body && !c.tags.trampoline;
+    const hit = P.raycast(origin, aim, 45, solid, 0.5);
+    const end = hit ? hit.point.clone().addScaledVector(aim, -1.2).setY(hit.point.y + 1) : origin.clone().addScaledVector(aim, 30);
+    const start = pl.pos.clone().addScaledVector(aim.clone().setY(0).normalize(), 0.8).setY(pl.pos.y + 0.35);
+    const mid = start.clone().lerp(end, 0.5); mid.y = Math.max(mid.y, Math.max(start.y, end.y) + start.distanceTo(end) * 0.08);
+    const r = makeRail(g.scene, [start, mid, end], WEAPONS.railmaker.color, { posts: false });
+    g.madeRails = g.madeRails || [];
+    g.madeRails.push({ r, until: now + 7 });
+    while (g.madeRails.length > 3) this.removeRail(g.madeRails.shift().r);
+    play('grab', origin, 0.9); impact(end, WEAPONS.railmaker.color, 'RAIL!', 0.8); this.hand.pulse(0.6, 60);
+  }
+  removeRail(r) {
+    const g = this.game, i = rails.indexOf(r); if (i >= 0) rails.splice(i, 1);
+    if (r.mesh) { r.mesh.parent && r.mesh.parent.remove(r.mesh); r.mesh.geometry.dispose(); }
+    if (g.player.rail === r) { g.player.rail = null; g.player.state = 'air'; }
+  }
+  firePortal(origin, aim, now) {
+    const g = this.game, solid = (c) => !c.tags.projectile && !c.tags.body && !c.tags.trampoline && !c.tags.boostpad;
+    const hit = P.raycast(origin, aim, 60, solid, 0.3);
+    if (!hit) { impact(origin.clone().addScaledVector(aim, 2), 0xff5555, 'NO SURFACE', 0.5); play('block', origin, 0.4); return; }
+    const tmp = { n: new THREE.Vector3(), depth: 0 };
+    P.sphereContact(hit.col, hit.point, 0.4, tmp);
+    const n = tmp.n.lengthSq() > 0.1 ? tmp.n.clone().normalize() : aim.clone().negate();
+    g.portals = g.portals || [null, null];
+    const k = g.portalNext = ((g.portalNext ?? 1) + 1) % 2, color = k === 0 ? 0x4dc3ff : 0xff9a3c;
+    if (g.portals[k]) g.scene.remove(g.portals[k].mesh);
+    const m = new THREE.Group();
+    const ring = mesh(GEO.torus, color, { parent: m, emissive: 1, outline: false }); ring.scale.set(2.2, 3.2, 1.2);
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    fill.scale.set(1.05, 1.5, 1); m.add(fill);
+    const pos = hit.point.clone().addScaledVector(aim, -0.3).addScaledVector(n, 0.06);
+    m.position.copy(pos); m.lookAt(pos.clone().add(n)); g.scene.add(m);
+    g.portals[k] = { pos, n, mesh: m };
+    play('orb', pos, 0.8); impact(pos, color, k === 0 ? 'BLUE PORTAL' : 'ORANGE PORTAL', 0.6); this.hand.pulse(0.5, 50);
+  }
+  /** Shared each frame (right-hand instance only): portal travel for you and for bullets, rail expiry. */
+  tickWorldGadgets(now, projectiles) {
+    const g = this.game;
+    if (g.madeRails) for (let i = g.madeRails.length - 1; i >= 0; i--) if (now > g.madeRails[i].until) this.removeRail(g.madeRails.splice(i, 1)[0].r);
+    const P2 = g.portals; if (!P2 || !P2[0] || !P2[1]) return;
+    const pl = g.player, c = pl.center(new THREE.Vector3());
+    for (let k = 0; k < 2; k++) {
+      const a = P2[k], b = P2[1 - k];
+      if (now > (pl.portalT || 0) && c.distanceTo(a.pos) < 1.3) {
+        const speed = Math.max(pl.vel.length(), 12);
+        pl.pos.copy(b.pos).addScaledVector(b.n, 1.4); pl.pos.y -= (pl.height || 1.6) * 0.5;
+        pl.vel.copy(b.n).multiplyScalar(speed); if (b.n.y > -0.5) pl.vel.y = Math.max(pl.vel.y, 3);
+        pl.state = 'air'; pl.rail = null; pl.t.grounded = -99; pl.jumped = true; pl.portalT = now + 0.45;
+        play('whoosh', b.pos, 1); impact(b.pos.clone().addScaledVector(b.n, 1), 0xffffff, 'PORTAL!', 0.8);
+      }
+      for (const p of projectiles) {
+        if (p.state !== 'flying' || now < (p.portalT || 0) || p.pos.distanceTo(a.pos) > 1.1) continue;
+        const sp = p.vel.length(); p.pos.copy(b.pos).addScaledVector(b.n, 0.8); p.vel.copy(b.n).multiplyScalar(sp); p.portalT = now + 0.4;
+      }
+    }
+  }
+  clearGadgets() {
+    const g = this.game;
+    for (const m of g.madeRails || []) this.removeRail(m.r); g.madeRails = [];
+    for (const q of g.portals || []) if (q) g.scene.remove(q.mesh); g.portals = [null, null]; g.portalNext = 1;
   }
 
   fireClasher(pl, origin, aim, now) {

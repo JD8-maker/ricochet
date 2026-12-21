@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12210100';
-import { applySky } from './sky.js?v=12210100';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12210200';
+import { applySky } from './sky.js?v=12210200';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12210200';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12210100';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12210200';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -35,6 +35,7 @@ export const MAPS = [
   { id: 'rapids', name: 'RAINBOW RAPIDS', blurb: 'spiral sky-highway · dash-ring chains · downhill', sky: 'sunset', spawn: [0, 70.1, 5], dummy: [0, 70.1, -5], fog: [220, 760], killY: -40 },
   { id: 'reactor', name: 'REACTOR CORE', blurb: 'boss-ready ring arena · catwalks · dash rings · night', sky: 'night', spawn: [0, 0.1, 24], dummy: [0, 0.1, -10], fog: [140, 520], killY: -36 },
   { id: 'megamix', name: 'MEGAMIX', blurb: 'every stage stitched into one abomination · 16 districts · royale', sky: 'sunset', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [300, 1100], killY: -45 },
+  { id: 'downtown', name: 'DOWNTOWN DASH', blurb: 'huge city · 12 enterable buildings · rooftop rails · tunnel', sky: 'noon', spawn: [0, 0.1, 20], dummy: [0, 0.1, -20], fog: [260, 900], killY: -30 },
   { id: 'glasshouse', name: 'SUNSPARK CONSERVATORY', blurb: 'tiered garden arena · glass walls · canopy rails', sky: 'aurora', spawn: [0, 0.1, 10], dummy: [0, 0.1, -10], fog: [150, 520], killY: -64 },
 ];
 
@@ -59,7 +60,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
   makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2, floating: true });   // hovers at hand height: easy to grab
   makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2, floating: true });
@@ -1377,7 +1378,7 @@ function buildMegamix(scene) {
 
   const D = {
     lagoon(c) { island(scene, c.x, 0, c.z, 30, 0x5fd35a); makeLoop(scene, V(c.x, 0.1, c.z), 6, V(1, 0, 0), 0xffd84d, { width: 5.2, minSpeed: 20 }); boostPad(scene, V(c.x - 17, 0.08, c.z), V(1, 0, 0), { speed: 32, w: 4, l: 6 }); },
-    city(c) { slab(scene, V(c.x, -1, c.z), V(56, 2, 56), 0x2a2a3e); for (let i = 0; i < 9; i++) { const x = c.x + (i % 3 - 1) * 16, z = c.z + (Math.floor(i / 3) - 1) * 16; if (i === 4) continue; slab(scene, V(x, 4 + (i % 3) * 3, z), V(7, 8 + (i % 3) * 6, 7), [0x3b3f66, 0x55466e, 0x2f5a6e][i % 3]).tags.wallrun = true; } },
+    city(c) { slab(scene, V(c.x, -1, c.z), V(60, 2, 60), 0x2a2a3e); building(scene, c.x - 14, c.z - 12, 20, 18, 3, 0x5b7fb8); building(scene, c.x + 14, c.z + 12, 18, 18, 4, 0xc96f4a); },
     volcano(c) { island(scene, c.x, 0, c.z, 30, 0x4a3a3e); const l = mesh(GEO.cyl, 0xff5a14, { parent: scene, emissive: 0.8, outline: false }); l.scale.set(18, 0.2, 18); l.position.set(c.x, 0.05, c.z); P.addCyl(c.x, c.z, 9, -1, 0.1).tags.lava = true; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; column(scene, c.x + Math.cos(a) * 18, c.z + Math.sin(a) * 18, 2.2, 0, 4 + i * 1.5, 0x3a2a2e, { cap: 0xff8a2a }); } },
     ice(c) { slab(scene, V(c.x, -1, c.z), V(54, 2, 54), 0xbfeeff).tags.ice = true; for (const [dx, dz] of [[-12, 8], [10, -10]]) { const sm = mesh(GEO.sphere, 0xffffff, { parent: scene }); sm.scale.setScalar(3); sm.position.set(c.x + dx, 1.5, c.z + dz); P.addSphere(V(c.x + dx, 1.5, c.z + dz), 1.5); } },
     rail(c) { island(scene, c.x, 0, c.z, 22, 0x3a2a5a); for (let k = 0; k < 3; k++) makeRail(scene, Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2 + k; return [c.x + Math.cos(a) * (16 + k * 4), 3 + k * 2 + Math.sin(a * 2) * 1.5, c.z + Math.sin(a) * (16 + k * 4)]; }), [0xff4fa3, 0x48f0d4, 0xffd84d][k], { posts: false }); },
@@ -1423,4 +1424,109 @@ function buildMegamix(scene) {
     makeRail(scene, [p1.clone().setY(2.5), p0.clone().lerp(p1, 0.5).setY(14), p0.clone().setY(2.5)], 0xffffff, { posts: false });
   }
   seaAndClouds(scene, 2400, 380, { sea: 0x35286a, cloud: 0xffc6a8, seaY: -45 });
+}
+
+// ------------------------------------------------------------ ENTERABLE BUILDINGS
+// A hollow building you can walk into: 4 walls per floor with a DOOR in the middle of every side on the ground floor
+// and WINDOW gaps (big enough to dive out of) above, a floor slab per level with a stairwell hole, a launch pad in
+// each stairwell that throws you up to the next floor, and a flat roof with its own hatch. Outer walls wall-run.
+function building(scene, x, z, w, d, floors, color, { fh = 4.5, trim = 0xffffff, y0 = 0 } = {}) {
+  const T = 0.5, V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const box = (cx, cy, cz, sx, sy, sz, c = color) => { if (sx > 0.05 && sy > 0.05 && sz > 0.05) slab(scene, V(cx, cy, cz), V(sx, sy, sz), c); };
+  const hole = { w: 3.2, d: 5 };                                  // stairwell in the -x,-z corner
+  const hx = x - w / 2 + T + hole.w / 2 + 0.3, hz = z - d / 2 + T + hole.d / 2 + 0.3;
+  for (let f = 0; f < floors; f++) {
+    const yb = y0 + f * fh, door = f === 0;
+    const gapW = door ? 3.4 : 2.6, gapB = door ? 0 : 1.1, gapT = door ? 3.3 : 3.4;
+    // one wall with a centred gap: [side A] [gap: sill + lintel] [side B]
+    const wall = (along, cx, cz, len) => {
+      const side = (len - gapW) / 2;
+      for (const s of [-1, 1]) {
+        const off = s * (gapW / 2 + side / 2);
+        if (along === 'x') box(cx + off, yb + fh / 2, cz, side, fh, T); else box(cx, yb + fh / 2, cz + off, T, fh, side);
+      }
+      const lintelH = fh - gapT, sillH = gapB;
+      if (along === 'x') { box(cx, yb + gapT + lintelH / 2, cz, gapW, lintelH, T, trim); box(cx, yb + sillH / 2, cz, gapW, sillH, T, trim); }
+      else { box(cx, yb + gapT + lintelH / 2, cz, T, lintelH, gapW, trim); box(cx, yb + sillH / 2, cz, T, sillH, gapW, trim); }
+    };
+    wall('x', x, z - d / 2 + T / 2, w); wall('x', x, z + d / 2 - T / 2, w);
+    wall('z', x - w / 2 + T / 2, z, d - 2 * T); wall('z', x + w / 2 - T / 2, z, d - 2 * T);
+    // ceiling / next floor (or roof) with the stairwell hole cut out as 2 slabs
+    const yc = yb + fh, iw = w - 2 * T, id = d - 2 * T, ix0 = x - w / 2 + T, iz0 = z - d / 2 + T;
+    const holeX1 = hx + hole.w / 2, holeZ1 = hz + hole.d / 2;
+    box((holeX1 + ix0 + iw) / 2, yc + 0.2, z, ix0 + iw - holeX1, 0.4, id, f === floors - 1 ? trim : 0x8a8476);
+    box((ix0 + holeX1) / 2, yc + 0.2, (holeZ1 + iz0 + id) / 2, holeX1 - ix0, 0.4, iz0 + id - holeZ1, f === floors - 1 ? trim : 0x8a8476);
+    // stairwell launch pad: hop up through the hole and land beside it
+    launchPad(scene, V(hx, yb, hz), V(hx + hole.w + 0.8, yc + 0.4, hz), 1.6);
+  }
+  // roof parapet (low, so you can run off it) and a sign
+  const top = y0 + floors * fh + 0.4;
+  for (const [cx, cz, sx, sz] of [[x, z - d / 2 + 0.2, w, 0.4], [x, z + d / 2 - 0.2, w, 0.4], [x - w / 2 + 0.2, z, 0.4, d], [x + w / 2 - 0.2, z, 0.4, d]]) box(cx, top + 0.4, cz, sx, 0.8, sz, trim);
+  return { x, z, w, d, top, roof: V(x, top, z) };
+}
+
+// ------------------------------------------------------------ DOWNTOWN DASH
+// A 360 m city you can go INSIDE: twelve enterable buildings (2-6 floors) on a street grid, rooftop grind rails
+// linking the skyline, dash rings over the main avenue, a sunken boost tunnel under the middle of town, and a
+// plaza park with a loop. Fights move from street to office floor to rooftop and back down through a window.
+function buildDowntown(scene) {
+  const V = (a, b, c) => new THREE.Vector3(a, b, c), R = rng(808);
+  const ASPH = 0x3a3c4c, WALK = 0xb9b4a8;
+  slab(scene, V(0, -1, 0), V(360, 2, 360), ASPH);
+  // sidewalks / blocks
+  const blocks = [];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const cx = i * 110, cz = j * 110;
+    const pave = mesh(GEO.box, WALK, { parent: scene, outline: false }); pave.scale.set(84, 0.06, 84); pave.position.set(cx, 0.03, cz);
+    blocks.push([cx, cz]);
+  }
+  // lane dashes on the avenues
+  for (let k = -170; k <= 170; k += 12) for (const a of [-55, 55]) {
+    const d1 = mesh(GEO.box, 0xffe14d, { parent: scene, outline: false, emissive: 0.3 }); d1.scale.set(5, 0.07, 0.3); d1.position.set(k, 0.05, a);
+    const d2 = mesh(GEO.box, 0xffe14d, { parent: scene, outline: false, emissive: 0.3 }); d2.scale.set(0.3, 0.07, 5); d2.position.set(a, 0.05, k);
+  }
+  // buildings: two per outer block, the middle block is the plaza
+  const palette = [0xc96f4a, 0x5b7fb8, 0xd9b45a, 0x7a5fae, 0x4fa38a, 0xb85b7a];
+  const towers = [];
+  blocks.forEach(([cx, cz], bi) => {
+    if (cx === 0 && cz === 0) return;
+    for (const s of [-1, 1]) {
+      const w = 20 + Math.floor(R() * 10), d = 18 + Math.floor(R() * 10), floors = 2 + Math.floor(R() * 5);
+      const bx = cx + s * 20, bz = cz + (R() - 0.5) * 20;
+      towers.push(building(scene, bx, bz, w, d, floors, palette[(bi + (s > 0 ? 3 : 0)) % palette.length]));
+    }
+  });
+  // rooftop rails: each tower to its nearest taller neighbour (rails start at the lower roof)
+  towers.forEach((t, i) => {
+    let best = null, bd = Infinity;
+    towers.forEach((u, j) => { if (j === i) return; const dd = Math.hypot(u.x - t.x, u.z - t.z); if (dd < bd && dd < 120) { bd = dd; best = u; } });
+    if (!best || i % 2) return;
+    const a = t.roof.clone().setY(t.top + 1.4), b = best.roof.clone().setY(best.top + 1.4), mid = a.clone().lerp(b, 0.5); mid.y = Math.max(a.y, b.y) + 4;
+    makeRail(scene, [a, mid, b], palette[i % palette.length], { posts: false });
+  });
+  // street-level launch pads up to a few roofs (no stairs needed if you're in a hurry)
+  towers.forEach((t, i) => { if (i % 3 === 0) launchPad(scene, V(t.x, 0, t.z + t.d / 2 + 6), t.roof.clone(), 5); });
+  // the plaza: grass, fountain trampoline, loop, benches for cover
+  const grass = mesh(GEO.box, 0x5fc35a, { parent: scene, outline: false }); grass.scale.set(80, 0.08, 80); grass.position.y = 0.05;
+  column(scene, 0, 0, 4, 0, 1.2, 0xd8d0c0, { geo: GEO.cyl, cap: 0x48c8f0, wallrun: false });
+  makeTrampoline(scene, scene, V(0, 1.2, 0), 0x48c8f0, { launchSpeed: 28 });
+  makeLoop(scene, V(0, 0.1, -26), 6.4, V(1, 0, 0), 0xffd84d, { width: 5.4, minSpeed: 20 });
+  boostPad(scene, V(-24, 0.08, -26), V(1, 0, 0), { speed: 33, w: 4, l: 7 });
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; slab(scene, V(Math.cos(a) * 16, 0.5, Math.sin(a) * 16), V(4, 1, 1.2), 0x8a6a4a); }
+  // boost pads at every avenue intersection, dash rings over the main avenue
+  for (const a of [-55, 55]) for (const b of [-165, -55, 55, 165]) {
+    boostPad(scene, V(b, 0.08, a), V(1, 0, 0), { speed: 32, w: 4, l: 7 });
+    boostPad(scene, V(a, 0.08, b), V(0, 0, 1), { speed: 32, w: 4, l: 7 });
+  }
+  for (const x of [-120, -40, 40, 120]) dashRing(scene, V(x, 6, 55), V(1, 0.15, 0), 34);
+  // sunken boost tunnel under the middle of town (x = 0 avenue is cut into a trench with a roof)
+  slab(scene, V(0, 5.5, 0), V(14, 1, 40), 0x4a4c5c);                         // tunnel roof over the plaza crossing
+  for (const s of [-1, 1]) wallrunWall(scene, V(s * 7 - 0.5, 0, -20), V(s * 7 + 0.5, 5, 20), 0x6a6c7c);
+  for (const z of [-14, 0, 14]) boostPad(scene, V(0, 0.08, z), V(0, 0, 1), { speed: 36, w: 5, l: 6 });
+  speedGate(scene, V(0, 2.8, 26), V(0, 0, 1), 2.8);
+  // street props
+  for (let i = 0; i < 10; i++) makeBody(scene, 'crate', V(-60 + i * 13, 0.4, 72 + (i % 2) * 6), 0.8, C.crate, { mass: 6 });
+  for (let i = 0; i < 8; i++) { const lx = -150 + i * 43; column(scene, lx, 60, 0.25, 0, 7, 0x2a2a30, { geo: GEO.cyl, wallrun: false, cap: 0xfff2a8, emissive: 0.2 }); }
+  sign(scene, 'DOWNTOWN DASH · GO INSIDE', V(0, 12, 30), '#ffffff', 1.3);
+  seaAndClouds(scene, 1400, 260, { sea: 0x2a6fa0, cloud: 0xffffff, seaY: -30 });
 }

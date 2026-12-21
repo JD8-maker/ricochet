@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12210100';
-import * as P from './physics.js?v=12210100';
-import { GEO, mesh, setColor } from './gfx.js?v=12210100';
-import { homingTargets, bodies } from './world.js?v=12210100';
-import { fighters } from './combat.js?v=12210100';
-import { impact } from './fx.js?v=12210100';
-import { play } from './sfx.js?v=12210100';
+import * as THREE from '../vendor/three.module.min.js?v=12210200';
+import * as P from './physics.js?v=12210200';
+import { GEO, mesh, setColor } from './gfx.js?v=12210200';
+import { homingTargets, bodies } from './world.js?v=12210200';
+import { fighters } from './combat.js?v=12210200';
+import { impact } from './fx.js?v=12210200';
+import { play } from './sfx.js?v=12210200';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -157,6 +157,7 @@ class Projectile {
   get epic() { return this.vel.length() > 12 && (this.thrown || this.air > 1.3 || this.bounces >= 2 || this.charge > 0.3); }
 
   launch(cfg, pos, vel, team, owner, now) {
+    this.trajUses = 0;
     this.cfg = cfg; this.now = now;
     this.pos.copy(pos); this.prev.copy(pos); this.vel.copy(vel);
     this.origin = (this.origin || new THREE.Vector3()).copy(pos);
