@@ -20,7 +20,7 @@ namespace Ricochet
     public struct InputFrame
     {
         public Vector3 headPos; public Quaternion headRot; public HandInput left, right; public Vector2 move; public float turnAxis, turnDegrees; public bool sprint;
-        public ButtonState jump, dash, homing, slide, next, prev, menu, map, flip; public int slot;
+        public ButtonState jump, dash, homing, slide, next, prev, menu, map, flip, swordNext, swordPrev, reflect, explode, ride, orbit, traj; public int slot; public bool xEaten;   // xEaten: this X press was a bullet move, so it is not a dash
         public static InputFrame Default => new InputFrame { headPos = new Vector3(0, 1.65f, 0), headRot = Quaternion.identity, slot = -1 };
     }
 }

@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12221100';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12221100';
-import { makeHittable, ringOut } from './combat.js?v=12221100';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, active as projectiles } from './projectiles.js?v=12221100';
-import { GUN_VORTEX } from './weapons.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
-import { CAST } from './story-data.js?v=12221100';
-import { nearestRail, railPoint, pads } from './world.js?v=12221100';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12221200';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12221200';
+import { makeHittable, ringOut } from './combat.js?v=12221200';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, active as projectiles } from './projectiles.js?v=12221200';
+import { GUN_VORTEX } from './weapons.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
+import { CAST } from './story-data.js?v=12221200';
+import { nearestRail, railPoint, pads } from './world.js?v=12221200';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12221200';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;

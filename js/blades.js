@@ -1,5 +1,5 @@
-// LEFT-HAND BLADES. The left hand carries a melee slot: bare fists or one of these. Swap it in the pause
-// menu (LEFT HAND row) any time, or pick up a floor sword to try one. RONIN always has a KATANA in both hands.
+// LEFT-HAND BLADES. You start with fists, find swords on the map, and keep every one you touch (see SwordRack).
+// Swap: hold LEFT GRIP + right stick up/down (desktop B), or the pause menu. RONIN always has a KATANA to start.
 //   reach  multiplies the blade's hit length      dmg   damage multiplier      cd   seconds between swings
 //   kb     knockback multiplier                   stun  seconds of stun on a hit (0 = none)
 //   len    visual blade length (m)                min   swing speed needed to cut
@@ -14,7 +14,25 @@ export const BLADES = {
 };
 export const BLADE_ORDER = Object.keys(BLADES);
 export function bladeFor(game, hand) {
-  if (game.player.char?.special === 'sword') return BLADES.katana;
-  if (hand.isLeft && game.settings.leftBlade && game.settings.leftBlade !== 'fists') return BLADES[game.settings.leftBlade];
-  return null;
+  if (!hand.isLeft) return game.player.char?.special === 'sword' ? BLADES.katana : null;
+  const id = game.swords ? game.swords.current : 'fists';
+  return id === 'fists' ? null : BLADES[id];
+}
+
+/** The swords you have found this match, and the one in your left hand. */
+export class SwordRack {
+  constructor(game, onChange) { this.game = game; this.onChange = onChange; this.owned = new Set(['fists']); this.current = 'fists'; }
+  reset(all) {
+    const ronin = this.game.player?.char?.special === 'sword';
+    this.owned = new Set(all ? BLADE_ORDER : ronin ? ['fists', 'katana'] : ['fists']);
+    this.current = all || ronin ? 'katana' : 'fists';
+  }
+  has(id) { return this.owned.has(id); }
+  grant(id) { this.owned.add(id); this.select(id); }
+  select(id) { if (!this.owned.has(id) || id === this.current) return; this.current = id; this.onChange && this.onChange(BLADES[id]); }
+  cycle(step) {
+    let i = BLADE_ORDER.indexOf(this.current);
+    do i = (i + step + BLADE_ORDER.length) % BLADE_ORDER.length; while (!this.owned.has(BLADE_ORDER[i]));
+    this.select(BLADE_ORDER[i]);
+  }
 }

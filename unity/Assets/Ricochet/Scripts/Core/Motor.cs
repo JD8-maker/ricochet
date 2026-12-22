@@ -189,12 +189,14 @@ namespace Ricochet
             float control = InHitstun ? Tune.hitstunControl : 1; Vector3 vh = vel.Flat(); string sp = def.special; Vector3 look = HeadForward;
             if (wish.sqrMagnitude > 1e-4f) { float cap = Mathf.Max(vh.magnitude, Tune.airCap * statMul * def.speed); vh = (vh + wish * (Tune.airAccel * control * dt)).ClampLen(cap); }
             vel.x = vh.x; vel.z = vh.z;
-            if (sp == "surge" && f.slide.Pressed && !InHitstun && boost >= 24 && now >= surgeReady)
+            // GROUND POUND: everybody has one. Jump or dash out of it if you aimed at a hole. MAKO surges instead while the stick is pushed.
+            bool surges = sp == "surge" && wish.sqrMagnitude > 1e-4f && boost >= 24 && now >= surgeReady; if (stomping && (f.dash.Pressed || f.jump.Pressed)) { stomping = false; vel.y = -6; }
+            if (f.slide.Pressed && !surges && !stomping && !InHitstun && duelMul == 1 && !ProbeGround(1, out _)) { stomping = true; gliding = false; vel = new Vector3(0, -38, 0); onEvent("stompstart"); }
+            if (sp == "surge" && f.slide.Pressed && !stomping && !InHitstun && boost >= 24 && now >= surgeReady)
             {
                 Vector3 d = wish.sqrMagnitude < 1e-4f ? look.Flat() : wish;
                 if (d.sqrMagnitude > 1e-4f) { vel += d.Norm() * 12; vel.y = Mathf.Max(vel.y, -1) + 2.6f; boost -= 24; boostIdle = 0; surgeReady = now + 1.15f; onEvent("surge"); }
             }
-            if (sp == "stomp" && f.slide.Pressed && !stomping && !InHitstun) { stomping = true; vel = new Vector3(0, -38, 0); onEvent("stompstart"); }
             if (stomping) { vel = new Vector3(0, Mathf.Min(vel.y, -38), 0); return; }
             bool falling = vel.y < 0 && f.jump.Held && now - tJump > 0.15f && !InHitstun; floating = false;
             if (sp == "float" && falling) { vel.y += (-2.2f - vel.y) * Mathf.Min(1, 8 * dt); floating = true; }

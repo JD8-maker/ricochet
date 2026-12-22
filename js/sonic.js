@@ -1,8 +1,8 @@
 // Sonic-style movement tech: a clean high-speed circle around one rival completes a CYLOOP.
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import { fighters } from './combat.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import { fighters } from './combat.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
 
 const tracks = new Map();
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));

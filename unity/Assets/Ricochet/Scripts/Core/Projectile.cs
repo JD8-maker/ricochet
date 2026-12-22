@@ -9,7 +9,7 @@ namespace Ricochet
     public sealed class Projectile
     {
         public GunDef cfg; public Vector3 pos, prev, vel; public Quaternion spin = Quaternion.identity; public int team, bounces; public Fighter owner, shooter, guide, lastHit; public ProjState state;
-        public float age, rideTime, heldTime, charge, bonus = 1, turn = 8, guideSpeed, lastHitT = -99, lastTouch = -99, portalT, riderSeen = -99, vortexUntil; public Motor rider; public Col deck; public HomingPoint point; public Action onReturn;
+        public float age, rideTime, heldTime, charge, bonus = 1, turn = 8, guideSpeed, lastHitT = -99, lastTouch = -99, portalT, riderSeen = -99, vortexUntil, orbitUntil, orbitA; public int moves; public Motor rider; public Col deck; public HomingPoint point; public Action onReturn;
         readonly Match m;
         public float Radius => cfg.radius * (1 + charge * 0.5f);
         public bool Ridden => rider != null && m.now - riderSeen < 0.15f;
@@ -18,9 +18,13 @@ namespace Ricochet
         public Projectile(Match match, GunDef c, Vector3 p, Vector3 v, Fighter from)
         {
             m = match; cfg = c; pos = prev = p; vel = v; owner = shooter = from; team = from != null ? from.team : -1; bonus = from != null ? from.fireBonus : 1;
-            if (c.canRide) { deck = new Col { kind = ColKind.Cyl, projectile = this, dynamic = true }; Sync(); m.world.phys.Add(deck); }
+            if (c.canRide) Deck();
             if (c.canRide || c.explode > 0) { point = new HomingPoint { kind = TargetKind.Projectile, projectile = this, col = deck, bounceUp = 11, arriveRadius = c.radius + 0.3f }; m.world.homing.Add(point); }
         }
+        void Deck() { deck = new Col { kind = ColKind.Cyl, projectile = this, dynamic = true }; Sync(); m.world.phys.Add(deck); }
+        /// <summary>Heavy and exploding shots can be steered once, the rest twice.</summary>
+        public bool Steerable => state == ProjState.Flying && !InVortex && !Ridden && orbitUntil == 0 && moves < (cfg.explode > 0 || cfg.vortex || cfg.fuse ? 1 : 2);
+        public void MakeBoard() { if (cfg.canRide) return; cfg = cfg.Board(); Deck(); }
         void Sync() { if (deck == null) return; float r = Radius; deck.c = new Vector3(pos.x, 0, pos.z); deck.y0 = pos.y - r; deck.y1 = pos.y + r; deck.r = r; deck.vel = state == ProjState.Flying ? vel : Vector3.zero; deck.active = state == ProjState.Flying; }
 
         public void Despawn() { if (state == ProjState.Dead) return; state = ProjState.Dead; if (deck != null) m.world.phys.Remove(deck); if (point != null) m.world.homing.Remove(point); }
@@ -40,6 +44,11 @@ namespace Ricochet
             float now = m.now; if (state == ProjState.Held) { heldTime += dt; Sync(); return; } if (state != ProjState.Flying) return;
             age += dt; bool ridden = Ridden; if (ridden) rideTime += dt;
             if (InVortex) { TickVortex(dt); return; }
+            if (orbitUntil > 0)
+            {   // ORBIT: a guard bullet. It circles you, bonks whoever gets close, then flies where you are looking
+                var o = owner as Motor; if (o == null || !o.Alive) { orbitUntil = 0; return; } orbitA += 5.5f * dt; prev = pos; Vector3 at = o.Center + new Vector3(Mathf.Cos(orbitA) * 1.7f, 0.25f, Mathf.Sin(orbitA) * 1.7f); vel = ((at - pos) * 14).ClampLen(45); pos += vel * dt; if (HitFighters()) return; Sync();
+                if (now < orbitUntil) return; orbitUntil = 0; Throw(m.AimAssist(pos, o.HeadForward, 9, o.team) * Mathf.Max(30, cfg.speed), o); Fx.Word(pos, "GO!", cfg.shotColor, 0.8f); Fx.Sound("whoosh", pos, 0.7f); return;
+            }
             if ((!ridden && age > cfg.lifetime) || rideTime > cfg.rideMax) { if (cfg.vortex) StartVortex(); else Pop(); return; }
             if (pos.sqrMagnitude > 420 * 420) { Despawn(); return; }
             if (cfg.boomerang && age > 0.42f && owner != null)

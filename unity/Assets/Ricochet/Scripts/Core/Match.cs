@@ -7,7 +7,7 @@ namespace Ricochet
 {
     public enum Mode { Brawl, Team, Royale, Boss, Explore, Tutorial }
     public sealed class Ring { public Vector3 pos, vel; public bool loose; public float life = 1e9f, born; public Vault vault; }
-    public sealed class Pickup { public Vector3 pos; public GunDef gun; public bool medkit, cupcake; public float readyAt, until = 1e9f; }
+    public sealed class Pickup { public Vector3 pos; public GunDef gun; public Blade blade; public bool medkit, cupcake; public float readyAt, until = 1e9f; }
     public sealed class Caption { public string who, text; public float secs; }
 
     public sealed class Match
@@ -24,15 +24,55 @@ namespace Ricochet
         {
             world = w; roster = r; guns = g; story = s; mode = m; level = lvl; rng = new System.Random(seed); left = new HandSim(this, true) { blade = leftBlade }; right = new HandSim(this, false); arsenal = new Arsenal(this); duel = new SkyDuel(this);
             player.world = w; player.match = this; player.SetCharacter(me); player.label = "YOU"; player.pos = player.spawn = w.spawn; player.yaw = Look(w.spawn, w.dummySpawn); fighters.Add(player); player.onRespawn = () => { if (!over && mode != Mode.Explore && mode != Mode.Tutorial) { player.health = Mathf.Max(0, player.health - 35); Fx.Word(player.Center, "-35 FELL OFF", Red, 1); } player.yaw = Look(player.spawn, w.dummySpawn); };
-            if (me.special == "sword") { left.blade = Blade.All[1]; right.blade = null; }
+            if (m == Mode.Explore || m == Mode.Tutorial || m == Mode.Boss) swords.AddRange(Blade.All); else { swords.Add(null); if (me.special == "sword") swords.Add(Blade.All[1]); if (leftBlade != null && !swords.Contains(leftBlade)) swords.Add(leftBlade); }
+            left.blade = leftBlade ?? (swords.Count > 1 ? swords[1] : null);
             FindSpots(); arsenal.Reset(m == Mode.Explore || m == Mode.Tutorial || m == Mode.Boss); LayRings(); player.onEvent += OnEvent;
             int n = m == Mode.Explore ? 0 : m == Mode.Brawl || m == Mode.Boss || m == Mode.Tutorial ? 1 : Mathf.Max(3, cpus); goal = m == Mode.Brawl ? 5 : m == Mode.Team ? 15 : 0;
             var bag = new List<FighterDef>(r); bag.RemoveAll(d => d.id == me.id); string rival = s?.Get(me.id)?.rival;
             if (m == Mode.Boss) fighters.Add(new Boss(this, r.Find(d => d.id == "bastion") ?? me, w.dummySpawn + Vector3.up * 0.5f, lvl == 0 ? 500 : lvl == 1 ? 750 : 1000));
             else for (int i = 0; i < n; i++) { if (bag.Count == 0) bag.AddRange(r); int k = i == 0 && rival != null && rng.NextDouble() < 0.4 ? bag.FindIndex(d => d.id == rival) : rng.Next(bag.Count); if (k < 0) k = 0; var d = bag[k]; bag.RemoveAt(k); var b = new Bot(this, d, m == Mode.Team ? (i < (n - 1) / 2 ? 0 : 1) : i + 1, SpawnFor(i)) { passive = m == Mode.Tutorial }; b.gun = d.special == "shell" ? Gun("magnum") : Gun("blaster"); fighters.Add(b); }
             if (m != Mode.Explore && m != Mode.Tutorial) { string[] loot = { "shotgun", "sniper", "rocket", "bouncer", "boomerang", "vortex", "bomb", "clasher", "spindrive", "stinger", "swarm", "railmaker", "portal", "flamer", "slugger", "magnum", "sawblade", "waveboard", "yanker", "bricklayer" }; int want = m == Mode.Royale ? 16 : 9; for (int i = 0; i < want && i < spots.Count; i++) pickups.Add(new Pickup { pos = spots[(i * 7 + 3) % spots.Count] + Vector3.up * 0.9f, gun = Gun(loot[rng.Next(loot.Length)]) }); for (int i = 0; i < 4 && i < spots.Count; i++) pickups.Add(new Pickup { pos = spots[(i * 11 + 5) % spots.Count] + Vector3.up * 0.7f, medkit = true }); }
+            if (swords.Count < Blade.All.Length)
+            {   // swords lie around like guns do, and one is always right next to you
+                pickups.Add(new Pickup { pos = NearMe(), blade = Blade.All[swords.Contains(Blade.All[1]) ? 5 : 1] }); int n2 = m == Mode.Royale ? 12 : 6; for (int i = 0; i < n2 && i < spots.Count; i++) pickups.Add(new Pickup { pos = spots[(i * 13 + 9) % spots.Count] + Vector3.up * 0.9f, blade = Blade.All[1 + (i + 1) % (Blade.All.Length - 1)] });
+            }
             if (m == Mode.Royale) { zoneCenter = (w.spawn + w.dummySpawn) * 0.5f; zone = 150; } startAt = m == Mode.Explore || m == Mode.Tutorial ? 0 : 2.4f; lastPos = player.pos;
             PlaceTape(); Intro();
+        }
+        public readonly List<Blade> swords = new List<Blade>();   // what your left hand has found. null = fists, always there
+        public void CycleSword(int d) { if (swords.Count < 2) { Fx.Word(left.pos + player.HeadFlat() * 0.5f, "GO FIND A SWORD", White, 0.5f); return; } Draw(swords[(swords.IndexOf(left.blade) + d + swords.Count) % swords.Count]); }
+        void Draw(Blade b) { left.blade = b; Fx.Sound(b != null ? "clang" : "grab", left.pos, 0.5f); Fx.Haptic(true, 0.5f, 0.05f); Fx.Word(left.pos + player.HeadFlat() * 0.6f + Vector3.up * 0.2f, b != null ? b.name : "FISTS", b != null ? b.color : White, 0.5f); }
+        Vector3 NearMe()
+        {
+            Vector3 f = (world.dummySpawn - world.spawn).Flat().Norm(), s = new Vector3(f.z, 0, -f.x); foreach (var o in new[] { f * 2.5f - s * 2, -s * 2.4f, s * 2.4f, f * 3.5f, -f * 2.4f }) { Vector3 at = world.spawn + o + Vector3.up * 1.4f; if (!world.phys.Overlap(at, 0.4f, SimWorld.SolidFilter, out _) && world.phys.Raycast(at, Vector3.down, 3, SimWorld.SolidFilter, out var c, out _) && !c.lava) return at - Vector3.up * 0.5f; } return world.spawn + Vector3.up * 0.9f;
+        }
+
+        // ---------------------------------------------------------------- ONE-PRESS BULLET MOVES: reflect, explode, ride, orbit
+        float moveReady, trajReady;
+        void TickMoves(ref InputFrame f)
+        {
+            if (!Live || !player.Alive) return; if (f.swordNext.Pressed) CycleSword(1); if (f.swordPrev.Pressed) CycleSword(-1);
+            if (f.traj.Pressed && now > trajReady) { trajReady = now + 5; SlowMo(1.6f); Fx.Sound("orb", player.pos, 0.6f); Say("PICK A MOVE", flat ? "N REFLECT   L EXPLODE   J RIDE   U ORBIT" : "X REFLECT   GRIP+X EXPLODE   TRIGGER+X RIDE   GRIP+Y ORBIT", 1.2f); }
+            int id = f.reflect.Pressed ? 0 : f.explode.Pressed ? 1 : f.ride.Pressed ? 2 : f.orbit.Pressed ? 3 : -1; if (id < 0) return; bool did = now >= moveReady && Move(id);
+            if (did) { moveReady = now + (id == 0 ? 0.6f : 0.25f); f.xEaten = true; f.dash.Pressed = false; } else if (flat || id == 3) { Fx.Word(player.HeadWorld + player.HeadForward * 1.5f, "NO BULLETS", White, 0.5f); Fx.Sound("block", player.pos, 0.4f); }
+        }
+        public bool Move(int id)
+        {
+            Projectile best = null; float bs = 1e9f; Vector3 me = player.Center, look = player.HeadForward;
+            foreach (var p in shots)
+            {
+                if (!p.Steerable) continue; Vector3 to = p.pos - me; float d = to.magnitude, s; if (id == 0) { float v = p.vel.magnitude; if (p.team == player.team || d > 14 || d > 4 && (v < 1 || -Vector3.Dot(p.vel, to) < 0.55f * v * d)) continue; s = d; }
+                else { if (d > 30) continue; float a = Mathf.Acos(Mathf.Clamp(Vector3.Dot(look, to / Mathf.Max(d, 0.01f)), -1, 1)); if (a > 0.75f && d > 4) continue; s = a * 12 + d * 0.4f; } if (s < bs) { bs = s; best = p; }
+            }
+            if (best == null) return false; best.moves++; Fx.Haptic(true, 0.8f, 0.06f); Style(12, "redirect");
+            switch (id)
+            {
+                case 0: { Fighter t = best.shooter != null && best.shooter.team != player.team && best.shooter.Alive ? best.shooter : AimTarget(player, best.pos, look, 60, -1); best.Throw((t != null ? (t.Center - best.pos).Norm() : look) * Mathf.Max(26, best.vel.magnitude * 1.2f), player); best.guide = t; Fx.Word(best.pos, "REFLECT!", new Color32(51, 204, 255, 255), 1); Fx.Sound("swat", best.pos, 1); break; }
+                case 1: { best.owner = player; best.team = player.team; Explode(best, Mathf.Max(3.4f, best.cfg.explode)); best.Despawn(); break; }
+                case 2: { best.MakeBoard(); best.pos = player.pos + Vector3.up * (player.Grounded ? best.Radius + 0.05f : -best.Radius); best.Throw(player.HeadFlat() * Mathf.Max(best.cfg.rideSpeed, player.vel.FlatLen()), player); player.RideNow(best); Fx.Word(best.pos, "RIDE!", new Color32(77, 255, 210, 255), 1); Style(10, "surf"); break; }
+                default: { best.Throw(best.vel, player); best.orbitUntil = now + 6; Vector3 o = best.pos - me; best.orbitA = Mathf.Atan2(o.z, o.x); Fx.Word(best.pos, "ORBIT!", new Color32(159, 123, 255, 255), 1); Fx.Sound("homing", best.pos, 0.7f); break; }
+            }
+            return true;
         }
         static float Look(Vector3 a, Vector3 b) { Vector3 d = b - a; return Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg; }
         public GunDef Gun(string id) => guns.Find(g => g.id == id) ?? guns[0];
@@ -44,7 +84,7 @@ namespace Ricochet
         {
             real = Mathf.Min(real, 0.05f); float dt = real; if (stopT > 0) { stopT -= real; dt = real * 0.05f; } else if (slowT > 0) { slowT -= real; dt = real * 0.4f; } if (dt <= 0) return; now += dt; world.Tick(dt, now);
             if (!Live || !player.Alive) { bool a = f.jump.Held, d = f.dash.Held; f.move = Vector2.zero; f.jump = f.dash = f.homing = f.slide = default; f.left.trigger = f.right.trigger = default; if (!Live) f.left.grip = f.right.grip = default; }
-            TickHoming(ref f); player.statMul = now < odUntil ? 1.25f : 1; player.fireBonus = now < odUntil ? 1.25f : 1; player.bonusDashes = now < odUntil ? 1 : 0;
+            TickMoves(ref f); TickHoming(ref f); player.statMul = now < odUntil ? 1.25f : 1; player.fireBonus = now < odUntil ? 1.25f : 1; player.bonusDashes = now < odUntil ? 1 : 0;
             player.Simulate(ref f, dt, now); duel.Tick(f, dt); left.Tick(f.left, dt); right.Tick(f.right, dt); if (f.next.Pressed) arsenal.Cycle(1); if (f.prev.Pressed) arsenal.Cycle(-1); if (f.slot >= 0 && f.slot < arsenal.owned.Count) arsenal.Select(arsenal.owned[f.slot]); arsenal.Tick(right, dt);
             for (int i = 0; i < fighters.Count; i++) if (fighters[i] is Bot b) { if (Live) b.Tick(dt, now); else b.clock = now; }
             for (int i = 0; i < shots.Count; i++) shots[i].Tick(dt); shots.RemoveAll(p => p.state == ProjState.Dead); TickBodies(dt); TickRings(dt); TickPickups(); TickMomentum(); if (mode == Mode.Explore) TickTape(); else if (tapeHere) TickTape(); if (step >= 0) TickTutorial(f); TickRules(dt);
@@ -97,9 +137,11 @@ namespace Ricochet
             float spd = player.vel.magnitude; if (spd < 17 || now < ramT || duel.Active || !player.Alive) return;
             foreach (var f in fighters) if (f.team != player.team && f.Alive && Vector3.Distance(f.Center, player.Center) < 1.3f + f.radius && Vector3.Dot(player.vel, f.Center - player.Center) > 0) { ramT = now + 0.5f; if (f.TakeHit(new Hit(Mathf.Min(16, spd * 0.45f), spd * 0.55f, 8, player.vel.Norm() + Vector3.up * 0.3f, f.Center, player, true))) { Fx.Word(f.Center, "RAM!", Gold, 1.4f); Style(12, "ram"); HitStop(0.05f); } return; }
         }
+        public Action<float> onPound;
         void OnEvent(string e)
         {
-            if (e == "stomp" || e == "slam" && player.vel.magnitude > 0) { Fx.Sound("pop", player.pos, 1); foreach (var f in fighters) if (e == "stomp" && f.team != player.team && f.Alive && Vector3.Distance(f.pos, player.pos) < 5.5f) { f.TakeHit(new Hit(8, 0, 0, Vector3.up, f.Center, player, true) { kbScale = 0 }); f.Stun(0.9f); } }
+            bool big = player.def.special == "stomp";   // the heavy two hit the floor harder than you do
+            if (e == "stomp" || e == "slam" && player.vel.magnitude > 0) { Fx.Sound("pop", player.pos, 1); foreach (var f in fighters) if (e == "stomp" && f.team != player.team && f.Alive && Vector3.Distance(f.pos, player.pos) < (big ? 5.5f : 4) + (f.isBoss ? f.radius : 0)) { f.TakeHit(new Hit(big ? 8 : 6, 0, 0, Vector3.up, f.Center, player, true) { kbScale = 0 }); f.Stun(big ? 0.9f : 0.6f); } if (e == "stomp") { Fx.Word(player.pos + Vector3.up * 0.3f, "POUND!", Gold, big ? 1.5f : 1.1f); onPound?.Invoke(big ? 5.5f : 4); } }
             if (e == "tornado") foreach (var f in fighters) if (f.team != player.team && f.Alive && Vector3.Distance(f.pos, player.pos) < 3.4f) f.TakeHit(new Hit(8, 12, 8, (f.pos - player.pos).Norm() + Vector3.up, f.Center, player, true));
             if (e == "slide") foreach (var f in fighters) if (f.team != player.team && f.Alive && Vector3.Distance(f.pos, player.pos) < 2.2f) f.TakeHit(new Hit(5, 9, 6, player.vel.Norm() + Vector3.up, f.pos, player, true));
             if (e == "wallrun" || e == "grind" || e == "airjump" || e == "gate") Style(3, e); if (step >= 0) lastEvent = e;
@@ -179,7 +221,8 @@ namespace Ricochet
                 var k = pickups[i]; if (now > k.until) { pickups.RemoveAt(i); continue; } if (now < k.readyAt) continue;
                 foreach (var f in fighters)
                 {
-                    if (!f.Alive || f.isBoss || Vector3.Distance(f.Center, k.pos) > (f == player ? 1.7f : 1.3f)) continue; if (k.cupcake) { if (f != player) continue; player.Heal(25); player.boost = 100; Fx.Word(k.pos, "NOM! +25", Pink, 1.4f); Fx.Sound("overdrive", k.pos, 0.6f); pickups.RemoveAt(i); break; }
+                    if (!f.Alive || f.isBoss || Vector3.Distance(f.Center, k.pos) > (f == player ? 1.7f : 1.3f)) continue;
+                    if (k.blade != null) { if (f != player || swords.Contains(k.blade)) continue; swords.Add(k.blade); Draw(k.blade); Say(k.blade.name, swords.Count > 3 ? flat ? "B = SWAP SWORDS" : "LEFT GRIP + RIGHT STICK UP/DOWN = SWAP" : "JUST SWING IT. NO BUTTON", 1.6f); k.readyAt = now + 12; break; } if (k.cupcake) { if (f != player) continue; player.Heal(25); player.boost = 100; Fx.Word(k.pos, "NOM! +25", Pink, 1.4f); Fx.Sound("overdrive", k.pos, 0.6f); pickups.RemoveAt(i); break; }
                     if (k.medkit) { if (f.health >= f.maxHealth) continue; f.Heal(40); k.readyAt = now + 20; Fx.Word(k.pos, "+40", new Color32(102, 255, 130, 255), 1); Fx.Sound("catch", k.pos, 0.8f); break; }
                     if (f == player) { arsenal.Give(k.gun.id); Fx.Word(k.pos, k.gun.name + "!", k.gun.color, 1.1f); Fx.Haptic(false, 0.8f, 0.1f); } else ((Bot)f).gun = k.gun.damage > 0 && k.gun.id != "portal" && k.gun.id != "railmaker" && k.gun.id != "bricklayer" && k.gun.id != "waveboard" && k.gun.id != "yanker" ? k.gun : ((Bot)f).gun; k.readyAt = now + 12; Fx.Sound("grab", k.pos, 0.7f); break;
                 }
@@ -221,11 +264,11 @@ namespace Ricochet
         public string ExploreStatus() { string s = "SHARDS " + shardsGot + "/" + shardTotal + "   TAPES " + (story?.found.Count ?? 0) + "/22   "; if (!tapeHere) return s + "TAPE FOUND"; float d = Vector3.Distance(tapePos, player.pos); return s + (d < 15 ? "RIGHT THERE" : d < 35 ? "HOT" : d < 70 ? "WARM" : "COLD"); }
         string lastEvent = "";
         public static readonly string[][] Steps = {
-            new[] { "MOVE", "Left stick. Walk it off.", "WASD to run, mouse to look." }, new[] { "JUMP", "A to jump. Again in the air.", "SPACE. Again in the air." }, new[] { "DASH", "Hold X to BOOST. Tap it to dash.", "Hold SHIFT to BOOST. Tap it to dash." }, new[] { "SLIDE", "Click the right stick while running.", "C while running." }, new[] { "GRAPPLE", "Point the grapple high, hold right trigger, let go to fling.", "Hold left click on something high." }, new[] { "HOMING", "Look at the green marker, press B.", "Look at the green marker, press Q." }, new[] { "HIT HIM", "Swing your left hand at the orange idiot. For real. Swing.", "Right click swings the sword. Get close." }, new[] { "SURF", "Fire the WAVEBOARD. You're riding a bullet. Look up to climb.", "Left click. Look up to climb." } };
+            new[] { "MOVE", "Left stick. Walk it off.", "WASD to run, mouse to look." }, new[] { "JUMP", "A to jump. Again in the air.", "SPACE. Again in the air." }, new[] { "DASH", "Push the left stick IN. Hold it to BOOST.", "Hold SHIFT to BOOST. Tap it to dash." }, new[] { "SLIDE", "Click the right stick while running.", "C while running." }, new[] { "GROUND POUND", "Jump, then click the right stick.", "Jump, then C in the air." }, new[] { "GRAPPLE", "Point the grapple high, hold right trigger, let go to fling.", "Hold left click on something high." }, new[] { "HOMING", "Look at the green marker, press B.", "Look at the green marker, press Q." }, new[] { "HIT HIM", "Swing your left hand at the orange idiot. For real. Swing.", "Right click swings the sword. B swaps swords." }, new[] { "SURF", "Fire the WAVEBOARD. You're riding a bullet. Look up to climb.", "Left click. Look up to climb." } };
         void TickTutorial(in InputFrame f)
         {
             run += Mathf.Min(1, Vector3.Distance(player.pos, lastPos)); lastPos = player.pos; string e = lastEvent; lastEvent = ""; var t = Steps[step]; subText = (step + 1) + "/" + Steps.Length + "  " + (flat ? t[2] : t[1]); bigText = t[0]; bigUntil = now + 1;
-            bool ok = step == 0 ? run > 12 : step == 1 ? e == "airjump" : step == 2 ? e == "boost" : step == 3 ? e == "slide" : step == 4 ? e == "grapple" : step == 5 ? e == "hominghit" || e == "homing" : step == 6 ? e == "landed" : e == "surf" || player.surfing; if (!ok) return; Fx.Word(player.Center + player.HeadFlat() * 2 + Vector3.up * 0.4f, "NICE!", new Color32(77, 255, 102, 255), 1.2f); Fx.Sound("ring", player.pos, 1); step++; if (step == 4) arsenal.Select(Gun("grapple")); if (step == 7) arsenal.Select(Gun("waveboard")); if (step < Steps.Length) return; step = -1; over = true; won = true; Say("DONE!", "YOU ARE QUALIFIED TO BE HIT BY STRANGERS", 1e6f);
+            bool ok = step == 0 ? run > 12 : step == 1 ? e == "airjump" : step == 2 ? e == "boost" : step == 3 ? e == "slide" : step == 4 ? e == "stomp" : step == 5 ? e == "grapple" : step == 6 ? e == "hominghit" || e == "homing" : step == 7 ? e == "landed" : e == "surf" || player.surfing; if (!ok) return; Fx.Word(player.Center + player.HeadFlat() * 2 + Vector3.up * 0.4f, "NICE!", new Color32(77, 255, 102, 255), 1.2f); Fx.Sound("ring", player.pos, 1); step++; if (step == 5) arsenal.Select(Gun("grapple")); if (step == 8) arsenal.Select(Gun("waveboard")); if (step < Steps.Length) return; step = -1; over = true; won = true; Say("DONE!", "YOU ARE QUALIFIED TO BE HIT BY STRANGERS", 1e6f);
         }
     }
 }

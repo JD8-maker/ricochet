@@ -61,6 +61,9 @@ const recipes = {
   grab: (v) => tone('triangle', 300, 200, 0.08, 0.15 * v),
   // the OOMPH: sub drop + chest-thump + crunchy air
   oomph: (v) => { tone('sine', 110, 28, 0.7, 0.9 * v); tone('triangle', 220, 50, 0.35, 0.35 * v); noise(0.45, 0.55 * v, 700, 0.5); noise(0.12, 0.35 * v, 4000, 2); },
+  swish: (v) => { noise(0.16, 0.34 * v, 2600, 1.4); tone('sine', 620, 210, 0.13, 0.08 * v); },
+  slash: (v) => { noise(0.1, 0.6 * v, 5200, 1.2); tone('sawtooth', 1500, 260, 0.12, 0.16 * v); tone('sine', 130, 48, 0.2, 0.55 * v); },
+  clang: (v) => { tone('square', 2350, 2280, 0.16, 0.07 * v); tone('triangle', 3720, 3600, 0.26, 0.13 * v); noise(0.05, 0.3 * v, 6000, 2); },
   thunk: (v) => { tone('sine', 150, 55, 0.25, 0.5 * v); noise(0.14, 0.3 * v, 900); },
   slam: (v) => { tone('sine', 90, 35, 0.3, 0.6 * v); noise(0.2, 0.35 * v, 500, 0.7); },
   ring: (v) => { tone('square', 1568, 1568, 0.05, 0.07 * v); tone('square', 2093, 2093, 0.16, 0.07 * v, 0.05); },
@@ -79,7 +82,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }

@@ -32,6 +32,8 @@ namespace Ricochet
         public float speed, gravity, radius, lifetime, maxBounces, restitution, damage, baseKb, growth, kbScale, explode, bounceGain, maxSpeed, selfKick, rideSpeed, rideMax, steer, squash; public Color32 shotColor;
         public bool pierce, boomerang, vortex, fuse, canCatch, canReflect, canRide, fly;
 
+        /// <summary>A copy of this bullet you can stand on, whatever it was before.</summary>
+        public GunDef Board() { var g = (GunDef)MemberwiseClone(); g.canRide = true; g.radius = Mathf.Max(0.35f, radius); g.rideSpeed = Mathf.Max(15, rideSpeed); g.rideMax = Mathf.Max(4, rideMax); g.steer = Mathf.Max(2.5f, steer); g.gravity = 0; g.lifetime = Mathf.Max(6, lifetime); g.boomerang = g.vortex = g.fuse = false; return g; }
         public static List<GunDef> Load(byte[] data)
         {
             var l = new List<GunDef>(); using var r = new BinaryReader(new MemoryStream(data)); int n = r.ReadInt32();

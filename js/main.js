@@ -1,38 +1,39 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12221100';
-import { Events } from './events.js?v=12221100';
-import { Juice } from './juice.js?v=12221100';
-import { updateBlocks } from './blocks.js?v=12221100';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12221100';
-import { Rings } from './rings.js?v=12221100';
-import { Lobby } from './lobby.js?v=12221100';
-import { Player } from './player.js?v=12221100';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12221100';
-import { Hand } from './hands.js?v=12221100';
-import { Tricks } from './tricks.js?v=12221100';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12221100';
-import { Frontiers } from './frontiers.js?v=12221100';
-import { Commander } from './command.js?v=12221100';
-import { Pause } from './pause.js?v=12221100';
-import { CHARS } from './characters.js?v=12221100';
-import { updateSky } from './sky.js?v=12221100';
-import { ArmShot } from './armshot.js?v=12221100';
-import { drawLogo } from './logo.js?v=12221100';
-import { Music } from './music.js?v=12221100';
-import { Modes, GAME_MODES } from './modes.js?v=12221100';
-import { Weapons } from './weapons.js?v=12221100';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12221100';
-import { SkyDuel } from './skyduel.js?v=12221100';
-import { Story } from './story.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12221100';
-import { Body } from './body.js?v=12221100';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12221100';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12221100';
-import { initFx, updateFx, impact } from './fx.js?v=12221100';
-import { initAudio, play } from './sfx.js?v=12221100';
-import { GEO, mesh, setColor } from './gfx.js?v=12221100';
+import { SwordRack } from './blades.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12221200';
+import { Events } from './events.js?v=12221200';
+import { Juice } from './juice.js?v=12221200';
+import { updateBlocks } from './blocks.js?v=12221200';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12221200';
+import { Rings } from './rings.js?v=12221200';
+import { Lobby } from './lobby.js?v=12221200';
+import { Player } from './player.js?v=12221200';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12221200';
+import { Hand } from './hands.js?v=12221200';
+import { Tricks } from './tricks.js?v=12221200';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12221200';
+import { Frontiers } from './frontiers.js?v=12221200';
+import { Commander } from './command.js?v=12221200';
+import { Pause } from './pause.js?v=12221200';
+import { CHARS } from './characters.js?v=12221200';
+import { updateSky } from './sky.js?v=12221200';
+import { ArmShot } from './armshot.js?v=12221200';
+import { drawLogo } from './logo.js?v=12221200';
+import { Music } from './music.js?v=12221200';
+import { Modes, GAME_MODES } from './modes.js?v=12221200';
+import { Weapons } from './weapons.js?v=12221200';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12221200';
+import { SkyDuel } from './skyduel.js?v=12221200';
+import { Story } from './story.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12221200';
+import { Body } from './body.js?v=12221200';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12221200';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12221200';
+import { initFx, updateFx, impact } from './fx.js?v=12221200';
+import { initAudio, play } from './sfx.js?v=12221200';
+import { GEO, mesh, setColor } from './gfx.js?v=12221200';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -43,7 +44,7 @@ export const COMFORT = [
   { name: 'FULL SEND', desc: 'light tunnel, real flips, no limits', vignette: 0.25, realFlips: true, floorRing: false, speedCap: 0 },
 ];
 const savedComfort = (() => { try { const v = Number(localStorage.getItem('ricochet.comfort')); return v >= 0 && v <= 2 && localStorage.getItem('ricochet.comfort') !== null ? v : 0; } catch (e) { return 0; } })();
-const game = { debugVisible: true, settings: { comfort: savedComfort, snapTurn: (() => { try { return localStorage.getItem('ricochet.snap') !== '0'; } catch (e) { return true; } })(), vignette: COMFORT[savedComfort].vignette, realFlips: COMFORT[savedComfort].realFlips, guns: 'map', arenaPlayers: 8, leftBlade: (() => { try { return localStorage.getItem('ricochet.leftBlade') || 'katana'; } catch (e) { return 'katana'; } })() } };
+const game = { debugVisible: true, settings: { comfort: savedComfort, snapTurn: (() => { try { return localStorage.getItem('ricochet.snap') !== '0'; } catch (e) { return true; } })(), vignette: COMFORT[savedComfort].vignette, realFlips: COMFORT[savedComfort].realFlips, guns: 'map', arenaPlayers: 8 } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
@@ -112,6 +113,10 @@ const weapons = new Weapons(game, scene, right); game.weapons = weapons;
 // dual wield (menu option): the left hand gets its own copy of whatever gun the right hand has out
 const leftWeapons = new Weapons(game, scene, left); leftWeapons.follow = weapons; game.leftWeapons = leftWeapons;
 const leftBlaster = new Blaster(game, left);
+const swords = new SwordRack(game, (B) => {   // swords work like guns: find them, keep them, swap them
+  play(B.reach ? 'clang' : 'grab', left.worldPos(new THREE.Vector3()), 0.5); left.pulse(0.5, 50);
+  impact(left.worldPos(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)), B.color || 0xffffff, B.name, 0.45);
+}); game.swords = swords;
 const music = new Music(); game.music = music;
 // BULLET TIME: the world (bullets, props, enemies, platforms) runs at 35% for a moment. You don't.
 let slowUntil = 0, stopUntil = 0;
@@ -179,7 +184,7 @@ game.startMatch = (mapId) => {
   game.settings.guns = selectedGunMode;
   const gunMode = game.settings.mode === 'sword' ? 'off' : ['explore', 'tutorial'].includes(game.settings.mode) ? 'all' : selectedGunMode;
   weapons.setLoadout(gunMode, game.now || 0);
-  leftWeapons.setLoadout(gunMode, game.now || 0);
+  leftWeapons.setLoadout(gunMode, game.now || 0); swords.reset(gunMode === 'all');
   modes.start(game.settings.mode || 'shootout', mapId); music.play(mapId);
   if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {});   // warm shaders without a stall
   story.onMatch(game.settings.mode || 'shootout', mapId); cakeT = (game.now || 0) + 8;
@@ -239,17 +244,17 @@ function specials(now) {
   }
 }
 function stompWave() {
-  const c = player.pos.clone();
+  const c = player.pos.clone(), big = player.char.special === 'stomp', R = big ? 5.5 : 4;   // BRICK and MARCUS hit the floor harder than you do
   for (const f of fighters) {
     if (f === player) continue;
-    const d = f.feet().distanceTo(c); if (d > 5.5) continue;
+    const d = f.feet().distanceTo(c); if (d > R) continue;
     const dir = f.feet().clone().sub(c).setY(0); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize().setY(0.8);
     if (f.team === player.team) continue;
-    f.hit({ melee: true, damage: 10 * (1 - d / 6), base: 0, growth: 0, knockbackScale: 0, dir, point: c.clone().setY(c.y + 0.5), source: player });
-    stun(f, 1.3, game.now);   // ground pound stuns everyone around you instead of scattering them
+    f.hit({ melee: true, damage: (big ? 10 : 7) * (1 - d / (R + 0.5)), base: 0, growth: 0, knockbackScale: 0, dir, point: c.clone().setY(c.y + 0.5), source: player });
+    stun(f, big ? 1.3 : 0.8, game.now);   // ground pound stuns everyone around you instead of scattering them
   }
-  for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
-  impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', 1.4); play('ringout', c, 0.9);
+  for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < R + 0.5) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
+  impact(c.clone().setY(c.y + 0.3), 0xffd16b, 'POUND!', big ? 1.4 : 1); play('ringout', c, 0.9);
 }
 function slideKick() {
   const speed = player.vel.length();
@@ -525,6 +530,10 @@ function loop() {
   if (modes.mode === 'shootout' && !commander.menu && frame.homing.pressed) weapons.cycle(1, now);
   const homingPress = frame.homing.pressed && modes.mode !== 'shootout' && !commander.menu;
   if (!player.arenaOut) { homing.tick(camera, player, homingPress, now); if (!commander.menu) tricks.gestures(frame, dt, vr); }
+  if (!game.inLobby && !commander.menu) {
+    if (frame.swordNext.pressed) swords.cycle(1); if (frame.swordPrev.pressed) swords.cycle(-1);
+    commander.quickInput(frame, left);
+  }
   frame.confirm = frame.jump.pressed;
   if (commander.menu) frame.jump.pressed = false; // A belongs to the bullet menu while it's open
   // FREEZE-FRAME: while the bullet menu is up you hang right where you are (even mid-air).

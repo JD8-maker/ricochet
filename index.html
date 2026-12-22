@@ -35,26 +35,26 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12221100</span></div>
+    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12221200</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
       <summary>Quest controls</summary>
       <table>
         <tr><td>Left stick</td><td>Move · click = dash · hold = sprint / BOOST</td></tr>
-        <tr><td>Right stick</td><td>Turn (snap) · click = slide</td></tr>
-        <tr><td>A / X / L3</td><td>A = jump (again in air = multi-jump) · X or left-stick click = dash. Hold dash = BOOST (meter on your left glove)</td></tr>
+        <tr><td>Right stick</td><td>Turn (snap) · click = slide on the ground, GROUND POUND in the air (every fighter). Jump or dash cancels the dive</td></tr>
+        <tr><td>A / X / L3</td><td>A = jump (again in air = multi-jump) · left-stick click = dash, hold = BOOST · X = REFLECT a bullet that is coming at you, or dash if there isn't one</td></tr>
         <tr><td>B</td><td>SHOOTOUT: switch to the next owned gun · other modes: home toward a visible target with a clear path · riding a bullet? B = SURF STRIKE</td></tr>
         <tr><td>Right trigger</td><td>Fire current gun · right stick UP/DOWN = switch gun (Blaster, Shotgun, Sniper, Rocket, Grapple, Bouncer, Boomerang, Vortex, Bomb, Clasher, SpinDrive). Clasher fires a visible lock-on bolt and bursts you toward a rival. Big guns add recoil to your speed</td></tr>
-        <tr><td>Grips</td><td>Catch projectiles · grab props, tower scrap, or swords · release objects to throw · make a fist and swing for a punch combo</td></tr>
+        <tr><td>Grips</td><td>Catch projectiles · grab props and tower scrap · release objects to throw · make a fist and swing for a punch combo</td></tr>
         <tr><td>Swing open hand</td><td>Swat projectiles back</td></tr>
-        <tr><td>Left trigger</td><td>Fist + trigger: charge for 0.6 seconds. Aim and swing toward a nearby rival for an IMPACT DASH haymaker; the hit restores BOOST. One charged hit per trigger press. Open-hand swings still swat shots. (DUAL WIELD: fires your left gun)</td></tr>
-        <tr><td>MELEE</td><td>Swing fists for a JAB → CROSS → UPPERCUT combo. Hit an opponent with a fast slide for a slide kick. Grab a glowing sword with grip and swing it for longer-range slashes.</td></tr>
+        <tr><td>Left trigger</td><td>Hold to charge your left hand for 0.6 seconds. Aim and swing toward a nearby rival for an IMPACT DASH haymaker; the hit restores BOOST. One charged hit per trigger press. Open-hand swings still swat shots. (DUAL WIELD: fires your left gun)</td></tr>
+        <tr><td>MELEE</td><td>Three hits in a row = combo (JAB → CROSS → UPPERCUT). Swords hit with the whole blade, cut everyone in the arc, knock crates and chop block towers. Hit someone with a fast slide for a slide kick. Desktop: F swings the left hand.</td></tr>
         <tr><td>CYLOOP</td><td>At boost speed, circle a rival from 2–6 m away and close the loop within 3.6 seconds. It pops them up and opens a combo; each rival has a short cooldown.</td></tr>
         <tr><td>PERFECT DODGE</td><td>Dash as a hostile shot narrowly misses. It redirects the round toward its owner, restores 12 BOOST, adds Overdrive, and briefly slows the arena. One return per dash.</td></tr>
         <tr><td>SPINDRIVE</td><td>A map pickup that fires a fast, lightly bouncing spin orb. Your running speed feeds the shot; choose RIDE in the trajectory menu to surf it.</td></tr>
         <tr><td>TORNADO</td><td>While moving, hold dash and click slide (VR: hold left-stick click and click right-stick; PC: hold E and tap C). Costs BOOST, launches you into a spin, knocks back nearby rivals, and redirects nearby enemy bullets toward rivals. Works on the ground or in the air.</td></tr>
-        <tr><td>TRAJECTORY</td><td>Tap Y to select a nearby bullet. You stay put while the arena keeps moving. Press A = REFLECT · B = ORBIT · X = RIDE · Y = EXPLODE EARLY.</td></tr>
+        <tr><td>BULLET MOVES</td><td>One press each, no menu: X = REFLECT the incoming bullet · LEFT GRIP + X = EXPLODE the one you're looking at · LEFT TRIGGER + X = RIDE it · LEFT GRIP + Y = ORBIT it around you. Desktop: N reflect · L explode · J ride · U orbit. Y tap (desktop Z) still opens the full trajectory menu: A reflect · B orbit · X ride · Y explode, right stick picks the bullet.</td></tr>
         <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
         <tr><td>GUNS</td><td>Default: FIND ON MAP. You start unarmed; the radar points to the nearest gun, and CPUs wait 7.5 seconds before hunting pickups. Touch a glowing gun to grab it. B switches to your next owned gun in SHOOTOUT; other modes use the right stick. Ammo refills over time.</td></tr>
         <tr><td>HEALTH</td><td>Combat modes use HP instead of damage percentages. Strong hits still launch, but earlier hits do not make later launches stronger. Grab a red-and-white MEDKIT to restore up to 35 HP; it respawns after a short delay.</td></tr>
@@ -76,7 +76,7 @@
         <tr><td>RINGS = HEALTH</td><td>Gold rings trail every boost pad, rail, speed gate and spawn lane. Each one = +6 boost and +2 HP. Getting hit SPILLS rings in proportion to the damage (1 ring per 2 HP, up to 20): grab them back fast to heal the hit. Shots knock 3 rings out of a rival, MELEE hits knock out 6.</td></tr>
         <tr><td>BANKS</td><td>Gold-trimmed BANK buildings (DOWNTOWN has two, MEGAMIX city has one, and 10 stages got an annex block with a bank) have a $ VAULT room on the ground floor stacked with 30 rings. Run in mid-fight to heal. An emptied vault restocks after 30 s. On annex stages a gold rail beside spawn takes you there; a launch pad brings you home.</td></tr>
         <tr><td>MORE BUILDINGS</td><td>KIDDIE POOL, CLOSE QUARTERS, LOOPHOLE LAGOON, REACTOR CORE, PINBALL PIT, MEGAMALL, SHIPYARD, NEON OVERPASS, CONSERVATORY and MAGMA MOSH PIT each got an annex block: a bank plus two enterable buildings (stairwell pads, windows, roofs).</td></tr>
-        <tr><td>LEFT-HAND BLADE</td><td>Your left hand carries a melee slot: FISTS, KATANA, GREATSWORD, DAGGER, FLAMEBRAND (+boost per hit), ZAP SABER (stuns) or WARHAMMER (stun + home-run launch). Swap it in the pause menu (LEFT HAND row, A to cycle). Hold grip and swing. Saved between sessions.</td></tr>
+        <tr><td>LEFT HAND = CLOSE COMBAT</td><td>Just swing: fist or sword, no button. Touch a floating sword to keep it: KATANA, GREATSWORD, DAGGER, FLAMEBRAND (+boost per hit), ZAP SABER (stuns) or WARHAMMER (launches). Swap between the ones you found with LEFT GRIP + right stick up/down (desktop B). Hold grip = GUARD: bullets that touch the blade bounce off. Hold left trigger 0.6 s = charged hit.</td></tr>
         <tr><td>CLOSE-UP BONUS</td><td>Melee hits (fists, blades, homing attack, boost rams) do 25% more damage than bullets, heal you 3 HP, give boost and knock 6 rings loose. Right stick tap is still the ground pound.</td></tr>
         <tr><td>NEW FIGHTERS</td><td>WHIRL (hold jump in the air to FLY on a rotor pack, 3 s), SABLE (glide + 3x ring magnet), UMBRA (air dashes WARP 7 m), BASTION (war machine: guns reload 2x, barely launchable), GRIT (climb walls by holding jump, glide, spiked fists).</td></tr>
         <tr><td>COMFORT</td><td>Pause menu → COMFORT cycles COMFY (default: strong tunnel vignette, no view-spinning flips, a fixed floor ring at your feet, 32 m/s top speed in VR), NORMAL (medium tunnel, no spins) and FULL SEND (light tunnel, real flips, no cap). TURNING toggles snap or smooth turn. Both are saved.</td></tr>
@@ -89,7 +89,7 @@
         <tr><td>STORY + EXPLORE</td><td>EXPLORE mode: no enemies, all guns, 5 shards and one hidden story tape per stage (22 total). Tapes unlock each fighter's story in the STORY LOG on the menu. New here? Pick TUTORIAL.</td></tr>
         <tr><td>MORE GUNS</td><td>FLAMER (full-auto short-range fire), SLUGGER (point-blank truck-hit slug), MAGNUM (6-shot hand cannon, 1 ricochet), SAWBLADE (saw that pings off walls 6 times and slices through everyone).</td></tr>
         <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Blast out a level and everything above it falls; some falling blocks break into loose scrap. Grab scraps with a grip and release to throw them for a heavy hit. Smash every enemy core to win. Health depletes from hits; grab glowing medkits to recover. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
-        <tr><td>MAKO</td><td>Air-slide to spend boost on a forward TIDE SURGE. Her special has a short cooldown.</td></tr>
+        <tr><td>MAKO</td><td>Click slide in the air while pushing a direction to spend boost on a forward TIDE SURGE. Stick still = normal ground pound.</td></tr>
         <tr><td>RONIN</td><td>Both controller hands carry blades. A committed swing cuts a visible slash through the target; charged slashes hit harder and restore BOOST. Ronin has no fist lunge.</td></tr>
         <tr><td>SONIC ROUTES</td><td>NEON OVERPASS has ground-to-ground loop routes: enter at the lower left, run up and over, then exit at the lower right. Hit a glowing approach pad and carry 20+ m/s into the loop; hold dash inside for extra speed. Jump mid-loop to launch out early. Marked walls support upward wall runs; hold dash to climb faster and jump to kick away with extra momentum.</td></tr>
         <tr><td>GRIND RAILS</td><td>Land on any glowing rail and you lock on and grind. Downhill = free speed, you keep all your momentum, hold dash to rail-boost, fire a big gun backwards to rail-rocket, jump to launch off with a bonus, click slide to drop off</td></tr>
@@ -99,7 +99,6 @@
         <tr><td>NEW GUNS</td><td>BOUNCER (balls get faster + harder every bounce) · BOOMERANG (curves out, slices through, comes back) · VORTEX (black hole: sucks everything in, then bursts) · SPINDRIVE (your speed powers a rideable spin orb)</td></tr>
         <tr><td>BULLET TIME</td><td>When Overdrive fills up, the world slows to 35% for a second. You don't.</td></tr>
         <tr><td>MUSIC</td><td>Every map has its own song (made live in code). Toggle it on the menu screen</td></tr>
-        <tr><td>TRAJECTORY</td><td><b>Tap Y</b> (desktop: Z). You stay in place while the arena keeps moving; right stick <b>◀▶ picks a bullet</b>. The menu has exactly four direct actions: <b>A REFLECT</b> (auto-aim at the shooter or nearest opponent) · <b>B ORBIT</b> · <b>X RIDE</b> · <b>Y EXPLODE EARLY</b>. PC uses 1–4. Your velocity is preserved when you resume.</td></tr>
         <tr><td>CLIMB</td><td>Grip any wall or ledge, pull down to climb, let go while pulling to launch</td></tr>
         <tr><td>GLIDE</td><td>In the air, hold both arms out wide. Look down to dive, look up to pull up</td></tr>
         <tr><td>FLIP</td><td>Throw both hands up over your head (from the ground = jump + flip). 2 per jump</td></tr>
@@ -130,6 +129,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12221100"></script>
+<script type="module" src="js/main.js?v=12221200"></script>
 </body>
 </html>

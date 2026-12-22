@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -27,7 +27,9 @@ export class InputFrame {
     this.aButton = new Button(); this.xButton = new Button(); this.yButton = new Button();
     this.debug = new Button(); this.dummy = new Button();
     this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button();
-    this.armShot = new Button(); this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); this.traj = new Button(); // filled from arm gestures in VR, keys on desktop
+    this.armShot = new Button(); this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); this.traj = new Button();
+    this.swordNext = new Button(); this.swordPrev = new Button(); this.xEaten = false;   // xEaten: this X press was a bullet move, so it is not a dash
+    this.reflect = new Button(); this.explode = new Button(); this.ride = new Button(); this.orbit = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
 
@@ -63,12 +65,17 @@ export class XRInput {
     const rx = ax(rg, 2); f.turnAxis = Math.abs(rx) < 0.2 ? 0 : rx; f.turnDegrees = 0;
     // right stick up/down = next/previous gun (only when the stick is clearly vertical, so turning doesn't trigger it)
     const ry = ax(rg, 3), vert = Math.abs(ry) > 0.75 && Math.abs(rx) < 0.45;
-    f.weaponNext.set(vert && ry < 0); f.weaponPrev.set(vert && ry > 0); f.weaponSlot = -1;
+    const lGrip = f.left.grip.held, lTrig = f.left.trigger.held;   // LEFT GRIP + right stick = swap swords instead of guns
+    f.weaponNext.set(vert && ry < 0 && !lGrip); f.weaponPrev.set(vert && ry > 0 && !lGrip); f.weaponSlot = -1;
+    f.swordNext.set(vert && ry < 0 && lGrip); f.swordPrev.set(vert && ry > 0 && lGrip);
     const stick = b(lg, 3);
     f.flipBtn = false;
     f.sprint = stick;
-    f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); f.dash.set(b(lg, 4) || stick); f.slide.set(b(rg, 3));
-    f.aButton.set(b(rg, 4)); f.xButton.set(b(lg, 4));
+    f.jump.set(b(rg, 4)); f.homing.set(b(rg, 5)); const xb = b(lg, 4); if (!xb) f.xEaten = false; f.dash.set((xb && !f.xEaten) || stick); f.slide.set(b(rg, 3));
+    f.aButton.set(b(rg, 4)); f.xButton.set(xb);
+    // ONE-PRESS BULLET MOVES: X = reflect, grip+X = explode, trigger+X = ride, grip+Y = orbit. No bullet around? X is still a dash.
+    const xNew = f.xButton.pressed;
+    f.reflect.pressed = xNew && !lGrip && !lTrig; f.explode.pressed = xNew && lGrip; f.ride.pressed = xNew && lTrig && !lGrip;
     // Y tap opens trajectory control; holding Y opens the pause menu.
     const y = b(lg, 5);
     let tap = false, long = false;
@@ -78,7 +85,7 @@ export class XRInput {
     let spare = false;
     for (const g of [lg, rg]) if (g) for (let i = 6; i < g.buttons.length; i++) if (g.buttons[i] && g.buttons[i].pressed) spare = true;
     if (lg && b(lg, 2)) spare = true;
-    f.traj.set(tap); f.yButton.set(tap); f.dummy.set(false); f.menu.set(long || spare); f.debug.set(false); // Y hold / ≡ = pause menu
+    f.orbit.set(tap && lGrip); f.traj.set(tap && !lGrip); f.yButton.set(tap); f.dummy.set(false); f.menu.set(long || spare); f.debug.set(false); // Y hold / ≡ = pause menu
   }
 
   pose(entry, h) {
@@ -129,6 +136,7 @@ export class DesktopInput {
     f.jump.set(this.k('Space')); f.dash.set(this.k('KeyE')); f.homing.set(this.k('KeyQ')); f.aButton.set(false); f.xButton.set(false); f.yButton.set(false);
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
     f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(false); f.traj.set(this.k('KeyZ')); f.armShot.set(this.k('KeyH')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
+    f.reflect.set(this.k('KeyN')); f.ride.set(this.k('KeyJ')); f.orbit.set(this.k('KeyU')); f.explode.set(this.k('KeyL')); f.swordNext.set(this.k('KeyB')); f.swordPrev.set(false);
     f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;
     f.weaponSlot = -1; for (let i = 0; i < 9; i++) if (this.k('Digit' + (i + 1)) && !this.digitHeld[i]) f.weaponSlot = i;
     if (this.k('Digit0') && !this.digitHeld[9]) f.weaponSlot = 9;

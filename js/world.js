@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { GEO, mesh } from './gfx.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { GEO, mesh } from './gfx.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).

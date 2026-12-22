@@ -11,21 +11,22 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221100';
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221100';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12221100';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221100';
-import { CHARS, buildFigure } from './characters.js?v=12221100';
-import { Dummy, getCpuLevel } from './dummy.js?v=12221100';
-import { Boss } from './boss.js?v=12221100';
-import { Siege } from './siege.js?v=12221100';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221100';
-import { SLOTS, WEAPONS } from './weapons.js?v=12221100';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221200';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12221200';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221200';
+import { CHARS, buildFigure } from './characters.js?v=12221200';
+import { Dummy, getCpuLevel } from './dummy.js?v=12221200';
+import { Boss } from './boss.js?v=12221200';
+import { Siege } from './siege.js?v=12221200';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221200';
+import { SLOTS, WEAPONS } from './weapons.js?v=12221200';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12221200';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -75,7 +76,7 @@ export class Modes {
   constructor(game, scene, camera) {
     this.game = game; this.scene = scene; this.camera = camera;
     this.mode = 'free'; this.map = null; this.phase = 'idle'; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0;
-    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.healingPickups = [];
+    this.objs = []; this.targets = []; this.rings = []; this.swordPickups = []; this.gunPickups = []; this.healingPickups = [];
     this.shooterHitHook = (f, h, kb) => {
       if (this.mode === 'shootout' && h.source === this.game.player && h.trajectoryAction) {
         this.style = awardTrajectoryStyle(this.style, h.trajectoryAction, Number.isFinite(h.time) ? h.time : (this.game.now || 0));
@@ -153,6 +154,7 @@ export class Modes {
     this.gunBotPickupReady = gunMode === 'map' ? (g.now || 0) + 7.5 : 0;
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
     if (gunMode === 'map') this.spawnGunPickups();
+    if (gunMode !== 'all' && !['race', 'rings'].includes(mode)) this.spawnSwordPickups();
     if (this.usesHealth) this.spawnHealingPickups();
     if (mode === 'targets' || mode === 'combo') this.spawnTargets();
     if (mode === 'combo') {
@@ -267,7 +269,7 @@ export class Modes {
 
   stop() {
     for (const o of this.objs) this.scene.remove(o);
-    for (const p of this.gunPickups) { if (p.label && p.label.material) { if (p.label.material.map) p.label.material.map.dispose(); p.label.material.dispose(); } }
+    for (const p of [...this.gunPickups, ...this.swordPickups]) { if (p.label && p.label.material) { if (p.label.material.map) p.label.material.map.dispose(); p.label.material.dispose(); } }
     if (this.hill && this.hill.label && this.hill.label.material) { if (this.hill.label.material.map) this.hill.label.material.map.dispose(); this.hill.label.material.dispose(); }
     for (const t of this.targets) { const i = fighters.indexOf(t); if (i >= 0) fighters.splice(i, 1); const h = homingTargets.indexOf(t.homing); if (h >= 0) homingTargets.splice(h, 1); }
     for (const f of this.arenaRoster || []) if (f.teamRing) {
@@ -281,7 +283,7 @@ export class Modes {
     this.arenaRoster = []; this.arenaStocks = new Map();
     for (const r of this.rivals || []) { const i = fighters.indexOf(r); if (i >= 0) fighters.splice(i, 1); }
     if (this.game.player) { this.game.player.team = 0; }
-    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.healingPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0; this.hill = null; this.hillScore = [0, 0];
+    this.objs = []; this.targets = []; this.rings = []; this.gunPickups = []; this.swordPickups = []; this.healingPickups = []; this.rivals = []; this.course = null; this.ghost = null; this.targetRespawns = []; this.comboSpawns = []; this.comboSpawnIdx = 0; this.hill = null; this.hillScore = [0, 0];
     this.arrow.visible = false; this.status.visible = false; this.radar.visible = false; this.banner.visible = false;
     const d = this.game.dummy;
     if (d) { d.active = false; d.arenaOut = false; if (!d.root.visible) { d.root.visible = true; d.root.position.copy(d.spawn); d.vel.set(0, 0, 0); } }
@@ -353,6 +355,33 @@ export class Modes {
       label.position.y = 0.66; obj.add(label);
       return { id, obj, orb, ring, label, homeY: points[index].y, phase: index * 0.73, respawnAt: 0 };
     }));
+  }
+
+  /** Swords sit around the map like guns do. One is always right next to you so you never start a fight empty-handed. */
+  spawnSwordPickups() {
+    const ids = BLADE_ORDER.filter((id) => id !== 'fists'), n = this.map === 'park' || this.map === 'close' ? 6 : 12;
+    const pts = this.spots(n + 1, this.bigMap() ? 11 : 5, this.mapRange(), 1.3).slice(1), pl = this.game.player, near = pl.pos.clone().add(new THREE.Vector3(2.2, 1.2, 0));
+    const first = pl.char?.special === 'sword' ? 'zapsaber' : 'katana';
+    this.swordPickups = [[first, near], ...pts.map((p, i) => [ids[(i + 1) % ids.length], p])].map(([id, p], i) => {
+      const B = BLADES[id], obj = new THREE.Group(), spin = new THREE.Group(); obj.position.copy(p); this.scene.add(obj); this.objs.push(obj); obj.add(spin); spin.rotation.z = 0.35;
+      const part = (c, x, y, z, py, o) => { const m = mesh(GEO.box, c, { parent: spin, ...o }); m.scale.set(x, y, z); m.position.y = py; return m; };
+      part(B.color, B.w * 1.4, B.len, 0.05, B.len / 2 - 0.25, { emissive: B.glow || 0.35 }); part(B.guard, 0.2, 0.05, 0.09, -0.27); part(0x2a2036, 0.05, 0.2, 0.05, -0.39);
+      if (B.head) part(0x8a8f9a, 0.36, 0.2, 0.2, B.len - 0.25);
+      const ring = mesh(GEO.ring, B.color, { parent: obj, emissive: 0.8, outline: false }); ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.6); ring.position.y = -0.6;
+      const label = textSprite(B.name, hex(B.color), 0.2); label.position.y = 1.05; obj.add(label);
+      return { id, obj, spin, label, homeY: p.y, phase: i * 0.9, respawnAt: 0 };
+    });
+  }
+  tickSwordPickups(dt, now) {
+    const g = this.game, me = g.player.center(new THREE.Vector3()), hand = g.hands.left.worldPos(new THREE.Vector3());
+    for (const p of this.swordPickups) {
+      if (!p.obj.visible) { if (now < p.respawnAt) continue; p.obj.visible = true; }
+      p.obj.position.y = p.homeY + Math.sin(now * 2 + p.phase) * 0.12; p.spin.rotation.y += dt * 1.6;
+      if (g.swords.has(p.id) || g.player.arenaOut || (p.obj.position.distanceTo(me) > 1.3 && p.obj.position.distanceTo(hand) > 0.6)) continue;
+      g.swords.grant(p.id); p.obj.visible = false; p.respawnAt = now + 16;
+      const n = g.swords.owned.size;
+      this.say(BLADES[p.id].name, hex(BLADES[p.id].color), 1.2, n > 2 ? (g.vr ? 'LEFT GRIP + RIGHT STICK UP/DOWN = SWAP' : 'B = SWAP SWORDS') : 'JUST SWING IT');
+    }
   }
 
   spawnHealingPickups() {
@@ -710,7 +739,7 @@ export class Modes {
   tick(dt, now) {
     const g = this.game;
     if (this.banner.visible && now > this.bannerUntil) this.banner.visible = false;
-    this.tickGunPickups(dt, now);
+    this.tickGunPickups(dt, now); this.tickSwordPickups(dt, now);
     this.drawRadar(now);
     if (this.mode === 'free') {
       this.tickHealingPickups(dt, now);

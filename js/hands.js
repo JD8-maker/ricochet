@@ -2,16 +2,16 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { mesh } from './gfx.js?v=12221100';
-import { active as projectiles, pushback } from './projectiles.js?v=12221100';
-import { bodies } from './world.js?v=12221100';
-import { fighters } from './combat.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
-import { bladeFor, BLADES } from './blades.js?v=12221100';
-import { stun } from './combat.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { mesh } from './gfx.js?v=12221200';
+import { active as projectiles, pushback, hooks } from './projectiles.js?v=12221200';
+import { bodies } from './world.js?v=12221200';
+import { fighters } from './combat.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
+import { bladeFor, BLADES } from './blades.js?v=12221200';
+import { stun } from './combat.js?v=12221200';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -29,7 +29,8 @@ export class Hand {
     this.prevHandPos = new THREE.Vector3(); this.hasPrevHandPos = false;
     this.bladePrevPos = new THREE.Vector3(); this.bladePrevDir = new THREE.Vector3(0, 0, -1);
     this.bladePos = new THREE.Vector3(); this.bladeDir = new THREE.Vector3(0, 0, -1); this.bladeReady = false;
-    this.slashReady = 0; this.slashUntil = 0;
+    this.slashReady = 0; this.slashUntil = 0; this.clankReady = 0; this.swinging = false;
+    this.swing = 0; this.tipHist = Array.from({ length: 4 }, () => new THREE.Vector3()); this.tipDt = [0, 0, 0, 0]; this.tipI = 0; this.tipN = 0;
     const slashGeometry = new THREE.BufferGeometry();
     slashGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(42), 3));
     const slashIndices = [];
@@ -47,7 +48,9 @@ export class Hand {
     game.scene.add(this.traj);
   }
 
-  get blade() { return this.heldBody?.kind === 'sword' ? BLADES.katana : bladeFor(this.game, this); }
+  get blade() { return this.holding ? null : bladeFor(this.game, this); }
+  /** how far down the blade still cuts (a bit past the drawn tip, because VR arms lie) */
+  bladeLen(B) { return 1.24 * B.reach; }
   get team() { return this.game.player.team; }
   get holding() { return !!(this.heldProj || this.heldBody || this.climbCol); }
   forward(out) { return out.set(0, 0, -1).applyQuaternion(this.obj.getWorldQuaternion(_q)); }
@@ -55,7 +58,7 @@ export class Hand {
   holdPoint(out) { return this.worldPos(out).addScaledVector(this.forward(_c), 0.05); }
   label() {
     if (this.heldProj) return `HOLD ${this.heldProj.cfg.name} c${this.heldProj.charge.toFixed(1)}`;
-    if (this.heldBody) return this.anchored ? 'ANCHOR' : this.heldBody.kind === 'sword' ? 'SWORD · SWING' : this.heldBody.debris ? 'SCRAP · THROW' : 'CARRY';
+    if (this.heldBody) return this.anchored ? 'ANCHOR' : this.heldBody.debris ? 'SCRAP · THROW' : 'CARRY';
     if (this.climbCol) return 'CLIMB';
     if (this.pulling) return 'PULL';
     return this.in.grip.held ? (this.punchCharged ? 'FIST*' : 'FIST') : 'open';
@@ -68,6 +71,7 @@ export class Hand {
     if (this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); }
     this.worldPos(this.bladePos); this.forward(this.bladeDir).normalize();
     if (!this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); this.bladeReady = true; }
+    this.trackSwing(dt);
     this.slash.visible = !!this.blade && now < this.slashUntil;
     if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.24) * 0.9;
     if (input.grip.pressed) this.gripTime = now;
@@ -84,7 +88,6 @@ export class Hand {
     if (this.heldProj) return this.updateHeldProj(dt);
     if (this.heldBody) {
       this.updateHeldBody();
-      if (this.heldBody?.kind === 'sword' && input.grip.held) this.tryPunch();
       return;
     }
     if (this.climbCol) return this.updateClimb();
@@ -94,8 +97,21 @@ export class Hand {
     const cmd = this.game.commander;
     if (input.grip.pressed && this.game.vr && cmd.hasTagged(this)) { cmd.send(this, this.worldPos(_a), this.forward(_b)); return; }
     this.trySwat();
-    if (input.grip.held) { this.updateChargePunch(dt); this.tryPunch(); this.tryPull(); }
-    else { this.pulling = null; this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false; }
+    // The LEFT hand is your close-combat hand: sword or fist, it hits when you swing it. No button needed.
+    const melee = input.grip.held || (this.game.vr && (this.isLeft || !!this.blade)) && !this.game.inLobby;
+    if (melee) { if (input.grip.held || !this.game.settings.dual) this.updateChargePunch(dt); this.tryPunch(); }
+    if (input.grip.held) this.tryPull(); else this.pulling = null;
+    if (!melee) { this.chargeT = 0; this.punchCharged = false; this.chargeSpent = false; }
+  }
+
+  /** Swing speed in YOUR play space, so sprinting, falling or snap-turning never counts as a swing, but a wrist flick does. */
+  trackSwing(dt) {
+    const B = this.blade, tip = this.tipHist[this.tipI = (this.tipI + 1) % 4];
+    tip.set(0, 0, B ? -(0.08 + B.len) : -0.05).applyQuaternion(this.obj.quaternion).add(this.obj.position);
+    this.tipDt[this.tipI] = dt; this.tipN = this.tipB === B ? Math.min(4, this.tipN + 1) : 1; this.tipB = B;
+    let far = 0, t = 0;
+    for (let k = 0; k < this.tipN - 1; k++) { const i = (this.tipI - k + 4) % 4, j = (i + 3) % 4; far += this.tipHist[i].distanceTo(this.tipHist[j]); t += this.tipDt[i]; }
+    this.swing = t > 1e-4 ? far / t : 0;
   }
 
   trackVelocity(dt, now) {
@@ -192,25 +208,29 @@ export class Hand {
   }
 
   trySwat() {
-    const hs = this.vel.length();
-    if (hs < 2.2) return;
+    const B = this.blade, hs = B ? Math.max(this.vel.length(), this.swing) : this.vel.length();
+    const guard = !!B && this.in.grip.held;       // grip + sword = GUARD: bullets that touch the blade bounce off, swing or not
+    if (hs < 2.2 && !guard) return;
     const hp = this.worldPos(_a);
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       if (!p || p.state !== 'flying' || !p.cfg.canReflect || !p.canInteract || p.ridden || p.team === this.team) continue;
-      if (P.segPointDist(p.prev, p.pos, hp) > 0.2 + p.radius) continue;
-      const dir = _b.copy(this.vel).divideScalar(hs);
+      let gap = P.segPointDist(p.prev, p.pos, hp);
+      if (B) for (let k = 1; k <= 4; k++) gap = Math.min(gap, P.segPointDist(p.prev, p.pos, _d.copy(hp).addScaledVector(this.bladeDir, (0.08 + B.len) * k / 4)));
+      if (gap > 0.2 + p.radius) continue;
+      const dir = _b;
+      if (hs >= 2.2) dir.copy(this.vel).addScaledVector(this.bladeDir, 0.01).normalize(); else dir.copy(p.vel).negate().normalize();
       if (p.shooter && p.shooter.feet) {
         const toS = _c.copy(p.shooter.feet()).setY(p.shooter.feet().y + 1).sub(p.pos).normalize();
-        if (dir.dot(toS) > 0.6) dir.copy(toS);
+        if (dir.dot(toS) > (B ? 0.2 : 0.6)) dir.copy(toS);
       }
       this.aimAssist(dir, 6);
-      const speed = Math.max(p.vel.length() * 1.25, hs * 4);
+      const speed = Math.max(p.vel.length() * (hs < 2.2 ? 0.8 : 1.25), Math.min(hs, 9) * 4 * (hs < 2.2 ? 0 : 1));
       p.redirect(dir.clone().multiplyScalar(speed), this.team, this.game.player, this.now);
       this.pulse(1, 80);
       this.game.overdrive.register('redirect');
-      impact(hp, p.cfg.color, 'SWAT!', 0.7);
-      play('swat', hp);
+      impact(p.pos, p.cfg.color, B ? (hs < 2.2 ? 'BLOCK!' : 'DEFLECT!') : 'SWAT!', 0.7);
+      play(B ? 'clang' : 'swat', hp);
     }
   }
 
@@ -238,10 +258,10 @@ export class Hand {
       const tmp = { n: new THREE.Vector3(), depth: 0 };
       if (P.sphereContact(b.col, hp, 0.15, tmp) && 0.15 - tmp.depth < bestD) { best = b; bestD = 0.15 - tmp.depth; }
     }
-    if (!best) {   // forgiving reach: anything small within ~0.55 m of the hand (swords especially) still counts
+    if (!best) {   // forgiving reach: anything small within ~0.55 m of the hand still counts
       for (const b of bodies) {
         if (b.anchor || b.mass > 25) continue;
-        const d = b.pos.distanceTo(hp) - (b.kind === 'sword' ? 0.35 : b.radius);
+        const d = b.pos.distanceTo(hp) - b.radius;
         if (d < 0.55 && d < bestD) { best = b; bestD = d; }
       }
     }
@@ -385,7 +405,7 @@ export class Hand {
       const t = i / 6;
       _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
       _f.lerpVectors(this.bladePrevDir, this.bladeDir, t).normalize();
-      this.slashPoints[i].copy(_e).addScaledVector(_f, 1.25);
+      this.slashPoints[i].copy(_e).addScaledVector(_f, this.blade ? 0.08 + this.blade.len : 0.8);
       this.slashDirs[i].copy(_f);
     }
     for (let i = 0; i < 7; i++) {
@@ -400,96 +420,127 @@ export class Hand {
     }
     this.slash.geometry.attributes.position.needsUpdate = true;
     this.slash.geometry.computeBoundingSphere();
-    this.slash.material.color.set(charged ? 0xffd16b : 0xa9f8ff);
+    this.slash.material.color.set(charged ? 0xffd16b : this.blade && this.blade.glow ? this.blade.color : 0xa9f8ff);
     this.slashUntil = this.now + 0.24;
     this.slash.visible = true;
     this.slash.material.opacity = 0.95;
   }
 
   tryPunch() {
-    const linearSpeed = this.vel.length();
-    const B = this.blade, sword = !!B;
-    const hs = sword ? Math.max(linearSpeed, this.angVel.length() * 0.9) : linearSpeed;
-    if (hs < (sword ? 1 : 2) || this.now < this.punchReady) return;
-    const hp = this.worldPos(_a), bladeDir = sword ? this.bladeDir : null;
-    if (sword && this.now >= this.slashReady) { this.drawSwordTrail(); this.slashReady = this.now + 0.1; }
-    const magnetTarget = sword || !this.punchCharged ? null : this.magnet(hs, hp);
-    let swingDir = null;
+    const linearSpeed = this.vel.length(), B = this.blade, sword = !!B, held = this.in.grip.held;
+    const hs = sword ? this.swing : held ? linearSpeed : this.swing;
+    // desktop: looking around swings the camera-mounted hand, so only the F punch / a held grip counts there (tick() already checks)
+    if (hs < (sword ? 2.2 : held ? 2 : 2.6)) { this.swinging = false; return; }
+    const hp = this.worldPos(_a);
     if (sword) {
-      _e.copy(this.bladePrevPos).addScaledVector(this.bladePrevDir, 1.1);
-      _f.copy(this.bladePos).addScaledVector(bladeDir, 1.1);
-      swingDir = _g.copy(_f).sub(_e);
-      if (swingDir.lengthSq() < 0.0025) swingDir.copy(this.vel);
-      if (swingDir.lengthSq() < 0.0025) swingDir.copy(bladeDir);
-      swingDir.normalize();
+      if (!this.swinging) { this.swinging = true; play('swish', hp, Math.min(1, 0.35 + hs * 0.06)); this.pulse(0.2, 25); }
+      if (this.now >= this.slashReady) { this.drawSwordTrail(); this.slashReady = this.now + 0.1; }
     }
+    if (this.now < this.punchReady) return;
+    const magnetTarget = this.punchCharged ? this.magnet(Math.max(hs, linearSpeed), hp) : null;
+    if (sword) return this.cut(B, hs);
     for (const f of fighters) {
       if (f.team === this.team || f.dead) continue;
       let gap = Infinity;
-      if (sword) {
-        for (let step = 0; step <= 4; step++) {
-          const t = step / 4;
-          _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
-          _f.lerpVectors(this.bladePrevDir, bladeDir, t).normalize();
-          for (const reach of [0.16, 0.44, 0.72, 1.0, 1.24]) {
-            const point = _c.copy(_e).addScaledVector(_f, reach * B.reach);
-            gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, point));
-          }
-        }
-      } else {
-        const start = this.hasPrevHandPos ? this.prevHandPos : hp;
-        const steps = this.hasPrevHandPos ? 4 : 1;
-        for (let step = 0; step <= steps; step++) {
-          _e.lerpVectors(start, hp, steps === 1 ? 1 : step / steps);
-          gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, _e));
-        }
+      const start = this.hasPrevHandPos ? this.prevHandPos : hp, steps = this.hasPrevHandPos ? 4 : 1;
+      for (let step = 0; step <= steps; step++) {
+        _e.lerpVectors(start, hp, steps === 1 ? 1 : step / steps);
+        gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, _e));
       }
       const magnetHit = magnetTarget && magnetTarget.f === f && magnetTarget.d <= 1.6;
-      if (sword ? gap > 0.34 : gap > 0.3 && !magnetHit) continue;
-      const charged = this.punchCharged;
-      const player = this.game.player;
-      const comboStage = player.meleeComboUntil > this.now ? (player.meleeComboStage % 3) + 1 : 1;
-      const comboMul = [1, 1.12, 1.3][comboStage - 1];
-      player.meleeComboStage = comboStage; player.meleeComboUntil = this.now + 0.9; player.attackAnimUntil = this.now + 0.26;
-      const mult = comboMul * (charged ? (sword ? 1.85 : 2.5) : 1);
-      const dir = sword
-        ? _b.copy(swingDir).add(_c.set(0, 0.35, 0)).normalize()
-        : _b.copy(this.vel).divideScalar(linearSpeed).add(_c.set(0, 0.35, 0)).normalize();
-      if (!sword && comboStage === 3) { dir.y = Math.max(dir.y, 0.72); dir.normalize(); }
+      if (gap > 0.3 && !magnetHit) continue;
+      const charged = this.punchCharged, comboStage = this.nextCombo();
+      const mult = [1, 1.12, 1.3][comboStage - 1] * (charged ? 2.5 : 1);
+      const dir = _b.copy(this.vel).addScaledVector(this.bladeDir, 0.01).normalize().add(_c.set(0, 0.35, 0)).normalize();
+      if (comboStage === 3) { dir.y = Math.max(dir.y, 0.72); dir.normalize(); }
       const assistMul = magnetHit && gap > 0.3 ? 0.8 : 1;
-      const damage = sword ? Math.min(6 + hs * 1.25, 16) * B.dmg : Math.min(3 + hs * 1.2, 12);
-      f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 * B.kb : 4) * mult * assistMul, melee: true,
-        growth: sword ? 9 : 8, dir: dir.clone(),
-        point: sword ? this.bladePos.clone().addScaledVector(bladeDir, 0.55) : hp.clone(), source: this.game.player });
-      this.punchCharged = false; this.chargeSpent = charged && this.in.trigger.held;
-      this.chargeT = 0; this.punchReady = this.now + (sword ? B.cd : 0.35);
-      if (sword && B.stun) stun(f, B.stun, this.now);
-      if (sword && B === BLADES.flamebrand) this.game.player.addBoost(8);
-      if (sword) {
-        const strike = this.bladePos.clone().addScaledVector(bladeDir, 0.85);
-        impact(strike, charged ? 0xffe17a : B.color, charged ? 'POWER SLASH!' : `SLASH x${comboStage}`, charged ? 1.1 : 0.8);
-        if (charged) {
-          this.game.player.vel.addScaledVector(bladeDir, 2.4);
-          this.game.player.addBoost(14);
-        }
-        this.drawSwordTrail(charged); this.slashReady = this.now + 0.08;
-      } else if (charged) {
-        impact(hp, 0xffbb32, 'HAYMAKER!', 1.2);
-        this.game.player.addBoost(12);
-      } else { impact(hp, comboStage === 3 ? 0xffd16b : 0xa9f8ff, ['JAB', 'CROSS', 'UPPERCUT!'][comboStage - 1], comboStage === 3 ? 1 : 0.65); play('punch', hp, comboStage === 3 ? 0.9 : 0.6); }
+      f.hit({ damage: Math.min(3 + hs * 1.2, 12) * mult * assistMul, base: 4 * mult * assistMul, melee: true, growth: 8, dir: dir.clone(), point: hp.clone(), source: this.game.player });
+      this.spendCharge(charged); this.punchReady = this.now + 0.35;
+      if (charged) { impact(hp, 0xffbb32, 'HAYMAKER!', 1.2); this.game.player.addBoost(12); }
+      else { impact(hp, comboStage === 3 ? 0xffd16b : 0xa9f8ff, ['JAB', 'CROSS', 'UPPERCUT!'][comboStage - 1], comboStage === 3 ? 1 : 0.65); play('punch', hp, comboStage === 3 ? 0.9 : 0.6); }
       this.pulse(1, 100);
       this.game.overdrive.register('hit');
       return;
     }
+    this.shoveProps(hp, 0.12);
+  }
+
+  nextCombo() {
+    const pl = this.game.player, stage = pl.meleeComboUntil > this.now ? (pl.meleeComboStage % 3) + 1 : 1;
+    pl.meleeComboStage = stage; pl.meleeComboUntil = this.now + 0.9; pl.attackAnimUntil = this.now + 0.26;
+    return stage;
+  }
+  spendCharge(charged) { this.punchCharged = false; this.chargeSpent = charged && this.in.trigger.held; this.chargeT = 0; }
+
+  shoveProps(at, r, power = 1.5) {
     for (const b of bodies) {
       if (b.anchor || b.heldBy) continue;
       const tmp = { n: new THREE.Vector3(), depth: 0 };
-      if (P.sphereContact(b.col, hp, 0.12, tmp)) {
-        b.vel.addScaledVector(this.vel, 1.5 * Math.min(1, 6 / b.mass));
-        b.thrownTime = this.now; b.throwerTeam = this.team;
-        this.punchReady = this.now + 0.35; this.pulse(0.6, 50); play('punch', hp, 0.5);
-        return;
+      if (!P.sphereContact(b.col, at, r, tmp)) continue;
+      const v = _b.copy(this.vel); if (this.blade) v.addScaledVector(this.cutDir(_g), this.swing * 0.6);
+      b.vel.addScaledVector(v, power * Math.min(1, 6 / b.mass));
+      b.thrownTime = this.now; b.throwerTeam = this.team;
+      this.punchReady = this.now + 0.35; this.pulse(0.6, 50); play(this.blade ? 'clang' : 'punch', at, 0.5);
+      return true;
+    }
+    return false;
+  }
+
+  /** which way the edge is travelling */
+  cutDir(out) {
+    out.copy(this.bladePos).addScaledVector(this.bladeDir, 0.9).sub(this.bladePrevPos).addScaledVector(this.bladePrevDir, -0.9);
+    if (out.lengthSq() < 1e-5) out.copy(this.vel);
+    if (out.lengthSq() < 1e-5) out.copy(this.bladeDir);
+    return out.normalize();
+  }
+
+  /** One frame of a sword swing. The whole sheet of space between last frame's blade and this frame's blade cuts. */
+  cut(B, hs) {
+    const g = this.game, len = this.bladeLen(B), solid = 0.08 + B.len;
+    const travel = this.bladePos.distanceTo(this.bladePrevPos) + this.bladeDir.distanceTo(this.bladePrevDir) * len;
+    const jumped = this.bladePos.distanceToSquared(this.bladePrevPos) > 9;   // teleported, don't slice the whole map
+    const steps = jumped ? 0 : Math.min(12, Math.max(3, Math.ceil(travel / 0.18)));
+    const charged = this.punchCharged; let stage = 0;
+    const dir = this.cutDir(new THREE.Vector3()), launch = dir.clone().add(_c.set(0, 0.35, 0)).normalize();
+    for (const f of fighters) {
+      if (f.team === this.team || f.dead || f.active === false || f.arenaOut) continue;
+      if (f.feet().distanceToSquared(this.bladePos) > 36) continue;
+      let gap = Infinity; const at = _h;
+      for (let s = 0; s <= steps && gap > 0.05; s++) {
+        const t = steps ? s / steps : 1;
+        _e.lerpVectors(this.bladePrevPos, this.bladePos, t); _f.lerpVectors(this.bladePrevDir, this.bladeDir, t).normalize();
+        for (let k = 0; k <= 6; k++) {
+          const d = P.capsulePointDist(f.feet(), f.radius, f.height, _d.copy(_e).addScaledVector(_f, 0.1 + (len - 0.1) * k / 6));
+          if (d < gap) { gap = d; at.copy(_d); }
+        }
       }
+      if (gap > 0.22) continue;
+      if (!stage) stage = this.nextCombo();
+      const point = at.clone(), mult = [1, 1.12, 1.3][stage - 1] * (charged ? 1.85 : 1);
+      f.hit({ damage: Math.min(6 + hs * 0.9, 16) * B.dmg * mult, base: 6 * B.kb * mult, melee: true, growth: 9, dir: launch.clone(), point: point.clone(), source: g.player });
+      if (B.stun) stun(f, B.stun, this.now);
+      if (B === BLADES.flamebrand) g.player.addBoost(8);
+      impact(point, charged ? 0xffe17a : B.color, charged ? 'POWER SLASH!' : `SLASH x${stage}`, charged ? 1.1 : 0.8);
+      play('slash', point, charged ? 1 : 0.85);
+    }
+    if (stage) {
+      this.spendCharge(charged); this.punchReady = this.now + B.cd; g.hitStop(charged ? 0.09 : 0.05);
+      if (charged) { g.player.vel.addScaledVector(this.bladeDir, 2.4); g.player.addBoost(14); }
+      this.drawSwordTrail(charged); this.slashReady = this.now + 0.08; this.pulse(1, 110); g.overdrive.register('hit');
+      return;
+    }
+    // nobody home: the blade still hits crates, block towers and walls
+    const start = this.worldPos(_i);
+    for (let k = 1; k <= 4; k++) if (this.shoveProps(_e.copy(start).addScaledVector(this.bladeDir, solid * k / 4), 0.1, 1)) return;
+    if (this.now < this.clankReady) return;
+    for (let k = 4; k >= 1; k--) {
+      const p = _e.copy(start).addScaledVector(this.bladeDir, solid * k / 4);
+      const hit = P.overlapSphere(p, 0.05, (c) => !c.tags.projectile && !c.tags.body && !c.tags.rideable);
+      if (!hit) continue;
+      const block = hit.col.tags.block; this.clankReady = this.now + 0.3;
+      if (block && hooks.hitBlock) { hooks.hitBlock(block, 14 * B.dmg); this.punchReady = this.now + B.cd * 0.6; }
+      impact(p.clone(), 0xffe9a0, null, 0.3); play(block ? 'slash' : 'clang', p, block ? 0.6 : 0.45); this.pulse(0.7, 45);
+      return;
     }
   }
 }

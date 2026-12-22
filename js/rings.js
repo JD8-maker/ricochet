@@ -5,12 +5,12 @@
 //   - CPUs spill rings on any hit (5 melee, 3 from you, 2 otherwise) and pick loose rings up themselves
 //   - BANKS: vaults restock every 30 s; each fighter gets a 4 s looting window, then 40 s locked out of that vault
 //   - COMEBACK curve: rings heal 3 HP under 35% health, 2 normally, 1 above 80%
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221100';
-import { hitHooks, fighters } from './combat.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221200';
+import { hitHooks, fighters } from './combat.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
 
 const MAX = 640, SPILL_LIFE = 5;
 export const VAULT_WINDOW = 4, VAULT_LOCK = 40;   // loot a bank for 4 s, then that bank shuts you out for 40 s

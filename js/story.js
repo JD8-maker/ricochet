@@ -1,12 +1,12 @@
 // Story + exploration: captions, rival intros, the hidden memory tapes + shards, EXPLORE mode, and the TUTORIAL.
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { GEO, mesh, hex } from './gfx.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
-import { CHARS } from './characters.js?v=12221100';
-import { fighters } from './combat.js?v=12221100';
-import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { GEO, mesh, hex } from './gfx.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
+import { CHARS } from './characters.js?v=12221200';
+import { fighters } from './combat.js?v=12221200';
+import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12221200';
 
 const KEY = 'ricochet.tapes';
 const load = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { return new Set(); } };
@@ -145,10 +145,11 @@ export class Story {
       ['MOVE', k('Left stick. Go on. Walk it off.', 'WASD to run, mouse to look.'), () => this.run > 12],
       ['JUMP', k('A to jump. Again in the air to jump again.', 'SPACE. Again in the air for another one.'), (e) => e === 'airjump'],
       ['DASH', k('Push the left stick IN to dash. Hold it to BOOST.', 'SHIFT to dash. Hold it to BOOST.'), (e) => e === 'boost'],
-      ['SLIDE', k('Right stick down while running = slide.', 'C while running = slide.'), (e) => e === 'slide'],
+      ['SLIDE', k('Push the right stick IN while running.', 'C while running = slide.'), (e) => e === 'slide'],
+      ['GROUND POUND', k('Jump, then push the right stick IN. Land on somebody.', 'Jump, then C in the air.'), (e) => e === 'stomp'],
       ['GRAPPLE', k('Right trigger with the GRAPPLE. Aim high, hold it, let go to fling.', 'Pick the GRAPPLE (wheel or 5), hold left click on something high.'), () => !!(this.game.weapons.hook)],
       ['HOMING', k('Look at the green reticle, press B. You fly at it.', 'Look at the green reticle, press Q.'), (e) => e === 'hominghit' || e === 'homing'],
-      ['PUNCH', k('Hold grip = fist. Hit the orange idiot. Really swing.', 'Left mouse swings. Hit the orange idiot.'), (e) => e === 'landed'],
+      ['SWORD', k('Your left hand has a sword. Swing it at the orange idiot. No button.', 'F swings the sword. Hit the orange idiot. B swaps swords.'), (e) => e === 'landed'],
       ['SURF', 'Grab the WAVEBOARD gun and fire it. You are now riding a bullet. Look up to climb.', (e) => e === 'surf'],
     ];
     this.step = 0; this.run = 0; this.lastPos = this.game.player.pos.clone();

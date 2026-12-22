@@ -22,7 +22,7 @@ namespace Eyes
             UnityEngine.Input.mousePosition = new Vector3((p.x / (k * cam.aspect) + 1) * Raster.W / 2, (p.y / k + 1) * Raster.H / 2, 0); Step(2); UnityEngine.Input.lDown = true; Step(1); Step(1);
         }
         static void Keys(params KeyCode[] k) { UnityEngine.Input.keys.Clear(); foreach (var x in k) UnityEngine.Input.keys.Add(x); }
-        static void Start(Mode mode, string map, string who, int blade = 1) { game.prefs.mode = (int)mode; game.prefs.map = Array.IndexOf(game.maps, map); game.prefs.fighter = game.roster.FindIndex(f => f.id == who); game.prefs.blade = blade; if (!game.MenuOpen) game.OpenMenu(); game.Launch(); Step(3); }
+        static void Start(Mode mode, string map, string who, int blade = 1) { game.prefs.mode = (int)mode; game.prefs.map = Array.IndexOf(game.maps, map); game.prefs.fighter = game.roster.FindIndex(f => f.id == who); if (!game.MenuOpen) game.OpenMenu(); game.Launch(); var m0 = game.Current; if (blade > 0) { var b0 = Blade.All[blade]; if (!m0.swords.Contains(b0)) m0.swords.Add(b0); m0.left.blade = b0; } Step(3); }
 
         public static int Main(string[] a)
         {

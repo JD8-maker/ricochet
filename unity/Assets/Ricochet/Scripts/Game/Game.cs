@@ -41,7 +41,7 @@ namespace Ricochet
         void Park() { var w = worldView.world; rig.SetPositionAndRotation(w.spawn, Quaternion.LookRotation((w.dummySpawn - w.spawn).Flat().sqrMagnitude > 0.1f ? (w.dummySpawn - w.spawn).Flat() : Vector3.forward)); }
         public void Launch()
         {
-            LoadWorld(maps[prefs.map]); vr = vrIn.Active; int seed = Environment.TickCount & 0xffff; match = new Match(worldView.world, roster, guns, story, (Mode)prefs.mode, roster[prefs.fighter], prefs.cpus, prefs.level, seed, Blade.All[prefs.blade]) { flat = !vr, flatReach = vr ? 0 : 0.55f }; view = new MatchView(match, vr); hud = new Hud(cam, vr); frame = InputFrame.Default; lastVel = Vector3.zero; Resume();
+            LoadWorld(maps[prefs.map]); vr = vrIn.Active; int seed = Environment.TickCount & 0xffff; match = new Match(worldView.world, roster, guns, story, (Mode)prefs.mode, roster[prefs.fighter], prefs.cpus, prefs.level, seed, null) { flat = !vr, flatReach = vr ? 0 : 0.55f }; view = new MatchView(match, vr); hud = new Hud(cam, vr); frame = InputFrame.Default; lastVel = Vector3.zero; Resume();
         }
         public void Resume() { menu.Show(false); hud?.Show(true); trig = true; if (!vrIn.Active) { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; } }
         public void OpenMenu() { menu.Place(cam, vrIn.Active); menu.Show(true); hud?.Show(false); if (!vrIn.Active) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } }

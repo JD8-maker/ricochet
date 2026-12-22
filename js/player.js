@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { stun } from './combat.js?v=12221100';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12221100';
-import { CHARS } from './characters.js?v=12221100';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { stun } from './combat.js?v=12221200';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12221200';
+import { CHARS } from './characters.js?v=12221200';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -284,7 +284,13 @@ export class Player {
     }
     this.vel.x = vh.x; this.vel.z = vh.z;
     const sp = this.char.special;
-    if (sp === 'surge' && f.slide.pressed && !this.inHitstun && this.boost >= 24 && this.now >= this.t.surgeReady) {
+    // GROUND POUND: everybody has one. Click slide in the air. Jump or dash out of it if you aimed at a hole.
+    const surges = sp === 'surge' && wish.lengthSq() > 1e-4 && this.boost >= 24 && this.now >= this.t.surgeReady;   // MAKO: stick pushed = surge, stick still = pound
+    if (this.stomping && (f.dash.pressed || f.jump.pressed)) { this.stomping = false; this.vel.y = -6; }
+    if (f.slide.pressed && !surges && !this.stomping && !this.inHitstun && (this.duelMul ?? 1) === 1 && !this.probeGround(1)) {
+      this.stomping = true; this.gliding = false; this.vel.set(0, -38, 0); this.onEvent('stompstart');
+    }
+    if (sp === 'surge' && f.slide.pressed && !this.stomping && !this.inHitstun && this.boost >= 24 && this.now >= this.t.surgeReady) {
       const dir = v2.copy(wish);
       if (dir.lengthSq() < 1e-4) { head.getWorldDirection(v3); dir.copy(v3).setY(0); }
       if (dir.lengthSq() > 1e-4) {
@@ -294,7 +300,6 @@ export class Player {
         this.onEvent('surge');
       }
     }
-    if (sp === 'stomp' && f.slide.pressed && !this.stomping && !this.inHitstun) { this.stomping = true; this.vel.set(0, -38, 0); this.onEvent('stompstart'); }
     if (this.stomping) { this.vel.set(0, Math.min(this.vel.y, -38), 0); return; }
     const falling = this.vel.y < 0 && f.jump.held && this.now - this.t.jumpPressed > 0.15;
     if (sp === 'float' && falling && !this.inHitstun) { this.vel.y += (-2.2 - this.vel.y) * Math.min(1, 8 * dt); this.floating = true; }

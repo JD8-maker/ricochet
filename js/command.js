@@ -10,14 +10,14 @@
 //   Y explode early: detonate where it is
 //   VR uses A/B/X/Y; desktop uses 1-4.
 // Moving the right stick left/right still selects which bullet to control.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221100';
-import * as THREE from '../vendor/three.module.min.js?v=12221100';
-import * as P from './physics.js?v=12221100';
-import { active as projectiles, spawn } from './projectiles.js?v=12221100';
-import { fighters } from './combat.js?v=12221100';
-import { GEO, mesh, hex } from './gfx.js?v=12221100';
-import { impact } from './fx.js?v=12221100';
-import { play } from './sfx.js?v=12221100';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as P from './physics.js?v=12221200';
+import { active as projectiles, spawn } from './projectiles.js?v=12221200';
+import { fighters } from './combat.js?v=12221200';
+import { GEO, mesh, hex } from './gfx.js?v=12221200';
+import { impact } from './fx.js?v=12221200';
+import { play } from './sfx.js?v=12221200';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion();
 const SEND_SPEED = 22;
@@ -181,8 +181,51 @@ export class Commander {
 
   choose(id) {
     const m = this.menu; if (!m) return;
-    this.closeMenu();
-    const p = m.p, hand = m.hand, g = this.game, cam = g.camera;
+    this.closeMenu(); this.act(m.p, id, m.hand);
+  }
+
+  /** ONE-PRESS BULLET MOVES, no menu: finds the obvious bullet and does the thing. Returns false if there wasn't one. */
+  quick(id, hand) {
+    const g = this.game, pl = g.player, now = g.now;
+    if (this.menu || g.inLobby || pl.arenaOut || now < (this.quickReady || 0)) return false;
+    const me = pl.center(_a).clone(), d = g.camera.getWorldDirection(new THREE.Vector3());
+    let best = null, bestS = Infinity;
+    for (const p of projectiles) {
+      if (!this.canTag(p)) continue;
+      const to = _b.copy(p.pos).sub(me), dist = to.length();
+      let score;
+      if (id === 'return') {   // something hostile and on its way to your face
+        if (p.team === pl.team || dist > 14) continue;
+        const v = p.vel.length();
+        if (dist > 4 && (v < 1 || -p.vel.dot(to) < 0.55 * v * dist)) continue;
+        score = dist;
+      } else {
+        if (dist > 30) continue;
+        const a = d.angleTo(to); if (a > 0.75 && dist > 4) continue;
+        score = a * 12 + dist * 0.4;
+      }
+      if (score < bestS) { bestS = score; best = p; }
+    }
+    if (!best) return false;
+    this.quickReady = now + (id === 'return' ? 0.6 : 0.25);
+    this.act(best, id, hand);
+    return true;
+  }
+  /** The buttons for quick(). X doubles as dash, so a used-up X press is taken away from the dash. */
+  quickInput(frame, hand) {
+    for (const [b, id] of [[frame.reflect, 'return'], [frame.explode, 'boom'], [frame.ride, 'ride'], [frame.orbit, 'orbit']]) {
+      if (!b.pressed) continue;
+      if (this.quick(id, hand)) {
+        if (frame.xButton.held) { frame.xEaten = true; if (!frame.sprint) { frame.dash.held = false; frame.dash.pressed = false; } }
+      } else if (!this.menu && !frame.xButton.held && !this.game.inLobby) {
+        const c = this.game.camera; impact(c.getWorldPosition(new THREE.Vector3()).addScaledVector(c.getWorldDirection(new THREE.Vector3()), 1.5), 0xff66ff, 'NO BULLETS', 0.5); play('block', null, 0.4);
+      }
+      return;
+    }
+  }
+
+  act(p, id, hand) {
+    const g = this.game, cam = g.camera;
     if (p.state !== 'flying') return;
     if (p.tagHand !== hand) p.tag(hand, g.player, g.now);   // take control of it
     const o = cam.getWorldPosition(new THREE.Vector3()), d = cam.getWorldDirection(new THREE.Vector3());
