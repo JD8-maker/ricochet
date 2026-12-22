@@ -1,38 +1,38 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12210200';
-import { Events } from './events.js?v=12210200';
-import { Juice } from './juice.js?v=12210200';
-import { updateBlocks } from './blocks.js?v=12210200';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12210200';
-import { Rings } from './rings.js?v=12210200';
-import { Lobby } from './lobby.js?v=12210200';
-import { Player } from './player.js?v=12210200';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12210200';
-import { Hand } from './hands.js?v=12210200';
-import { Tricks } from './tricks.js?v=12210200';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12210200';
-import { Frontiers } from './frontiers.js?v=12210200';
-import { Commander } from './command.js?v=12210200';
-import { Pause } from './pause.js?v=12210200';
-import { CHARS } from './characters.js?v=12210200';
-import { updateSky } from './sky.js?v=12210200';
-import { ArmShot } from './armshot.js?v=12210200';
-import { drawLogo } from './logo.js?v=12210200';
-import { Music } from './music.js?v=12210200';
-import { Modes, GAME_MODES } from './modes.js?v=12210200';
-import { Weapons } from './weapons.js?v=12210200';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12210200';
-import { Dummy, MODES } from './dummy.js?v=12210200';
-import { Body } from './body.js?v=12210200';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12210200';
-import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12210200';
-import { initFx, updateFx, impact } from './fx.js?v=12210200';
-import { initAudio, play } from './sfx.js?v=12210200';
-import { GEO, mesh, setColor } from './gfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12220100';
+import { Events } from './events.js?v=12220100';
+import { Juice } from './juice.js?v=12220100';
+import { updateBlocks } from './blocks.js?v=12220100';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12220100';
+import { Rings } from './rings.js?v=12220100';
+import { Lobby } from './lobby.js?v=12220100';
+import { Player } from './player.js?v=12220100';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12220100';
+import { Hand } from './hands.js?v=12220100';
+import { Tricks } from './tricks.js?v=12220100';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12220100';
+import { Frontiers } from './frontiers.js?v=12220100';
+import { Commander } from './command.js?v=12220100';
+import { Pause } from './pause.js?v=12220100';
+import { CHARS } from './characters.js?v=12220100';
+import { updateSky } from './sky.js?v=12220100';
+import { ArmShot } from './armshot.js?v=12220100';
+import { drawLogo } from './logo.js?v=12220100';
+import { Music } from './music.js?v=12220100';
+import { Modes, GAME_MODES } from './modes.js?v=12220100';
+import { Weapons } from './weapons.js?v=12220100';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12220100';
+import { Dummy, MODES } from './dummy.js?v=12220100';
+import { Body } from './body.js?v=12220100';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12220100';
+import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12220100';
+import { initFx, updateFx, impact } from './fx.js?v=12220100';
+import { initAudio, play } from './sfx.js?v=12220100';
+import { GEO, mesh, setColor } from './gfx.js?v=12220100';
 
 const SNAP_DEG = 45;
-const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8 } };
+const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8, leftBlade: (() => { try { return localStorage.getItem('ricochet.leftBlade') || 'katana'; } catch (e) { return 'katana'; } })() } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
@@ -194,7 +194,7 @@ function specials(now) {
     const c = player.center(new THREE.Vector3());
     for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 1.4) b.vel.copy(player.vel).multiplyScalar(1.2).setY(6);
     if (now > zipHitT && dummy.feet().distanceTo(player.pos) < 1.6) {
-      zipHitT = now + 0.6; dummy.hit({ damage: 6, base: 8, growth: 8, dir: player.vel.clone().normalize(), point: c, source: player });
+      zipHitT = now + 0.6; dummy.hit({ melee: true, damage: 6, base: 8, growth: 8, dir: player.vel.clone().normalize(), point: c, source: player });
     }
   }
 }
@@ -205,7 +205,7 @@ function stompWave() {
     const d = f.feet().distanceTo(c); if (d > 5.5) continue;
     const dir = f.feet().clone().sub(c).setY(0); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1); dir.normalize().setY(0.8);
     if (f.team === player.team) continue;
-    f.hit({ damage: 10 * (1 - d / 6), base: 0, growth: 0, knockbackScale: 0, dir, point: c.clone().setY(c.y + 0.5), source: player });
+    f.hit({ melee: true, damage: 10 * (1 - d / 6), base: 0, growth: 0, knockbackScale: 0, dir, point: c.clone().setY(c.y + 0.5), source: player });
     stun(f, 1.3, game.now);   // ground pound stuns everyone around you instead of scattering them
   }
   for (const b of bodies) if (!b.anchor && !b.heldBy && b.pos.distanceTo(c) < 6) b.vel.add(b.pos.clone().sub(c).normalize().multiplyScalar(9).setY(8));
@@ -223,7 +223,7 @@ function slideKick() {
     const point = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.5);
     const to = point.clone().sub(center), flat = new THREE.Vector3(to.x, 0, to.z), dist = flat.length();
     if (dist > 2.5 || Math.abs(to.y) > 2 || (dist > 0.01 && flat.normalize().dot(forward) < 0.2)) continue;
-    f.hit({ damage: 7 + Math.min(5, speed * 0.22), base: 7, growth: 8,
+    f.hit({ melee: true, damage: 7 + Math.min(5, speed * 0.22), base: 7, growth: 8,
       dir: forward.clone().setY(0.32).normalize(), point, source: player });
     hit = true;
   }
@@ -238,7 +238,7 @@ function tornadoWave() {
     if (dist > 3.4) continue;
     if (dist < 0.01) away.set(0, 1, 0); else away.divideScalar(dist);
     away.y = Math.max(0.45, away.y + 0.75); away.normalize();
-    f.hit({ damage: 11 * (1 - dist / 5), base: 8, growth: 9, dir: away, point, source: player });
+    f.hit({ melee: true, damage: 11 * (1 - dist / 5), base: 8, growth: 9, dir: away, point, source: player });
   }
   for (const p of projectiles) {
     if (p.state !== 'flying' || p.team === player.team || p.rider || p.tagHand || p.vortex || p.mine || p.orbit) continue;
@@ -301,7 +301,7 @@ function ram(now) {
     if (fc.distanceTo(c) > 1.1 + (f.radius || 0.4)) continue;
     if ((ramReady.get(f) || 0) > now) continue;
     ramReady.set(f, now + 0.6);
-    f.hit({ damage: spd * 0.45, base: spd * 0.55, growth: 8, dir: player.vel.clone().normalize(), point: fc, source: player });
+    f.hit({ melee: true, damage: spd * 0.45, base: spd * 0.55, growth: 8, dir: player.vel.clone().normalize(), point: fc, source: player });
     player.vel.multiplyScalar(0.85);
     impact(fc, 0xff3fa4, spd > 30 ? 'TRAIN WRECK!' : 'RAMMED!', 1.3);
     overdrive.register('hit');

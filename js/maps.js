@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12210200';
-import { applySky } from './sky.js?v=12210200';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12220100';
+import { applySky } from './sky.js?v=12220100';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12220100';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing } from './world.js?v=12210200';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12220100';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -62,6 +62,7 @@ export function loadMap(id, scene) {
   P.beginMap(map.id);
   ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
+  if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   makeBody(root, 'sword', playerSpawn.clone().add(new THREE.Vector3(2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xbcecff, { mass: 2, floating: true });   // hovers at hand height: easy to grab
   makeBody(root, 'sword', dummySpawn.clone().add(new THREE.Vector3(-2.2, 1.15, 0)), new THREE.Vector3(0.18, 0.12, 1.5), 0xffb86b, { mass: 2, floating: true });
   P.endMap();
@@ -1378,7 +1379,7 @@ function buildMegamix(scene) {
 
   const D = {
     lagoon(c) { island(scene, c.x, 0, c.z, 30, 0x5fd35a); makeLoop(scene, V(c.x, 0.1, c.z), 6, V(1, 0, 0), 0xffd84d, { width: 5.2, minSpeed: 20 }); boostPad(scene, V(c.x - 17, 0.08, c.z), V(1, 0, 0), { speed: 32, w: 4, l: 6 }); },
-    city(c) { slab(scene, V(c.x, -1, c.z), V(60, 2, 60), 0x2a2a3e); building(scene, c.x - 14, c.z - 12, 20, 18, 3, 0x5b7fb8); building(scene, c.x + 14, c.z + 12, 18, 18, 4, 0xc96f4a); },
+    city(c) { slab(scene, V(c.x, -1, c.z), V(60, 2, 60), 0x2a2a3e); bank(scene, c.x - 14, c.z - 12, 20, 18, 3); building(scene, c.x + 14, c.z + 12, 18, 18, 4, 0xc96f4a); },
     volcano(c) { island(scene, c.x, 0, c.z, 30, 0x4a3a3e); const l = mesh(GEO.cyl, 0xff5a14, { parent: scene, emissive: 0.8, outline: false }); l.scale.set(18, 0.2, 18); l.position.set(c.x, 0.05, c.z); P.addCyl(c.x, c.z, 9, -1, 0.1).tags.lava = true; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; column(scene, c.x + Math.cos(a) * 18, c.z + Math.sin(a) * 18, 2.2, 0, 4 + i * 1.5, 0x3a2a2e, { cap: 0xff8a2a }); } },
     ice(c) { slab(scene, V(c.x, -1, c.z), V(54, 2, 54), 0xbfeeff).tags.ice = true; for (const [dx, dz] of [[-12, 8], [10, -10]]) { const sm = mesh(GEO.sphere, 0xffffff, { parent: scene }); sm.scale.setScalar(3); sm.position.set(c.x + dx, 1.5, c.z + dz); P.addSphere(V(c.x + dx, 1.5, c.z + dz), 1.5); } },
     rail(c) { island(scene, c.x, 0, c.z, 22, 0x3a2a5a); for (let k = 0; k < 3; k++) makeRail(scene, Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2 + k; return [c.x + Math.cos(a) * (16 + k * 4), 3 + k * 2 + Math.sin(a * 2) * 1.5, c.z + Math.sin(a) * (16 + k * 4)]; }), [0xff4fa3, 0x48f0d4, 0xffd84d][k], { posts: false }); },
@@ -1465,6 +1466,58 @@ function building(scene, x, z, w, d, floors, color, { fh = 4.5, trim = 0xffffff,
   return { x, z, w, d, top, roof: V(x, top, z) };
 }
 
+// ------------------------------------------------------------ BANKS + ANNEX BLOCKS
+// BANK: an enterable building with a gold vault room on the ground floor. The vault holds a stack of rings
+// (rings.js restocks it 30 s after it's emptied). Rings = health, so a bank run mid-fight is a heal.
+function bank(scene, x, z, w = 20, d = 18, floors = 2, opts = {}) {
+  const y0 = opts.y0 || 0, V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const b = building(scene, x, z, w, d, floors, 0xe9dfc4, { trim: 0xd8a51e, ...opts });
+  // vault room in the +x,+z quarter: three gold walls, open toward the middle of the building
+  const vx = x + w / 4, vz = z + d / 4, vw = w / 2 - 1.6, vd = d / 2 - 1.6, h = 3.6;
+  slab(scene, V(vx + vw / 2, y0 + h / 2, vz), V(0.4, h, vd), 0xd8a51e);
+  slab(scene, V(vx, y0 + h / 2, vz + vd / 2), V(vw, h, 0.4), 0xd8a51e);
+  slab(scene, V(vx - vw / 4 - 0.6, y0 + h / 2, vz - vd / 2), V(vw / 2 - 1.2, h, 0.4), 0xd8a51e);   // half wall: the vault door gap
+  slab(scene, V(vx, y0 + 0.15, vz), V(vw, 0.3, vd), 0x6b5a2a);
+  ringVaults.push({ pos: V(vx, y0 + 0.4, vz), n: opts.vault || 30 });
+  sign(scene, 'BANK', V(x, b.top + 2.2, z + d / 2), '#ffd21f', 2.2);
+  sign(scene, '$ VAULT $', V(vx, y0 + h + 0.6, vz - vd / 2), '#ffd21f', 0.8);
+  return b;
+}
+
+// ANNEX: a small city block parked just off the edge of an existing stage (a bank + two enterable buildings
+// on a slab), wired back to spawn by a grind rail out and a launch pad home.
+const ANNEX = {
+  park:       { c: [62, 0, 4] },
+  close:      { c: [0, 0, 62] },
+  lagoon:     { c: [98, 0, 0] },
+  reactor:    { c: [80, 0, 0] },
+  pinball:    { c: [90, 0, 0] },
+  mall:       { c: [0, 0, 190] },
+  shipyard:   { c: [205, 0, 0] },
+  overpass:   { c: [208, 0, 0] },
+  glasshouse: { c: [178, 0, 0] },
+  volcano:    { c: [160, 6, 122] },
+};
+function buildAnnex(scene, spawn, { c }) {
+  const V = (a, b, cc) => new THREE.Vector3(a, b, cc), [cx, cy, cz] = c, S = 64;
+  slab(scene, V(cx, cy - 0.5, cz), V(S, 1, S), 0x4a4d55);
+  for (const s of [-1, 1]) { slab(scene, V(cx + s * 9, cy + 0.02, cz), V(0.4, 0.05, S - 4), 0xf2f2f2); }   // road paint
+  const toward = V(spawn.x - cx, 0, spawn.z - cz).normalize(), side = V(-toward.z, 0, toward.x);
+  const at = (f, s) => V(cx + toward.x * f + side.x * s, cy, cz + toward.z * f + side.z * s);
+  const b1 = at(-14, 0), b2 = at(10, 20), b3 = at(10, -20);
+  bank(scene, b1.x, b1.z, 22, 18, 2, { y0: cy });
+  building(scene, b2.x, b2.z, 14, 14, 3, 0x6a8fb5, { y0: cy, trim: 0xe0e6ee });
+  building(scene, b3.x, b3.z, 14, 14, 4, 0xb56a6a, { y0: cy, trim: 0xf0e0d0 });
+  // rail out from beside spawn to the annex's front edge, and a pad back home
+  const start = spawn.clone().addScaledVector(side, -5).setY(spawn.y + 1.2);
+  const end = at(S / 2 - 6, 0).setY(cy + 1.2), mid = start.clone().lerp(end, 0.5);
+  mid.y = Math.max(start.y, end.y) + 10 + start.distanceTo(end) * 0.08;
+  makeRail(scene, [start, mid, end], 0xffd21f, { posts: false });
+  const home = at(S / 2 - 10, 6);
+  launchPad(scene, home, spawn.clone().addScaledVector(side, 4), 10);
+  sign(scene, '→ BANK', start.clone().setY(start.y + 2.4), '#ffd21f', 1);
+}
+
 // ------------------------------------------------------------ DOWNTOWN DASH
 // A 360 m city you can go INSIDE: twelve enterable buildings (2-6 floors) on a street grid, rooftop grind rails
 // linking the skyline, dash rings over the main avenue, a sunken boost tunnel under the middle of town, and a
@@ -1493,7 +1546,8 @@ function buildDowntown(scene) {
     for (const s of [-1, 1]) {
       const w = 20 + Math.floor(R() * 10), d = 18 + Math.floor(R() * 10), floors = 2 + Math.floor(R() * 5);
       const bx = cx + s * 20, bz = cz + (R() - 0.5) * 20;
-      towers.push(building(scene, bx, bz, w, d, floors, palette[(bi + (s > 0 ? 3 : 0)) % palette.length]));
+      const isBank = s < 0 && (bi === 1 || bi === 7);   // two banks: north and south avenues
+      towers.push(isBank ? bank(scene, bx, bz, w, d, Math.min(floors, 3)) : building(scene, bx, bz, w, d, floors, palette[(bi + (s > 0 ? 3 : 0)) % palette.length]));
     }
   });
   // rooftop rails: each tower to its nearest taller neighbour (rails start at the lower roof)

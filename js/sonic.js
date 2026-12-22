@@ -1,8 +1,8 @@
 // Sonic-style movement tech: a clean high-speed circle around one rival completes a CYLOOP.
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { fighters } from './combat.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { fighters } from './combat.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
 
 const tracks = new Map();
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -47,7 +47,7 @@ export function tickCyloop(player, now) {
 
     const point = target.center ? target.center(new THREE.Vector3()) : feet.clone().add(new THREE.Vector3(0, 0.9, 0));
     const launch = feet.clone().sub(player.pos).setY(0.8).normalize();
-    target.hit({ damage: 4.5, base: 5.5, growth: 4, dir: launch, point, source: player, time: now });
+    target.hit({ melee: true, damage: 4.5, base: 5.5, growth: 4, dir: launch, point, source: player, time: now });
     target.cyloopReady = now + 4;
     impact(point, 0x42f5d1, 'CYLOOP!', 1.2);
     play('cyloop', point, 0.85);

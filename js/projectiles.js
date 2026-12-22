@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { GEO, mesh, setColor } from './gfx.js?v=12210200';
-import { homingTargets, bodies } from './world.js?v=12210200';
-import { fighters } from './combat.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { GEO, mesh, setColor } from './gfx.js?v=12220100';
+import { homingTargets, bodies } from './world.js?v=12220100';
+import { fighters } from './combat.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -88,6 +88,30 @@ export const BOMB = {
   name: 'Bomb', speed: 18, gravity: 18, radius: 0.22, lifetime: 2.2, maxBounces: Infinity, restitution: 0.45, mass: 'heavy', fuse: true,
   damage: 13, base: 11, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
   cooldown: 0.4, catchBonus: 0.2, maxHold: 4, color: 0x2a2236, trail: 0.15, explode: 4.8, selfKick: 27,
+};
+// FLAMER: full-auto short-range fire cone. Fat, slow-ish blobs that pierce and fade fast: a close-up shredder.
+export const FLAME = {
+  name: 'Flame', speed: 20, gravity: -3, radius: 0.2, lifetime: 0.38, maxBounces: 0, restitution: 0, mass: 'light', pierce: true,
+  damage: 1.3, base: 0.8, growth: 1.2, knockbackScale: 0, canCatch: false, canReflect: false, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.1, catchBonus: 0, maxHold: 4, color: 0xff6a1a, trail: 0.1,
+};
+// SLUGGER: one fat point-blank slug. Dies after ~12 m but hits like a truck: the reward for getting in their face.
+export const SLUG = {
+  name: 'Slug', speed: 55, gravity: 0, radius: 0.13, lifetime: 0.22, maxBounces: 0, restitution: 0, mass: 'heavy',
+  damage: 18, base: 13, growth: 14, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0.1, maxHold: 4, color: 0xd9d9ff, trail: 0.15,
+};
+// MAGNUM: six-shooter. Hefty, accurate, one ricochet.
+export const MAG = {
+  name: 'Magnum Round', speed: 80, gravity: 0, radius: 0.06, lifetime: 1.2, maxBounces: 1, restitution: 1, mass: 'light',
+  damage: 9, base: 5, growth: 8, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.2, catchBonus: 0.05, maxHold: 4, color: 0xff4dd2, trail: 0.15,
+};
+// SAWBLADE: a flat spinning saw that pings off walls 6 times and slices through everyone it passes.
+export const SAW = {
+  name: 'Sawblade', speed: 26, gravity: 0, radius: 0.22, lifetime: 3.5, maxBounces: 6, restitution: 1, mass: 'medium', pierce: true, squash: 0.2,
+  damage: 5, base: 4, growth: 6, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.3, catchBonus: 0.15, maxHold: 4, color: 0xc8d2dc, trail: 0.2,
 };
 // world hooks (destructible blocks listen here): explode(center, radius, projectile), hitBlock(block, damage, projectile)
 export const hooks = { explode: [], hitBlock: null, hitFighter: null, bounce: null };

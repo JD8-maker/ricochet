@@ -3,17 +3,17 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12210200';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12210200';
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { GEO, mesh, hex } from './gfx.js?v=12210200';
-import { CHARS, buildFigure } from './characters.js?v=12210200';
-import { MAPS, loadMap } from './maps.js?v=12210200';
-import { updateSky, SKIES } from './sky.js?v=12210200';
-import { drawLogo } from './logo.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
-import { GAME_MODES, bestText } from './modes.js?v=12210200';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12220100';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { GEO, mesh, hex } from './gfx.js?v=12220100';
+import { CHARS, buildFigure } from './characters.js?v=12220100';
+import { MAPS, loadMap } from './maps.js?v=12220100';
+import { updateSky, SKIES } from './sky.js?v=12220100';
+import { drawLogo } from './logo.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
+import { GAME_MODES, bestText } from './modes.js?v=12220100';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -138,16 +138,17 @@ export class Lobby {
     const c0 = CHARS.find((c) => c.id === this.charId) || CHARS[0];
     x.fillStyle = '#4dffd2'; headline(x, 'FIGHTERS', 42, 178, 30, UI.yellow);
     CHARS.forEach((c, i) => {
-      const cx = 40 + (i % 4) * 242, cy = 195 + Math.floor(i / 4) * 150;
-      const w = 232, h = 140, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
+      const cols = CHARS.length > 12 ? 5 : 4, cw = cols === 5 ? 194 : 242;
+      const cx = 40 + (i % cols) * cw, cy = 195 + Math.floor(i / cols) * 150;
+      const w = cw - 10, h = 140, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
       card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#3a64d8' : '#24357a', sel ? '#1f45c8' : '#0d1640', sel);
       if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 5, cy + 5, 76, 130);
       x.fillStyle = sel ? '#ffffff' : charColor(c); x.font = 'italic 900 28px \"Arial Black\", Impact, sans-serif';
-      x.fillText(c.name, cx + 88, cy + 38, 136);
+      x.fillText(c.name, cx + 88, cy + 38, w - 94);
       x.fillStyle = '#e2ebff'; x.font = '700 14px system-ui, sans-serif';
-      wrapText(x, c.role, cx + 89, cy + 63, 132, 17);
+      wrapText(x, c.role, cx + 89, cy + 63, w - 96, 17);
       x.fillStyle = '#ffe14d'; x.font = '900 15px system-ui, sans-serif';
-      x.fillText(c.special === 'sword' ? 'TWIN BLADES' : c.jumps + ' JUMPS', cx + 89, cy + 112, 132);
+      x.fillText(c.special === 'sword' ? 'TWIN BLADES' : c.jumps + ' JUMPS', cx + 89, cy + 112, w - 96);
       pips(x, cx + 89, cy + 128, Math.min(c.jumps, 6), 6, '#ffe14d', 0.7);
       R.push({ id, x: cx, y: cy, w, h });
     });

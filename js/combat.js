@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
 
 export const fighters = [];
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
@@ -21,9 +21,9 @@ export function applyHit(f, h) {
   f.lastHitBy = h.source || null; f.lastHitAt = hitTime; f.lastHitAction = h.trajectoryAction || null;
   const guard = f.guard ? f.guard(h) : 1;
   if (f.health <= 0) return;
-  // RINGS: carrying any softens the blow (you drop them instead, see rings.js)
-  const ringShield = f.rings > 0 ? 0.7 : 1;
-  const dmg = Math.max(0, h.damage * guard * ringShield), base = h.base * guard, growth = h.growth * guard;
+  // CLOSE-UP BONUS: melee (fists, blades, homing/stomp tagged melee) hits 25% harder than bullets
+  const closeUp = h.melee ? 1.25 : 1;
+  const dmg = Math.max(0, h.damage * guard * closeUp), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);
   f.lastDamage = dmg * 2;

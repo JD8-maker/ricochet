@@ -18,14 +18,14 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12210200';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM } from './projectiles.js?v=12210200';
-import { fighters } from './combat.js?v=12210200';
-import { ENV, railTangent, makeRail, rails } from './world.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12220100';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW } from './projectiles.js?v=12220100';
+import { fighters } from './combat.js?v=12220100';
+import { ENV, railTangent, makeRail, rails } from './world.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -43,9 +43,13 @@ export const WEAPONS = {
   stinger:   { name: 'STINGER',   ammo: 40, regen: 0.12, cooldown: 0.075, color: 0xffe94d, recoil: [0.25, 0.6], auto: true },
   railmaker: { name: 'RAILMAKER', ammo: 3, regen: 2.4, cooldown: 0.5, color: 0xffd84d },
   portal:    { name: 'PORTAL',    ammo: Infinity, cooldown: 0.35, color: 0x4dc3ff },
+  flamer:    { name: 'FLAMER',    ammo: 60, regen: 0.09, cooldown: 0.05, color: 0xff6a1a, recoil: [0.1, 0.25], auto: true },
+  slugger:   { name: 'SLUGGER',   ammo: 3, regen: 1.5, cooldown: 0.7, color: 0xd9d9ff, recoil: [10, 16] },
+  magnum:    { name: 'MAGNUM',    ammo: 6, regen: 1.0, cooldown: 0.32, color: 0xff4dd2, recoil: [2, 4] },
+  sawblade:  { name: 'SAWBLADE',  ammo: 3, regen: 2.2, cooldown: 0.45, color: 0xc8d2dc, recoil: [1.5, 3] },
   swarm:     { name: 'SWARM',     ammo: 3, regen: 2.6, cooldown: 0.8, color: 0xff6bd5, recoil: [3, 5] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -132,6 +136,22 @@ function gunModel(id, parent) {
   } else if (id === 'swarm') {
     add(GEO.box, 0x3a1f36, 0.14, 0.12, 0.24, 0, 0.04, -0.06);
     for (const [x, y] of [[-0.035, 0.07], [0.035, 0.07], [-0.035, 0.01], [0.035, 0.01]]) add(GEO.cyl, W.color, 0.05, 0.05, 0.05, x, y, -0.19, Math.PI / 2);
+  } else if (id === 'flamer') {
+    add(GEO.box, 0x3a2a20, 0.08, 0.1, 0.2, 0, 0.01, 0.0);
+    add(GEO.cyl, 0xb04a1a, 0.08, 0.16, 0.08, 0, 0.1, 0.02);
+    add(GEO.cyl, 0x444444, 0.05, 0.24, 0.05, 0, 0.03, -0.2, Math.PI / 2);
+    const f = add(GEO.sphere, W.color, 0.06, 0.06, 0.06, 0, 0.03, -0.33); f.userData.spin = true;
+  } else if (id === 'slugger') {
+    add(GEO.box, 0x2a2a38, 0.09, 0.11, 0.2, 0, 0.01, 0.0);
+    add(GEO.cyl, 0x55556a, 0.11, 0.26, 0.11, 0, 0.05, -0.18, Math.PI / 2);
+    add(GEO.ring, W.color, 0.13, 0.13, 0.13, 0, 0.05, -0.31, Math.PI / 2);
+  } else if (id === 'magnum') {
+    add(GEO.box, 0x3a1f30, 0.05, 0.11, 0.08, 0, -0.03, 0.03);
+    add(GEO.cyl, 0x8a8a96, 0.06, 0.07, 0.06, 0, 0.04, -0.04, Math.PI / 2);
+    add(GEO.cyl, W.color, 0.03, 0.26, 0.03, 0, 0.05, -0.18, Math.PI / 2);
+  } else if (id === 'sawblade') {
+    add(GEO.box, 0x30363c, 0.07, 0.09, 0.18, 0, 0.0, 0.02);
+    const d = add(GEO.cyl, W.color, 0.24, 0.02, 0.24, 0, 0.07, -0.12); d.userData.spin = true;
   } else if (id === 'spindrive') {
     add(GEO.box, 0x16383b, 0.09, 0.1, 0.2, 0, 0.01, -0.02);
     add(GEO.cyl, 0x263e48, 0.07, 0.22, 0.07, 0, 0.04, -0.18, Math.PI / 2);
@@ -236,7 +256,7 @@ export class Weapons {
     for (const id of SLOTS) {
       if (!this.owned.has(id)) continue;
       const W = WEAPONS[id]; if (!W.regen || this.ammo[id] >= W.ammo) { this.regenT[id] = 0; continue; }
-      this.regenT[id] += dt; if (this.regenT[id] >= W.regen) { this.regenT[id] = 0; this.ammo[id]++; }
+      this.regenT[id] += dt * (this.game.player.char?.special === 'arsenal' ? 2 : 1); if (this.regenT[id] >= W.regen) { this.regenT[id] = 0; this.ammo[id]++; }
     }
     const menuOpen = !!(this.game.commander && this.game.commander.menu);
     if (this.follow) {
@@ -309,6 +329,15 @@ export class Weapons {
     } else if (id === 'stinger') {
       const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04)).normalize();
       shoot(STING, s); play('pew', pos, 0.35); this.hand.pulse(0.2, 20);
+    } else if (id === 'flamer') {
+      const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18)).normalize();
+      shoot(FLAME, s); if (Math.random() < 0.3) play('whoosh', pos, 0.25); this.hand.pulse(0.15, 20);
+    } else if (id === 'slugger') {
+      shoot(SLUG, d); play('punch', pos, 1.2); impact(pos, W.color, null, 0.7); this.hand.pulse(1, 140);
+    } else if (id === 'magnum') {
+      shoot(MAG, d); play('pew', pos, 0.9); this.hand.pulse(0.8, 80);
+    } else if (id === 'sawblade') {
+      shoot(SAW, d); play('whoosh', pos, 0.8); this.hand.pulse(0.5, 60);
     } else if (id === 'swarm') {
       const target = aimTarget(pl, pos, d, 60, 0.6);
       const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();

@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12210200';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12210200';
-import { makeHittable, ringOut } from './combat.js?v=12210200';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12210200';
-import { GUN_VORTEX } from './weapons.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220100';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220100';
+import { makeHittable, ringOut } from './combat.js?v=12220100';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220100';
+import { GUN_VORTEX } from './weapons.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220100';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -171,7 +171,7 @@ export class Dummy {
         this.vel.x += dir.x * L.air * ch.speed * dt; this.vel.z += dir.z * L.air * ch.speed * dt;
         if (tp.y > pos.y + 1.5 && this.vel.y < 1 && this.jumpsLeft > 0 && flat < 8) this.jump(null);
       }
-      if (ch.special === 'float' || ch.special === 'hover') this.vel.y = Math.max(this.vel.y, -3);
+      if (['float', 'hover', 'fly', 'treasure', 'climb'].includes(ch.special)) this.vel.y = Math.max(this.vel.y, -3);
     }
     // Melee is skipped while routing to a pickup so the CPU does not punch the gun marker.
     if (!huntingItem && (!shooterMode || this.mapGun === 'clasher' || !this.canShoot() || flat < Math.max(3.2, L.reach + 0.8))) {
@@ -183,7 +183,7 @@ export class Dummy {
         if (pos.distanceTo(tp) < reach + 0.4) {
           const k = dir.clone().setY(0.45);
           if (L.lunge) this.juggleUntil = now + 1;           // combo follow-up window
-          this.target.hit({ damage: 7 * ch.punch * L.dmg * (sword ? 1.1 : 1), base: 7 * (0.85 + L.dmg * 0.15) * (sword ? 1.2 : 1), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this });
+          this.target.hit({ damage: 7 * ch.punch * L.dmg * (sword ? 1.1 : 1), base: 7 * (0.85 + L.dmg * 0.15) * (sword ? 1.2 : 1), growth: 9 * L.dmg, dir: k, point: tp.clone().setY(tp.y + 1.1), source: this, melee: true });
         }
       }
     }

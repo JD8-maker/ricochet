@@ -2,14 +2,16 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { mesh } from './gfx.js?v=12210200';
-import { active as projectiles, pushback } from './projectiles.js?v=12210200';
-import { bodies } from './world.js?v=12210200';
-import { fighters } from './combat.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { mesh } from './gfx.js?v=12220100';
+import { active as projectiles, pushback } from './projectiles.js?v=12220100';
+import { bodies } from './world.js?v=12220100';
+import { fighters } from './combat.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
+import { bladeFor, BLADES } from './blades.js?v=12220100';
+import { stun } from './combat.js?v=12220100';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -45,6 +47,7 @@ export class Hand {
     game.scene.add(this.traj);
   }
 
+  get blade() { return this.heldBody?.kind === 'sword' ? BLADES.katana : bladeFor(this.game, this); }
   get team() { return this.game.player.team; }
   get holding() { return !!(this.heldProj || this.heldBody || this.climbCol); }
   forward(out) { return out.set(0, 0, -1).applyQuaternion(this.obj.getWorldQuaternion(_q)); }
@@ -65,7 +68,7 @@ export class Hand {
     if (this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); }
     this.worldPos(this.bladePos); this.forward(this.bladeDir).normalize();
     if (!this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); this.bladeReady = true; }
-    this.slash.visible = (this.game.player.char?.special === 'sword' || this.heldBody?.kind === 'sword') && now < this.slashUntil;
+    this.slash.visible = !!this.blade && now < this.slashUntil;
     if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.24) * 0.9;
     if (input.grip.pressed) this.gripTime = now;
     this.traj.visible = false;
@@ -405,7 +408,7 @@ export class Hand {
 
   tryPunch() {
     const linearSpeed = this.vel.length();
-    const sword = this.game.player.char?.special === 'sword' || this.heldBody?.kind === 'sword';
+    const B = this.blade, sword = !!B;
     const hs = sword ? Math.max(linearSpeed, this.angVel.length() * 0.9) : linearSpeed;
     if (hs < (sword ? 1 : 2) || this.now < this.punchReady) return;
     const hp = this.worldPos(_a), bladeDir = sword ? this.bladeDir : null;
@@ -429,7 +432,7 @@ export class Hand {
           _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
           _f.lerpVectors(this.bladePrevDir, bladeDir, t).normalize();
           for (const reach of [0.16, 0.44, 0.72, 1.0, 1.24]) {
-            const point = _c.copy(_e).addScaledVector(_f, reach);
+            const point = _c.copy(_e).addScaledVector(_f, reach * B.reach);
             gap = Math.min(gap, P.capsulePointDist(f.feet(), f.radius, f.height, point));
           }
         }
@@ -454,15 +457,17 @@ export class Hand {
         : _b.copy(this.vel).divideScalar(linearSpeed).add(_c.set(0, 0.35, 0)).normalize();
       if (!sword && comboStage === 3) { dir.y = Math.max(dir.y, 0.72); dir.normalize(); }
       const assistMul = magnetHit && gap > 0.3 ? 0.8 : 1;
-      const damage = sword ? Math.min(6 + hs * 1.25, 16) : Math.min(3 + hs * 1.2, 12);
-      f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 : 4) * mult * assistMul,
+      const damage = sword ? Math.min(6 + hs * 1.25, 16) * B.dmg : Math.min(3 + hs * 1.2, 12);
+      f.hit({ damage: damage * mult * assistMul, base: (sword ? 6 * B.kb : 4) * mult * assistMul, melee: true,
         growth: sword ? 9 : 8, dir: dir.clone(),
         point: sword ? this.bladePos.clone().addScaledVector(bladeDir, 0.55) : hp.clone(), source: this.game.player });
       this.punchCharged = false; this.chargeSpent = charged && this.in.trigger.held;
-      this.chargeT = 0; this.punchReady = this.now + (sword ? 0.42 : 0.35);
+      this.chargeT = 0; this.punchReady = this.now + (sword ? B.cd : 0.35);
+      if (sword && B.stun) stun(f, B.stun, this.now);
+      if (sword && B === BLADES.flamebrand) this.game.player.addBoost(8);
       if (sword) {
         const strike = this.bladePos.clone().addScaledVector(bladeDir, 0.85);
-        impact(strike, charged ? 0xffe17a : 0xd7e7f0, charged ? 'POWER SLASH!' : `SLASH x${comboStage}`, charged ? 1.1 : 0.8);
+        impact(strike, charged ? 0xffe17a : B.color, charged ? 'POWER SLASH!' : `SLASH x${comboStage}`, charged ? 1.1 : 0.8);
         if (charged) {
           this.game.player.vel.addScaledVector(bladeDir, 2.4);
           this.game.player.addBoost(14);

@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { GEO, mesh } from './gfx.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { GEO, mesh } from './gfx.js?v=12220100';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -44,6 +44,21 @@ export const CHARS = [
   { id: 'ronin', name: 'RONIN', role: 'TWIN-BLADE', blurb: 'Long-reach slashes reward committed swings. No punch magnet.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.0, punch: 1.1, boost: 30, boostRegen: 21, dash: 1.05, airDashes: 2, special: 'sword',
     colors: { body: 0x27304a, accent: 0xd3aa55, shoe: 0x171a27, glove: 0x202438, extra: 0xd7e7f0, extra2: 0x9d304c }, style: 'sword' },
+  { id: 'whirl', name: 'WHIRL', role: 'ROTOR FLYER', blurb: 'Hold jump in the air to FLY on the rotor pack (3 s per airtime). Light, quick, tinkerer.',
+    jumps: 2, speed: 1.1, grav: 0.9, weight: 0.75, punch: 0.85, boost: 32, boostRegen: 24, dash: 1.1, airDashes: 2, special: 'fly',
+    colors: { body: 0xf08a24, accent: 0xfff1d6, shoe: 0x3a6ad8, glove: 0xffffff, extra: 0x8ad8ff, extra2: 0x5a4030 }, style: 'whirl' },
+  { id: 'sable', name: 'SABLE', role: 'TREASURE THIEF', blurb: 'Hold jump while falling to GLIDE on wing-cape. Rings fly to her from 3x farther.',
+    jumps: 2, speed: 1.05, grav: 0.9, weight: 0.85, punch: 1.0, boost: 31, boostRegen: 22, dash: 1.1, airDashes: 2, special: 'treasure',
+    colors: { body: 0x3b2752, accent: 0xf3eaf7, shoe: 0xe94d8a, glove: 0xf3eaf7, extra: 0x7a4fd6, extra2: 0x2ee6c8 }, style: 'sable' },
+  { id: 'umbra', name: 'UMBRA', role: 'WARP STRIKER', blurb: 'Air dashes WARP you 7 m instantly. Hover-skates, mean speed, glass-ish jaw.',
+    jumps: 2, speed: 1.2, grav: 1.0, weight: 0.9, punch: 1.15, boost: 38, boostRegen: 24, dash: 1.2, airDashes: 2, special: 'warp',
+    colors: { body: 0x1c1c24, accent: 0xd8263a, shoe: 0xe8e8ee, glove: 0xe8e8ee, extra: 0xff4050, extra2: 0xffd21f }, style: 'umbra' },
+  { id: 'bastion', name: 'BASTION', role: 'WAR MACHINE', blurb: 'Walking arsenal: guns reload 2x faster, barely launchable. Slow, 1 jump + jets.',
+    jumps: 2, speed: 0.85, grav: 1.1, weight: 1.75, punch: 1.35, boost: 27, boostRegen: 18, dash: 0.9, airDashes: 1, special: 'arsenal',
+    colors: { body: 0x4d5a3a, accent: 0x2a2e33, shoe: 0x1c1e22, glove: 0x8a8f9a, extra: 0xff8a1a, extra2: 0xc8ccd4 }, style: 'bastion' },
+  { id: 'grit', name: 'GRIT', role: 'BRAWLER CLIMBER', blurb: 'Hold jump on a wall to CLIMB it, hold jump falling to glide. Spiked fists hit hard.',
+    jumps: 2, speed: 1.0, grav: 1.05, weight: 1.25, punch: 1.45, boost: 29, boostRegen: 20, dash: 1.0, airDashes: 1, special: 'climb',
+    colors: { body: 0x9a5a2a, accent: 0x2c5a3a, shoe: 0x3a2a20, glove: 0xf2ece0, extra: 0xd8a51e, extra2: 0xc8303a }, style: 'grit' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -51,7 +66,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12210200').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220100').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -408,6 +423,102 @@ export function buildFigure(c) {
       add(SMILE, 0x173847, 0.09, 0.04, 0.03, 0, 1.38, -0.28, 0, 0, Math.PI, 0, false);
       break;
     }
+    case 'whirl': { // WHIRL: small tinkerer with flight goggles and a twin-rotor pack on the back
+      legs(0.36, 0.055, 0.12, k.body, k.shoe, 1.05);
+      add(GEO.capsule, k.body, 0.3, 0.3, 0.26, 0, 0.82, 0);
+      add(GEO.sphere, k.accent, 0.22, 0.24, 0.1, 0, 0.82, -0.1);                              // cream belly
+      add(GEO.box, k.extra2, 0.34, 0.05, 0.28, 0, 0.66, 0);                                    // tool belt
+      for (const s of [-1, 1]) add(GEO.box, 0x9aa3b0, 0.05, 0.08, 0.04, s * 0.12, 0.64, -0.14);
+      arms(1.02, 0.15, 0.3, 0.04, k.body, k.glove, 0.1, 0.3);
+      add(GEO.sphere, k.body, 0.4, 0.38, 0.36, 0, 1.3, 0);                                     // big head
+      add(GEO.sphere, k.accent, 0.28, 0.2, 0.12, 0, 1.24, -0.14);                              // muzzle
+      for (const s of [-1, 1]) add(GEO.cone, k.body, 0.12, 0.2, 0.08, s * 0.15, 1.54, 0, 0, 0, s * -0.3);   // pointy ears
+      eyes(1.33, -0.16, 0.08, 0.09);
+      add(GEO.box, 0x3a3020, 0.4, 0.05, 0.05, 0, 1.43, -0.12);                                 // goggle strap
+      for (const s of [-1, 1]) add(GEO.cyl, k.extra, 0.09, 0.05, 0.09, s * 0.08, 1.45, -0.17, Math.PI / 2, 0, 0, 0.5);
+      add(SMILE, 0x4a2010, 0.06, 0.03, 0.02, 0, 1.2, -0.2, 0, 0, Math.PI, 0, false);
+      add(GEO.box, 0x6a7380, 0.24, 0.3, 0.12, 0, 0.9, 0.2);                                    // rotor pack
+      for (const s of [-1, 1]) {
+        add(GEO.cyl, 0x444a55, 0.03, 0.3, 0.03, s * 0.12, 1.15, 0.24);
+        const r = add(GEO.box, k.extra, 0.5, 0.015, 0.06, s * 0.12, 1.3, 0.24, 0, s * 0.6, 0, 0.3); r.userData.spin = s;
+      }
+      break;
+    }
+    case 'sable': { // SABLE: masked treasure thief, wing-cape panels, gem belt, tall heeled boots
+      legs(0.46, 0.05, 0.11, k.body, k.shoe, 0.95);
+      for (const s of [-1, 1]) add(GEO.box, k.shoe, 0.1, 0.24, 0.12, s * 0.11, 0.2, 0);          // tall boots
+      add(GEO.capsule, k.body, 0.27, 0.32, 0.24, 0, 0.92, 0);
+      add(GEO.box, k.accent, 0.24, 0.16, 0.06, 0, 1.0, -0.12, 0, 0, 0, 0.1);                   // chest panel
+      add(GEO.box, k.extra2, 0.3, 0.04, 0.26, 0, 0.72, 0, 0, 0, 0, 0.3);
+      add(GEO.sphere, k.extra2, 0.06, 0.06, 0.04, 0, 0.72, -0.14, 0, 0, 0, 0.8, false);         // belt gem
+      arms(1.06, 0.14, 0.32, 0.036, k.body, k.glove, 0.09, 0.28);
+      for (const s of [-1, 1]) add(GEO.box, k.extra, 0.5, 0.5, 0.02, s * 0.32, 1.0, 0.18, 0.2, s * 0.5, s * -0.25, 0.15);   // wing-cape
+      add(GEO.sphere, k.accent, 0.34, 0.34, 0.32, 0, 1.36, 0);                                 // head
+      add(GEO.sphere, k.body, 0.36, 0.2, 0.33, 0, 1.47, 0.02);                                 // hood/hair
+      for (const s of [-1, 1]) add(GEO.cone, k.body, 0.14, 0.26, 0.06, s * 0.14, 1.6, 0.02, 0, 0, s * -0.4);   // big ears
+      add(GEO.box, 0x16121f, 0.34, 0.08, 0.04, 0, 1.39, -0.15);                                // thief mask
+      glowEyes(1.39, -0.18, 0.075, 0.05, 0.035, k.extra2, 0.2);
+      add(SMILE, 0x4a1d29, 0.05, 0.025, 0.02, 0, 1.27, -0.16, 0, 0, Math.PI, 0, false);
+      break;
+    }
+    case 'umbra': { // UMBRA: angular charcoal striker: visor, crimson stripes, swept shoulder fins, hover skates
+      legs(0.44, 0.055, 0.12, k.body, k.shoe, 1);
+      for (const s of [-1, 1]) {
+        add(GEO.box, k.shoe, 0.15, 0.1, 0.32, s * 0.12, 0.06, -0.03);                          // skates
+        add(GEO.cyl, k.extra, 0.1, 0.03, 0.1, s * 0.12, 0.0, 0.08, 0, 0, 0, 1, false);          // hover glow
+        add(GEO.box, k.accent, 0.06, 0.3, 0.02, s * 0.12, 0.42, -0.06, 0, 0, 0, 0.4);          // leg stripes
+      }
+      add(GEO.capsule, k.body, 0.28, 0.32, 0.25, 0, 0.94, 0);
+      add(GEO.box, k.accent, 0.06, 0.32, 0.03, 0, 0.96, -0.13, 0, 0, 0, 0.5);
+      add(GEO.box, k.extra2, 0.08, 0.08, 0.03, 0, 1.08, -0.14, 0, 0, Math.PI / 4, 0.6);         // chest gem
+      arms(1.08, 0.15, 0.32, 0.04, k.body, k.glove, 0.1, 0.25, k.accent);
+      for (const s of [-1, 1]) add(GEO.cone, k.accent, 0.08, 0.34, 0.06, s * 0.24, 1.22, 0.06, -0.6, 0, s * -1.1);   // shoulder fins
+      add(GEO.sphere, k.body, 0.34, 0.34, 0.33, 0, 1.4, 0);
+      for (let i = 0; i < 4; i++) add(GEO.cone, k.body, 0.1, 0.3, 0.08, (i - 1.5) * 0.08, 1.48 + (i % 2) * 0.04, 0.2, -1.1 - i * 0.05, 0, 0);   // swept-back head fins
+      add(GEO.box, k.extra, 0.3, 0.07, 0.04, 0, 1.42, -0.16, 0, 0, 0, 1, false);                // visor
+      break;
+    }
+    case 'bastion': { // BASTION: hulking olive war machine, cannon forearms, one big visor, back stacks
+      for (const s of [-1, 1]) {
+        add(GEO.box, k.shoe, 0.26, 0.18, 0.4, s * 0.2, 0.09, -0.04);
+        add(GEO.box, k.body, 0.16, 0.44, 0.18, s * 0.2, 0.42, 0);
+        add(GEO.box, k.accent, 0.2, 0.14, 0.22, s * 0.2, 0.66, 0);
+      }
+      add(GEO.box, k.body, 0.7, 0.56, 0.48, 0, 1.0, 0);
+      add(GEO.box, k.accent, 0.5, 0.2, 0.05, 0, 1.06, -0.25);
+      add(GEO.box, k.extra, 0.12, 0.08, 0.03, 0, 1.06, -0.28, 0, 0, 0, 1, false);               // core light
+      for (const s of [-1, 1]) {
+        add(GEO.box, k.extra2, 0.26, 0.2, 0.32, s * 0.48, 1.24, 0);                            // pauldrons
+        add(GEO.box, k.body, 0.14, 0.32, 0.14, s * 0.48, 0.94, 0);
+        add(GEO.cyl, k.glove, 0.16, 0.36, 0.16, s * 0.5, 0.7, -0.08, Math.PI / 2);             // cannon forearm
+        add(GEO.cyl, 0x111111, 0.1, 0.02, 0.1, s * 0.5, 0.7, -0.27, Math.PI / 2, 0, 0, 0, false);
+        add(GEO.cyl, k.accent, 0.12, 0.4, 0.12, s * 0.16, 1.3, 0.3);                           // exhaust stacks
+      }
+      add(GEO.box, k.accent, 0.34, 0.26, 0.3, 0, 1.42, -0.02);                                 // head
+      add(GEO.box, k.extra, 0.26, 0.07, 0.03, 0, 1.45, -0.18, 0, 0, 0, 1, false);               // visor slit
+      add(GEO.cyl, k.extra2, 0.02, 0.22, 0.02, 0.12, 1.64, 0.04);                              // antenna
+      break;
+    }
+    case 'grit': { // GRIT: stocky brawler, bandana, bracers, oversized spiked gauntlets, climbing boots
+      legs(0.4, 0.075, 0.14, k.accent, k.shoe, 1.15);
+      add(GEO.capsule, k.body, 0.42, 0.36, 0.34, 0, 0.92, 0);
+      add(GEO.sphere, 0xe8c9a0, 0.3, 0.24, 0.12, 0, 0.94, -0.14);                              // chest
+      add(GEO.box, k.extra, 0.44, 0.06, 0.36, 0, 0.7, 0, 0, 0, 0, 0.2);                        // belt
+      for (const s of [-1, 1]) {
+        add(GEO.limb, k.body, 0.07, 0.34, 0.07, s * 0.3, 0.92, 0, 0, 0, s * 0.35);
+        add(GEO.cyl, k.extra2, 0.13, 0.1, 0.13, s * 0.4, 0.74, 0);                             // bracers
+        add(GEO.sphere, k.glove, 0.2, 0.2, 0.2, s * 0.43, 0.6, -0.02);                         // big fists
+        for (let i = 0; i < 2; i++) add(GEO.cone, 0xdddddd, 0.04, 0.12, 0.04, s * 0.43 + (i - 0.5) * 0.08, 0.6, -0.14, -Math.PI / 2);   // knuckle spikes
+      }
+      add(GEO.sphere, k.body, 0.38, 0.36, 0.36, 0, 1.36, 0);
+      add(GEO.sphere, 0xe8c9a0, 0.24, 0.18, 0.1, 0, 1.28, -0.15);
+      add(GEO.box, k.extra2, 0.4, 0.07, 0.38, 0, 1.46, 0);                                     // bandana
+      add(GEO.box, k.extra2, 0.06, 0.04, 0.22, 0.1, 1.44, 0.24, 0.4);
+      eyes(1.36, -0.16, 0.08, 0.075, 0xffffff, 0x2a5a2a, 0.8);
+      for (const s of [-1, 1]) add(GEO.box, 0x3a2010, 0.1, 0.025, 0.02, s * 0.08, 1.42, -0.17, 0, 0, s * 0.3);
+      add(SMILE, 0x3a1a10, 0.06, 0.03, 0.02, 0, 1.24, -0.2, 0, 0, Math.PI, 0, false);
+      break;
+    }
     case 'sword': { // RONIN: twin blades, layered indigo armor, and a red scarf.
       legs(0.42, 0.065, 0.14, k.body, k.shoe, 1);
       add(GEO.box, k.accent, 0.39, 0.16, 0.34, 0, 0.71, 0.02);
@@ -519,6 +630,11 @@ export const BODY_STYLE = {
   marcus: { torso: 'capsule', tScale: [0.34, 0.34, 0.3], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
   mako:   { torso: 'capsule', tScale: [0.35, 0.33, 0.29], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
   sword:  { torso: 'capsule', tScale: [0.32, 0.32, 0.28], glove: 'sphere', gloveSize: 0.12, armThick: 0.05, legThick: 0.065 },
+  whirl:  { torso: 'capsule', tScale: [0.27, 0.28, 0.25], glove: 'sphere', gloveSize: 0.11, armThick: 0.04, legThick: 0.055 },
+  sable:  { torso: 'capsule', tScale: [0.27, 0.31, 0.24], glove: 'sphere', gloveSize: 0.1, armThick: 0.038, legThick: 0.05 },
+  umbra:  { torso: 'capsule', tScale: [0.28, 0.32, 0.25], glove: 'sphere', gloveSize: 0.11, armThick: 0.04, legThick: 0.055 },
+  bastion:{ torso: 'box', tScale: [0.66, 0.58, 0.48], glove: 'box', gloveSize: 0.22, armThick: 0.1, legThick: 0.12 },
+  grit:   { torso: 'capsule', tScale: [0.4, 0.34, 0.34], glove: 'sphere', gloveSize: 0.19, armThick: 0.07, legThick: 0.075 },
 };
 
 /** Extras glued to your torso in first person (you see them when you look down). */
@@ -539,6 +655,11 @@ export function buildTorsoExtras(c) {
     add(GEO.box, k.extra, 0.1, 0.32, 0.05, -0.25, 0.25, 0.02, 0, 0, 0.5, 0.2);
     add(GEO.box, k.extra, 0.1, 0.32, 0.05, 0.25, 0.25, 0.02, 0, 0, -0.5, 0.2);
   }
+  if (c.style === 'whirl') { add(GEO.box, 0x6a7380, 0.24, 0.3, 0.12, 0, 0.1, 0.24); }
+  if (c.style === 'sable') for (const s of [-1, 1]) add(GEO.box, k.extra, 0.4, 0.4, 0.02, s * 0.3, 0.1, 0.2, 0.2, s * 0.5, s * -0.25, 0.15);
+  if (c.style === 'umbra') { add(GEO.box, k.accent, 0.05, 0.3, 0.03, 0, 0.05, -0.15, 0, 0, 0, 0.5); add(GEO.box, k.extra2, 0.07, 0.07, 0.03, 0, 0.17, -0.16, 0, 0, Math.PI / 4, 0.6); }
+  if (c.style === 'bastion') { for (const s of [-1, 1]) add(GEO.box, k.extra2, 0.26, 0.2, 0.32, s * 0.42, 0.3, 0); add(GEO.box, k.extra, 0.12, 0.08, 0.03, 0, 0.1, -0.25, 0, 0, 0, 1); }
+  if (c.style === 'grit') add(GEO.box, k.extra, 0.44, 0.06, 0.36, 0, -0.2, 0, 0, 0, 0, 0.2);
   if (c.style === 'marcus') {
      add(GEO.sphere, k.extra, 0.21, 0.085, 0.025, 0, 0.05, -0.18);
      add(GEO.box, 0x4a1d29, 0.14, 0.025, 0.012, 0, 0.055, -0.204);

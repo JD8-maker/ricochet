@@ -1,7 +1,7 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12210200';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12220100';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12220100';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -44,6 +44,8 @@ export class Body {
       guard.scale.set(0.2, 0.045, 0.085); guard.position.y = 0.08;
       const grip = mesh(GEO.cyl, 0x4a3028, { parent: sword });
       grip.scale.set(0.045, 0.22, 0.045); grip.position.y = -0.055;
+      const head = mesh(GEO.box, 0x8a8f9a, { parent: sword }); head.scale.set(0.26, 0.16, 0.16); head.visible = false;
+      sword.userData = { blade, edge, guard, head, B: null };
       sword.visible = false;
       return sword;
     });
@@ -104,7 +106,14 @@ export class Body {
     this.gloveL.position.copy(L); this.gloveR.position.copy(R);
     for (let i = 0; i < this.swords.length; i++) {
       const sword = this.swords[i], hand = i ? g.hands.right : g.hands.left;
-      sword.visible = this.showSwords;
+      const B = hand.blade; sword.visible = !!B;
+      if (B && sword.userData.B !== B) {   // restyle for this blade type
+        const u = sword.userData; u.B = B;
+        u.blade.scale.set(B.w, B.len, 0.035); u.blade.position.y = 0.08 + B.len / 2; setColor(u.blade, B.color, B.glow || 0.2);
+        u.edge.scale.set(0.012, B.len * 0.9, 0.012); u.edge.position.set(B.w / 2, 0.08 + B.len / 2, -0.02); u.edge.visible = !B.head;
+        setColor(u.guard, B.guard);
+        u.head.visible = !!B.head; u.head.position.y = 0.08 + B.len;
+      }
       sword.position.copy(i ? R : L);
       if (sword.visible) sword.quaternion.setFromUnitVectors(UP, hand.forward(tmp).normalize());
     }

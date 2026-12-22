@@ -3,12 +3,14 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12210200';
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12220100';
 
 const OPTS = [
   { id: 'resume', name: 'RESUME', desc: 'back to it', color: 0x4dff66 },
+  { id: 'blade', name: 'LEFT HAND', desc: '', color: 0x66e0ff },
   { id: 'restart', name: 'RESTART', desc: 'same map, fresh start', color: 0xffaa22 },
   { id: 'quit', name: 'QUIT TO MENU', desc: 'back to the select screen', color: 0xff4d6d },
 ];
@@ -52,8 +54,9 @@ export class Pause {
   }
 
   draw() {
-    if (this.drawn === this.hi) return;
-    this.drawn = this.hi;
+    const key = this.hi + '|' + this.game.settings.leftBlade;
+    if (this.drawn === key) return;
+    this.drawn = key;
     const x = this.canvas.getContext('2d');
     x.clearRect(0, 0, CW, CH);
     panel(x, CW, CH, UI.yellow);
@@ -65,11 +68,18 @@ export class Pause {
       const y = (HEAD + i * ROW) * S + 6, h = ROW * S - 12, on = i === this.hi;
       bar(x, on ? 20 : 34, y, CW - 54, h, on ? UI.yellow : '#000', on);
       x.textAlign = 'left'; x.fillStyle = on ? '#14081e' : '#ffffff'; x.font = 'italic 900 46px \"Arial Black\", Impact, sans-serif';
-      x.fillText((on ? '▶ ' : '') + o.name, 44, y + h / 2 + 2);
+      const B = BLADES[this.game.settings.leftBlade] || BLADES.fists;
+      x.fillText((on ? '▶ ' : '') + (o.id === 'blade' ? 'L: ' + B.name : o.name), 44, y + h / 2 + 2);
       x.textAlign = 'right'; x.fillStyle = on ? '#14081e' : '#b8a8e8'; x.font = '600 26px system-ui, sans-serif';
-      x.fillText(o.desc, CW - 44, y + h / 2 + 2);
+      x.fillText(o.id === 'blade' ? (B.desc || 'punch stuff') + ' · A = swap' : o.desc, CW - 44, y + h / 2 + 2);
     });
     this.tex.needsUpdate = true;
+  }
+
+  cycleBlade(step) {
+    const st = this.game.settings, i = BLADE_ORDER.indexOf(st.leftBlade || 'fists');
+    st.leftBlade = BLADE_ORDER[(i + step + BLADE_ORDER.length) % BLADE_ORDER.length];
+    try { localStorage.setItem('ricochet.leftBlade', st.leftBlade); } catch (e) {}
   }
 
   // which row a world point on the panel lands on (-1 = none)
@@ -131,6 +141,7 @@ export class Pause {
     if (!pick) return null;
     for (const h of hands) h.pulse && h.pulse(0.6, 40);
     play('ui', null, 0.7);
+    if (OPTS[this.hi].id === 'blade') { this.cycleBlade(1); return null; }
     return OPTS[this.hi].id;
   }
 }

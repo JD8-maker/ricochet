@@ -1,15 +1,17 @@
 // RINGS: gold hoops strung along boost pads, grind rails and the spawn lanes. Run through them at speed.
 //   - each ring: +6 boost and a chime that climbs in pitch while you chain them
-//   - carrying ANY rings cuts incoming damage by 30% (combat.js) — but a hit SPILLS up to 12 of them
-//   - CPUs spill rings too when you hit them, so aggression pays you in boost
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { pads, rails, railPoint, gates } from './world.js?v=12210200';
-import { hitHooks } from './combat.js?v=12210200';
-import { play } from './sfx.js?v=12210200';
-import { impact } from './fx.js?v=12210200';
+//   - HIT = LOSE RINGS = LOSE HEALTH: every hit spills rings in proportion to the damage (1 ring per 2 HP lost,
+//     up to 20). Grab them back fast and you heal the hit right back (+2 HP a ring)
+//   - CPUs spill rings when you hit them: 3 per shot, 6 per MELEE hit (close-up pays), and melee hits heal you 3 HP
+//   - BANKS: vaults inside some buildings hold piles of rings that restock every 30 s (ringVaults in world.js)
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12220100';
+import { hitHooks } from './combat.js?v=12220100';
+import { play } from './sfx.js?v=12220100';
+import { impact } from './fx.js?v=12220100';
 
-const MAX = 360, SPILL_LIFE = 5;
+const MAX = 640, SPILL_LIFE = 5;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _c = new THREE.Vector3();
 const _hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 const solid = (c) => !c.tags || (!c.tags.boostpad && !c.tags.trigger);
@@ -52,6 +54,9 @@ export class Rings {
       const upv = new THREE.Vector3().crossVectors(side, g.n);
       this.add(g.pos.clone().addScaledVector(side, Math.cos(a) * g.r * 0.6).addScaledVector(upv, Math.sin(a) * g.r * 0.6));
     }
+    // bank vaults: a stacked pile of rings that restocks
+    this.vaults = ringVaults.map((v) => ({ ...v, next: 0, ids: [] }));
+    for (const v of this.vaults) this.fillVault(v);
     // two spawn lanes so every map opens with a ring dash toward the action
     if (spawn && dummySpawn) {
       const d = dummySpawn.clone().sub(spawn).setY(0);
@@ -62,10 +67,21 @@ export class Rings {
     }
   }
 
+  fillVault(v) {
+    for (let i = 0; i < v.n; i++) {
+      const a = i * 2.39996, r = 0.35 * Math.sqrt(i);
+      this.add(v.pos.clone().add(new THREE.Vector3(Math.cos(a) * r, 0.5 + (i % 3) * 0.55, Math.sin(a) * r)));
+      this.list[this.list.length - 1].vault = v;
+    }
+    v.count = v.n;
+  }
+
   onHit(f, h, kb) {
     if (h.damage <= 0) return;
     const pl = this.player, byPlayer = h.source && (h.source === pl || (h.source.team === pl.team && f.team !== pl.team));
-    const n = f === pl ? Math.min(f.rings || 0, 12) : byPlayer ? 3 : 0;   // rivals cough up 3 per hit you land
+    if (byPlayer && f !== pl && h.melee) { pl.health = Math.min(pl.maxHealth || 100, pl.health + 3); pl.addBoost && pl.addBoost(6); }
+    const lost = f.lastDamage || h.damage * 2;
+    const n = f === pl ? Math.min(f.rings || 0, 20, Math.max(1, Math.round(lost / 2))) : byPlayer ? (h.melee ? 6 : 3) : 0;
     if (!n) return;
     if (f === pl) f.rings -= n;
     const c = f.center ? f.center(_c) : _c.copy(f.feet()).setY(f.feet().y + 1);
@@ -92,8 +108,13 @@ export class Rings {
         if (r.pos.y < -40) { this.list.splice(i, 1); continue; }
       }
       if (r.vel && SPILL_LIFE - r.life < 0.35) continue;   // can't instantly re-grab what you just dropped
-      if (r.pos.distanceToSquared(pc) < reach * reach * 1.4) { this.list.splice(i, 1); got++; }
+      const rr = reach * (pl.char?.special === 'treasure' ? 2.6 : 1);   // SABLE: ring magnet
+      if (r.pos.distanceToSquared(pc) < rr * rr * 1.4) {
+        if (r.vault) { r.vault.count--; if (r.vault.count <= 0) { r.vault.next = now + 30; impact(r.vault.pos.clone().setY(r.vault.pos.y + 2), 0xffd21f, 'VAULT CLEANED OUT!', 1); } }
+        this.list.splice(i, 1); got++;
+      }
     }
+    if (this.vaults) for (const v of this.vaults) if (v.count <= 0 && v.next && now > v.next) { v.next = 0; this.fillVault(v); }
     if (got) {
       pl.rings = (pl.rings || 0) + got; pl.boost = Math.min(100, pl.boost + 6 * got);
       pl.health = Math.min(pl.maxHealth || 100, (pl.health ?? 100) + 2 * got);   // RINGS HEAL: +2 HP each

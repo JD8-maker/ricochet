@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12210200';
-import * as P from './physics.js?v=12210200';
-import { stun } from './combat.js?v=12210200';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12210200';
-import { CHARS } from './characters.js?v=12210200';
+import * as THREE from '../vendor/three.module.min.js?v=12220100';
+import * as P from './physics.js?v=12220100';
+import { stun } from './combat.js?v=12220100';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12220100';
+import { CHARS } from './characters.js?v=12220100';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -307,6 +307,25 @@ export class Player {
     if (this.now - this.t.flipPressed <= 0.3 && this.flips < T.maxFlips && !this.inHitstun) {
       this.flips++; this.t.flipPressed = -99; this.vel.y = Math.max(this.vel.y, 0) + T.flipPop; this.onEvent('flip');
     }
+    // WHIRL: hold jump in the air = rotor flight (3 s per airtime, refilled on landing)
+    if (sp === 'fly' && f.jump.held && this.now - this.t.jumpPressed > 0.2 && this.flyTime > 0 && !this.inHitstun) {
+      if (!this.flying) this.onEvent('hover');
+      this.flying = true; this.flyTime -= dt;
+      this.vel.y += (5.5 - this.vel.y) * Math.min(1, 4 * dt);
+    } else this.flying = false;
+    // SABLE / GRIT: hold jump while falling = glide (slow fall, keeps forward speed)
+    if ((sp === 'treasure' || sp === 'climb') && falling && !this.inHitstun) {
+      this.vel.y += (-2.6 - this.vel.y) * Math.min(1, 7 * dt);
+      const fw = head.getWorldDirection(new THREE.Vector3()).setY(0).normalize(), hs = Math.hypot(this.vel.x, this.vel.z);
+      if (hs < 12) this.vel.addScaledVector(fw, (12 - hs) * Math.min(1, 3 * dt));
+      this.floating = true;
+    }
+    // GRIT: hold jump against a wall = climb straight up it
+    if (sp === 'climb' && f.jump.held && this.now - this.t.wallContact < 0.12 && !this.inHitstun) {
+      const n = this.wallContactNormal;
+      this.vel.set(-n.x * 2, 5.5, -n.z * 2); this.floating = true; this.climbing = true;
+      this.refill();
+    } else this.climbing = false;
     const wasGliding = this.gliding;
     this.gliding = f.glide && this.vel.y < 1 && !this.inHitstun && this.now >= this.t.dashGravityUntil;
     if (this.gliding) {
@@ -322,7 +341,7 @@ export class Player {
     else if (this.now - this.t.jumpPressed <= T.buffer && !this.tryWallJump()) this.tryAirJump();
     this.probeWallRun();
     this.tryStartWallRun();
-    if (!this.floating && !this.hovering) this.gravity(dt);
+    if (!this.floating && !this.hovering && !this.flying) this.gravity(dt);
   }
 
   updateWall(f, dt) {
@@ -440,6 +459,12 @@ export class Player {
 
   airDash(wish, head) {
     const dir = wish.lengthSq() > 0.01 ? v2.copy(wish).normalize() : head.getWorldDirection(v2);
+    if (this.char.special === 'warp') {   // UMBRA: blink up to 7 m along the dash, stopping short of walls
+      const from = this.center(new THREE.Vector3());
+      const hit = P.raycast(from, dir, 7.6, (c) => !c.tags || (!c.tags.trigger && !c.tags.boostpad && !c.tags.projectile));
+      const dist = hit ? Math.max(0, hit.dist - 0.7) : 7;
+      this.pos.addScaledVector(dir, dist); this.onEvent('warp');
+    }
     const spd = Math.max(T.dash * this.statMul * this.char.dash, Math.hypot(this.vel.x, this.vel.z));
     this.vel.copy(dir).multiplyScalar(spd);
     if (Math.abs(dir.y) < 0.3) this.vel.y = Math.max(this.vel.y, 1.5);
@@ -609,7 +634,7 @@ export class Player {
     }
   }
 
-  refill() { this.airDashes = (this.char ? this.char.airDashes : T.airDashes) + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
+  refill() { this.flyTime = 3; this.airDashes = (this.char ? this.char.airDashes : T.airDashes) + this.bonusDashes; this.wallJumps = 0; this.flips = 0; this.airJumps = (this.char ? this.char.jumps : 2) - 1; }
 
   gravity(dt) {
     if (this.now < this.t.dashGravityUntil) return;
@@ -641,7 +666,7 @@ export class Player {
     if (t.kind === 'trampoline') { trampolineLaunch(t.ref, this.vel, true, this.vel); this.onEvent('trampoline'); return; }
     if (t.kind === 'opponent') {
       // homing hits STUN instead of launching: they hang right in front of you for a close-up follow-up
-      t.ref.hit({ damage: 7, base: 0, growth: 0, knockbackScale: 0, dir: this.vel.clone().normalize(), point: t.point(new THREE.Vector3()), source: this });
+      t.ref.hit({ melee: true, damage: 7, base: 0, growth: 0, knockbackScale: 0, dir: this.vel.clone().normalize(), point: t.point(new THREE.Vector3()), source: this });
       stun(t.ref, 1.1, this.now);
       this.vel.copy(flat).multiplyScalar(-1.5).setY(Math.min(t.bounceUp, 6));
       this.onEvent('hominghit'); return;
