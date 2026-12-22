@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12221000';
-import { impact } from './fx.js?v=12221000';
-import { play } from './sfx.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import { impact } from './fx.js?v=12221100';
+import { play } from './sfx.js?v=12221100';
 
 export const fighters = [];
 export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel

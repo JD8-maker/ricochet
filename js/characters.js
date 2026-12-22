@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12221000';
-import { GEO, mesh, toon } from './gfx.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import { GEO, mesh, toon } from './gfx.js?v=12221100';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -72,7 +72,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12221000').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12221100').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -716,14 +716,14 @@ export function animateFigure(figure, dt, { speed = 0, vertical = 0, grounded = 
   const jab = Math.max(0, Math.min(1, attack));
   const kickPose = kick ? jab : 0;
   const idle = 1 - run, breathe = Math.sin(rig.time * 0.8);
-  rig.legs[0].rotation.x = stride * 0.82 + airborne * (vertical > 2 ? -0.38 : 0.28) - kickPose * 1.18;
-  rig.legs[1].rotation.x = -stride * 0.82 + airborne * (vertical > 2 ? 0.22 : -0.34) + kickPose * 0.25;
-  rig.arms[0].rotation.x = -stride * 0.48 + Math.sin(rig.time * 0.45) * 0.035 * idle + jab * (kick ? 0.15 : 0.5) + (hit ? -0.55 : 0);
-  rig.arms[1].rotation.x = stride * 0.48 - Math.sin(rig.time * 0.45) * 0.035 * idle - jab * (kick ? 0.3 : 1.0) + (hit ? -0.55 : 0);
+  rig.legs[0].rotation.x = stride * 0.82 + airborne * (vertical > 2 ? -0.38 : 0.28) + kickPose * 1.18;   // figures face -Z, so a POSITIVE x swing goes forward
+  rig.legs[1].rotation.x = -stride * 0.82 + airborne * (vertical > 2 ? 0.22 : -0.34) - kickPose * 0.25;
+  rig.arms[0].rotation.x = -stride * 0.48 + Math.sin(rig.time * 0.45) * 0.035 * idle - jab * (kick ? 0.15 : 0.5) + (hit ? -0.55 : 0);
+  rig.arms[1].rotation.x = stride * 0.48 - Math.sin(rig.time * 0.45) * 0.035 * idle + jab * (kick ? -0.3 : 1.45) + (hit ? -0.55 : 0);
   rig.arms[0].rotation.z = (hit ? -0.22 : 0) + jab * 0.12;
   rig.arms[1].rotation.z = (hit ? 0.22 : 0) - jab * 0.12;
   figure.position.y = grounded ? Math.abs(Math.sin(rig.time * 2)) * 0.045 * run + breathe * 0.012 * idle : 0.055 + Math.sin(rig.time) * 0.025;
-  figure.rotation.x = hit ? -0.22 : Math.min(0.16, speed * 0.005) + (jab ? 0.12 * jab : 0);
+  figure.rotation.x = hit ? 0.22 : -Math.min(0.2, speed * 0.008) - (jab ? 0.12 * jab : 0);   // lean INTO the run, get knocked back by hits
   figure.rotation.z = Math.sin(rig.time) * 0.035 * run + breathe * 0.012 * idle;
 }
 

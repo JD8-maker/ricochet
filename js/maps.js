@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12221000';
-import * as P from './physics.js?v=12221000';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12221000';
-import { applySky } from './sky.js?v=12221000';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import * as P from './physics.js?v=12221100';
+import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12221100';
+import { applySky } from './sky.js?v=12221100';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12221100';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12221000';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12221100';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -21,7 +21,7 @@ export const MAPS = [
   { id: 'volcano', name: 'MAGMA MOSH PIT', blurb: 'lava yeets you · basalt forest', sky: 'inferno', spawn: [0, 6.1, 122], dummy: [0, 6.1, 136], fog: [120, 560] },
   { id: 'ice', name: 'BRAINFREEZE BAY', blurb: 'no brakes on ice · aurora', sky: 'aurora', spawn: [0, 0.25, 14], dummy: [0, 0.25, 3], fog: [150, 600], killY: -11 },
   { id: 'rail', name: 'SPAGHETTI JUNCTION', blurb: 'grind-rail highway · race loop', sky: 'synth', spawn: [0, 0.1, 12], dummy: [0, 0.1, 2], fog: [180, 620], killY: -40 },
-  { id: 'spires', name: 'TOPPLE TOWERS', blurb: '8 breakable towers · siege', sky: 'sunset', spawn: [0, 2.5, 6], dummy: [0, 2.5, -4], fog: [160, 600] },
+  { id: 'spires', name: 'TOPPLE TOWERS', blurb: '8 breakable towers · siege', sky: 'sunset', spawn: [-4.5, 2.5, 5], dummy: [4.5, 2.5, -5], fog: [160, 600] },
   { id: 'space', name: 'ZERO-G JUNKYARD', blurb: '35% gravity · asteroid field', sky: 'cosmos', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: null, grav: 0.35, killY: -140 },
   { id: 'tidal', name: 'TIDAL TEMPLE', blurb: 'low-gravity reef · island rail loop', sky: 'aurora', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 620], grav: 0.82, killY: -52 },
   { id: 'pinball', name: 'PINBALL PIT', blurb: 'neon bumpers · launch-pad arena', sky: 'synth', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [100, 420], grav: 0.92, killY: -34 },

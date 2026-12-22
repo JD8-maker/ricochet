@@ -1,0 +1,11 @@
+{
+    "name": "Ricochet.XRSetup.Editor",
+    "references": [ "Unity.XR.Management", "Unity.XR.Management.Editor", "Unity.XR.OpenXR", "Unity.XR.OpenXR.Editor" ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "RICOCHET_XRM", "RICOCHET_OPENXR" ],
+    "versionDefines": [
+        { "name": "com.unity.xr.management", "expression": "4.0.0", "define": "RICOCHET_XRM" },
+        { "name": "com.unity.xr.openxr", "expression": "1.9.0", "define": "RICOCHET_OPENXR" }
+    ]
+}

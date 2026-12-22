@@ -5,12 +5,12 @@
 //   - CPUs spill rings on any hit (5 melee, 3 from you, 2 otherwise) and pick loose rings up themselves
 //   - BANKS: vaults restock every 30 s; each fighter gets a 4 s looting window, then 40 s locked out of that vault
 //   - COMEBACK curve: rings heal 3 HP under 35% health, 2 normally, 1 above 80%
-import * as THREE from '../vendor/three.module.min.js?v=12221000';
-import * as P from './physics.js?v=12221000';
-import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221000';
-import { hitHooks, fighters } from './combat.js?v=12221000';
-import { play } from './sfx.js?v=12221000';
-import { impact } from './fx.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221100';
+import * as P from './physics.js?v=12221100';
+import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221100';
+import { hitHooks, fighters } from './combat.js?v=12221100';
+import { play } from './sfx.js?v=12221100';
+import { impact } from './fx.js?v=12221100';
 
 const MAX = 640, SPILL_LIFE = 5;
 export const VAULT_WINDOW = 4, VAULT_LOCK = 40;   // loot a bank for 4 s, then that bank shuts you out for 40 s
@@ -86,7 +86,7 @@ export class Rings {
     if (byPlayer && f !== pl && h.melee) pl.addBoost && pl.addBoost(6);   // melee pays boost + rings, NOT a free heal
     const lost = f.lastDamage || h.damage * 2;
     // CPUs spill on ANY hit now (they pick rings up too), more for melee. Bosses spill only on death.
-    const n = f === pl ? Math.min(f.rings || 0, 20, Math.max(1, Math.round(lost / 2))) : f.isBoss ? 0 : h.melee ? 5 : (byPlayer ? 3 : 2);
+    const n = f === pl ? Math.min(f.rings || 0, 20, Math.max(1, Math.round(lost / 2))) : f.isBoss ? 0 : Math.min(h.melee ? 5 : byPlayer ? 3 : 2, Math.round(lost / 3));   // chip damage must not feed the victim
     if (!n) return;
     if (f === pl) f.rings -= n;
     const c = f.center ? f.center(_c) : _c.copy(f.feet()).setY(f.feet().y + 1);
@@ -124,7 +124,7 @@ export class Rings {
         if (dx * dx + dy * dy + dz * dz > 2.2) continue;
         if (r.vault) { if (!this.vaultOk(f, r.vault, now)) continue; r.vault.count--; if (r.vault.count <= 0) r.vault.next = now + 30; }
         this.list.splice(i, 1);
-        f.health = Math.min(f.maxHealth || 100, f.health + ringHeal(f.health, f.maxHealth || 100));
+        f.health = Math.min(f.maxHealth || 100, f.health + (r.vault ? ringHeal(f.health, f.maxHealth || 100) : 1));   // spilled rings: 1 HP, or flamethrowers HEAL people
       }
     }
   }
