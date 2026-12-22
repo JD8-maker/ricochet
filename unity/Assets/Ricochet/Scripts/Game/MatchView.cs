@@ -12,7 +12,7 @@ namespace Ricochet
         readonly Dictionary<Pickup, (GameObject g, bool cake)> loot = new Dictionary<Pickup, (GameObject, bool)>(); GameObject gunGo, bladeGo; GunDef gunShown; Blade bladeShown; readonly Mesh cake, kit; Vector3 eye, right, up;
         sealed class Page { public readonly List<Ring> rings = new List<Ring>(); public Mesh mesh; public GameObject go; public bool dirty; }
         struct Bit { public Vector3 p, v; public Color32 c; public float life, max, size; } readonly List<Bit> bits = new List<Bit>(400);
-        sealed class Word { public Label l; public Vector3 p; public float born = -9, life, size; } readonly Word[] words = new Word[22]; int nextWord; float recoil;
+        sealed class Word { public Label l; public Vector3 p; public float born = -9, life, size; public bool combo; } readonly Word[] words = new Word[22]; int nextWord; float recoil;
         static readonly Color32 Gold = new Color32(255, 205, 40, 255), White = new Color32(255, 255, 255, 255), Blue = new Color32(77, 163, 255, 255), Orange = new Color32(255, 154, 46, 255), Green = new Color32(77, 255, 136, 255), Red = new Color32(255, 70, 90, 255), Teal = new Color32(77, 255, 210, 255);
 
         public MatchView(Match match, bool isVr)
@@ -30,8 +30,8 @@ namespace Ricochet
         public void Burst(Vector3 p, Color32 c, int n, float speed, float size) { for (int i = 0; i < n && bits.Count < 380; i++) { float l = Random.Range(0.35f, 0.8f); bits.Add(new Bit { p = p, v = Random.onUnitSphere * speed * Random.Range(0.4f, 1.1f) + Vector3.up * speed * 0.35f, c = c, life = l, max = l, size = size * Random.Range(0.6f, 1.2f) }); } }
         void OnWord(Vector3 p, string text, Color32 c, float size)
         {
-            Burst(p, c, Mathf.RoundToInt(4 + size * 7), 3 + size * 4, 0.07f + size * 0.05f); if (string.IsNullOrEmpty(text)) return; var w = words[nextWord]; nextWord = (nextWord + 1) % words.Length;
-            w.p = p + new Vector3(Random.Range(-0.2f, 0.2f), 0.2f, 0); w.born = m.now; w.life = 0.7f + size * 0.25f; w.size = size; w.l.Set(text, c); w.l.On(true);
+            Burst(p, c, Mathf.RoundToInt(4 + size * 7), 3 + size * 4, 0.05f + size * 0.03f); if (string.IsNullOrEmpty(text)) return; bool combo = text.EndsWith("COMBO!"); if (combo) foreach (var o in words) if (o.combo && m.now - o.born < o.life && (o.p - p).sqrMagnitude < 9) { o.p = p + Vector3.up * 0.2f; o.born = m.now - o.life * 0.25f; o.l.Set(text, c); return; } var w = words[nextWord]; nextWord = (nextWord + 1) % words.Length;
+            w.p = p + new Vector3(Random.Range(-0.2f, 0.2f), 0.2f, 0); w.born = m.now; w.life = 0.7f + size * 0.25f; w.size = size; w.combo = combo; w.l.Set(text, c); w.l.On(true);
         }
 
         // ---------------------------------------------------------------- each frame
@@ -54,10 +54,10 @@ namespace Ricochet
             var P = m.player; if (!P.Alive) { gunGo?.SetActive(false); bladeGo?.SetActive(false); return; } Color32 glove = Art.Inked(P.def.glove), arm = Art.Inked(P.def.body); recoil = Mathf.MoveTowards(recoil, 0, dt * 6);
             foreach (var h in new[] { m.left, m.right })
             {
-                float s = P.def.weight > 1.4f ? 1.35f : 1; Vector3 back = h.rot * Vector3.back; solid.Ball(h.pos, new Vector3(0.05f, 0.058f, 0.07f) * s, h.rot, h.Charged ? Art.Glow(Gold) : glove); Vector3 shoulder = P.HeadWorld + Vector3.down * 0.28f + Vector3.Cross(Vector3.up, P.HeadFlat()) * (h.left ? -0.2f : 0.2f);
+                float s = P.def.weight > 1.4f ? 1.35f : 1; Vector3 back = h.rot * Vector3.back; solid.Ball(h.pos + back * 0.02f, (vr ? new Vector3(0.05f, 0.058f, 0.07f) : new Vector3(0.036f, 0.042f, 0.055f)) * s, h.rot, h.Charged ? Art.Glow(Gold) : glove); Vector3 shoulder = P.HeadWorld + Vector3.down * 0.28f + Vector3.Cross(Vector3.up, P.HeadFlat()) * (h.left ? -0.2f : 0.2f);
                 if (vr) solid.Tube(h.pos + back * 0.05f, Vector3.Lerp(h.pos, shoulder, 0.55f), 0.035f * s, 0.045f * s, 6, arm, false); if (h.climb != null) flat.Quad(h.pos, right * 0.1f, up * 0.1f, Art.A(Gold, 0.35f));
             }
-            var hand = m.right; var g = m.arsenal.current; if (g != gunShown) { gunShown = g; Art.Kill(gunGo); gunGo = null; if (g != null && g.mesh.pos.Length > 0) gunGo = Art.Prop("my gun", root, FighterView.Cached(g, g.mesh), Art.HasInk(g.mesh)); }
+            var hand = m.right; var g = m.arsenal.current; if (g != gunShown) { gunShown = g; Art.Kill(gunGo); gunGo = null; if (g != null) { gunGo = Art.Prop("my gun", root, FighterView.GunMesh(g)); FighterView.TintGun(gunGo, g); } }
             if (gunGo != null) { gunGo.SetActive(!hand.Holding); if (hand.input.trigger.Pressed) recoil = 1; gunGo.transform.SetPositionAndRotation(hand.pos + hand.Fwd * (0.02f - recoil * 0.05f), hand.rot * Quaternion.Euler(-recoil * 9, 0, 0)); }
             var L = m.left; if (L.blade != bladeShown) { bladeShown = L.blade; Art.Kill(bladeGo); bladeGo = bladeShown == null ? null : Art.Prop("my blade", root, BladeMesh(bladeShown)); } if (bladeGo != null) { bladeGo.SetActive(!L.Holding); bladeGo.transform.SetPositionAndRotation(L.pos, L.rot); if (L.vel.magnitude > 2.2f && !L.Holding) Swoosh(L); else swoosh.Clear(); }
             float orb = m.arsenal.OrbCharge; if (orb > 0) { solid.Ball(m.arsenal.muzzle + m.arsenal.aim * 0.12f, Vector3.one * (0.04f + orb * 0.14f), hand.rot, Art.Glow(m.Gun("orb").shotColor)); }
@@ -93,12 +93,12 @@ namespace Ricochet
             if (loot.Count != m.pickups.Count || m.pickups.Exists(k => !loot.ContainsKey(k)))
             {
                 gone2.Clear(); foreach (var kv in loot) if (!m.pickups.Contains(kv.Key)) gone2.Add(kv.Key); foreach (var k in gone2) { Art.Kill(loot[k].g); loot.Remove(k); }
-                foreach (var k in m.pickups) if (!loot.ContainsKey(k)) loot[k] = (Art.Prop("pickup", root, k.cupcake ? cake : k.medkit ? kit : FighterView.Cached(k.gun, k.gun.mesh)), k.cupcake);
+                foreach (var k in m.pickups) if (!loot.ContainsKey(k)) loot[k] = (Art.Prop("pickup", root, k.cupcake ? cake : k.medkit ? kit : FighterView.GunMesh(k.gun)), k.cupcake);
             }
             foreach (var kv in loot)
             {
                 var k = kv.Key; var t = kv.Value.g.transform; bool on = now >= k.readyAt && (k.pos - eye).sqrMagnitude < 14400; if (kv.Value.g.activeSelf != on) kv.Value.g.SetActive(on); if (!on) continue; t.position = k.pos + Vector3.up * (0.25f + Mathf.Sin(now * 2 + k.pos.x) * 0.12f); t.rotation = Quaternion.Euler(0, now * 80, 0); t.localScale = Vector3.one * (k.gun != null && !k.medkit && !k.cupcake ? 2.4f : 1.3f);
-                Color32 c = k.medkit ? Green : k.cupcake ? new Color32(255, 122, 168, 255) : k.gun.color; Vector3 f = k.pos + Vector3.down * 0.55f; Beam(f, 2.2f, 0.42f, c, 0.28f);
+                Color32 c = k.medkit ? Green : k.cupcake ? new Color32(255, 122, 168, 255) : k.gun.color; Vector3 f = k.pos + Vector3.down * 0.55f; if (k.gun != null) FighterView.TintGun(kv.Value.g, k.gun); Beam(f, 2.2f, 0.42f, c, 0.28f);
             }
         }
         readonly List<Pickup> gone2 = new List<Pickup>();

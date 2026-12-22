@@ -10,6 +10,13 @@ namespace Ricochet
         static readonly System.Collections.Generic.Dictionary<object, Mesh> meshes = new System.Collections.Generic.Dictionary<object, Mesh>();
         public static Mesh Cached(object key, in MeshData d) { if (!meshes.TryGetValue(key, out var m) || m == null) meshes[key] = m = Art.Build(d); return m; }
 
+        /// <summary>The starter blaster has no model in the web game (it's drawn on the glove there), so build one.</summary>
+        public static Mesh GunMesh(GunDef g)
+        {
+            if (g.mesh.pos.Length > 0) return Cached(g, g.mesh); if (meshes.TryGetValue(g, out var m) && m != null) return m; Color32 body = Art.Inked(new Color32(236, 238, 248, 255)), dark = Art.Inked(new Color32(60, 58, 84, 255)), lit = Art.Glow(new Color32(255, 255, 255, 255), 1);
+            return meshes[g] = new Geo().Box(new Vector3(0, 0.045f, 0.06f), new Vector3(0.055f, 0.07f, 0.24f), body).Box(new Vector3(0, -0.03f, -0.02f), new Vector3(0.04f, 0.11f, 0.05f), dark).Tube(new Vector3(0, 0.05f, 0.18f), new Vector3(0, 0.05f, 0.27f), 0.024f, 0.03f, 8, dark).Tube(new Vector3(0, 0.05f, 0.262f), new Vector3(0, 0.05f, 0.275f), 0.022f, 0.022f, 8, lit).Box(new Vector3(0, 0.086f, 0.04f), new Vector3(0.02f, 0.014f, 0.16f), lit).Bake("blaster");
+        }
+
         public FighterView(FighterDef d, Transform parent, bool label = true, bool legsOnly = false)
         {
             def = d; root = Art.Node("Fighter " + d.id, parent); body = Art.Node("body", root.transform).transform; time = d.id.Length * 1.3f;
@@ -37,12 +44,15 @@ namespace Ricochet
             if (lastHp >= 0 && f.health < lastHp - 0.1f) flash = 1; lastHp = f.health; if (flash > 0 || block.isEmpty) { flash = Mathf.Max(0, flash - dt * 7); block.SetFloat(Flash, flash); foreach (var s in skins) s.SetPropertyBlock(block); }
             SetGun(b != null && !b.isBoss ? b.gun : null); if (name == null) return; name.t.localPosition = new Vector3(0, 2.25f, 0); Vector3 d = name.t.position - eye; float far = d.magnitude; name.On(far > 1.5f && far < 70); if (far < 0.01f) return; name.t.rotation = Quaternion.LookRotation(d); name.Size(Mathf.Clamp(far * 0.022f, 0.16f, 0.9f) / f.scale);
         }
+        public static void TintGun(GameObject o, GunDef g) { var b = new MaterialPropertyBlock(); b.SetColor("_Tint", Color.Lerp(Color.white, g.color, 0.55f)); o.GetComponent<MeshRenderer>().SetPropertyBlock(b); }
         public void Tag(string s, Color c) => name?.Set(s, c);
         void SetGun(GunDef g)
         {
-            if (g == gun) return; gun = g; Art.Kill(gunGo); gunGo = null; if (g == null || g.mesh.pos.Length == 0 || limb[1] == null) return; float len = 0; foreach (var p in def.limbs[1].pos) len = Mathf.Min(len, p.y);
-            gunGo = Art.Prop("gun", limb[1], Cached(g, g.mesh), Art.HasInk(g.mesh)); gunGo.transform.localPosition = new Vector3(0, len * 0.92f, 0.05f); gunGo.transform.localRotation = Quaternion.Euler(90, 0, 0); gunGo.transform.localScale = Vector3.one * 1.25f;
+            if (g == gun) return; gun = g; Art.Kill(gunGo); gunGo = null; if (g == null || limb[1] == null) return; float len = 0; foreach (var p in def.limbs[1].pos) len = Mathf.Min(len, p.y);
+            gunGo = Art.Prop("gun", limb[1], GunMesh(g)); gunGo.transform.localPosition = new Vector3(0, len * 0.92f, 0.05f); gunGo.transform.localRotation = Quaternion.Euler(90, 0, 0); gunGo.transform.localScale = Vector3.one * 1.25f; TintGun(gunGo, g);
         }
+        /// <summary>Draw after the menu panel (which ignores depth) so the preview isn't hidden behind it.</summary>
+        public void OnTop() { var t = new Material(Art.Toon) { renderQueue = 4015 }; var k = new Material(Art.Ink) { renderQueue = 4014 }; k.SetFloat("_Width", 0.012f); foreach (var s in skins) s.sharedMaterials = new[] { t, k }; }
         public void Kill() => Art.Kill(root);
     }
 }

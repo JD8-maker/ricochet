@@ -21,7 +21,7 @@ namespace Ricochet
             pad = Own(PadMesh(new Color32(255, 255, 255, 255))); foreach (var t in w.tramps) AddPad(t);
             foreach (var t in w.towers) { var m = Own(new Mesh()); m.MarkDynamic(); Art.Prop("tower", T, m); towers.Add((t, m)); t.dirty = true; }
             foreach (var g in w.gates) { var m = Own(new Geo().Torus(Vector3.zero, Vector3.forward, g.r, 0.12f, 28, 6, Art.Glow(new Color32(255, 210, 31, 255), 0.9f)).Torus(Vector3.zero, Vector3.forward, g.r * 0.72f, 0.05f, 24, 5, Art.Glow(new Color32(255, 255, 255, 255), 1)).Bake("gate")); var o = Art.Prop("gate", T, m, false); o.transform.position = g.pos; o.transform.rotation = Quaternion.LookRotation(g.n); gates.Add((g, o.transform)); }
-            foreach (var s in w.signs) { var l = new Label("sign", T, Mathf.Max(0.3f, s.height * 0.6f), TextAnchor.MiddleCenter); l.Set(s.text, s.color); l.t.position = s.pos; signs.Add(l); }
+            foreach (var s in w.signs) { var l = new Label("sign", T, Mathf.Max(0.3f, s.height * 0.6f), TextAnchor.MiddleCenter); l.Set(Label.Plain(s.text), s.color); l.t.position = s.pos; signs.Add(l); }
         }
         Mesh Own(Mesh m) { owned.Add(m); return m; }
         Transform Model(int i, Transform p, Vector3 at) { if (i < 0 || i >= models.Length || models[i] == null) return null; var g = Art.Prop("model", p, models[i], Art.HasInk(world.models[i])); g.transform.position = at; return g.transform; }

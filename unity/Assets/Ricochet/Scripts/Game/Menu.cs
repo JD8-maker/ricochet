@@ -27,7 +27,7 @@ namespace Ricochet
         public void Show(bool on) { Open = on; dirty = true; root.gameObject.SetActive(on); stage.gameObject.SetActive(on); }
         public void Place(Transform cam, bool vr)
         {
-            if (vr) { Vector3 f = cam.forward.Flat().sqrMagnitude > 0.01f ? cam.forward.Flat().normalized : Vector3.forward; root.SetParent(null, false); root.localScale = Vector3.one; root.SetPositionAndRotation(cam.position + f * 2.1f + Vector3.down * 0.1f, Quaternion.LookRotation(f)); }
+            if (vr) { Vector3 f = cam.forward.Flat().sqrMagnitude > 0.01f ? cam.forward.Flat().normalized : Vector3.forward; root.SetParent(null, false); root.localScale = Vector3.one; root.SetPositionAndRotation(cam.position + f * 1.75f + Vector3.down * 0.1f, Quaternion.LookRotation(f)); }
             else { var c = cam.GetComponent<Camera>(); float h = Mathf.Tan(c.fieldOfView * 0.5f * Mathf.Deg2Rad) * 2 * 1.5f, s = Mathf.Min(h * 0.94f / H, h * c.aspect * 0.96f / W); root.SetParent(cam, false); root.localPosition = Vector3.forward * 1.5f; root.localRotation = Quaternion.identity; root.localScale = Vector3.one * s; }
         }
 
@@ -39,7 +39,7 @@ namespace Ricochet
                 float t = Vector3.Dot(root.position - ray.origin, n) / den; Vector3 q = root.InverseTransformPoint(ray.origin + ray.direction * t); if (t > 0 && Mathf.Abs(q.x) < W * 0.6f && Mathf.Abs(q.y) < H * 0.6f) { for (int i = 0; i < btns.Count; i++) if (btns[i].r.Contains(new Vector2(q.x, q.y))) hover = i; dot.Rect(q.x - 0.01f, q.y - 0.01f, 0.02f, 0.02f, Color.white, -0.01f); }
             }
             dot.Push(dotMesh); if (hover != was) { dirty = true; if (hover >= 0) { game.sounds.Play("ui", root.position, 0.3f); game.Buzz(false, 0.2f, 0.02f); } } if (click && hover >= 0) { game.sounds.Play("catch", root.position, 0.4f); btns[hover].go(); dirty = true; if (!Open) return; }
-            if (dirty) Draw(); if (preview != null) { stage.SetPositionAndRotation(root.TransformPoint(new Vector3(1.02f, -0.36f, -0.12f)), root.rotation * Quaternion.Euler(0, 180 + Mathf.Sin(clock * 0.8f) * 35, 0)); stage.localScale = root.lossyScale * 0.5f; preview.Animate(dt, 5, 0, true, 0, false, false); preview.root.SetActive(page == 0); }
+            if (dirty) Draw(); if (preview != null) { stage.SetPositionAndRotation(root.TransformPoint(new Vector3(1.02f, -0.02f, -0.02f)), root.rotation * Quaternion.Euler(0, 180 + Mathf.Sin(clock * 0.8f) * 35, 0)); stage.localScale = root.lossyScale * 0.31f; preview.Animate(dt, 5, 0, true, 0, false, false); preview.root.SetActive(page == 0); }
         }
 
         // ---------------------------------------------------------------- drawing
@@ -63,7 +63,7 @@ namespace Ricochet
             Text(x0, -0.4f, 0.038f, ModeBlurb[p.mode], Soft, TextAnchor.MiddleLeft); Text(x0, -0.46f, 0.034f, p.blade == 0 ? "Left hand: just your fist. Hold grip + trigger to charge a punch." : "Left hand: " + Blade.All[p.blade].desc + ". Right hand: guns.", Soft, TextAnchor.MiddleLeft);
             if (game.InMatch) { Button(x0, -0.75f, 0.8f, 0.17f, game.MatchOver ? "RUN IT BACK" : "KEEP PLAYING", () => { if (game.MatchOver) game.Launch(); else game.Resume(); }, Go, White, 0.085f); Button(x0 + 0.85f, -0.75f, 0.8f, 0.17f, "NEW MATCH", game.Launch, Box, White, 0.07f); }
             else Button(x0, -0.75f, 1.65f, 0.19f, "BREAK THE MOMENTUM", game.Launch, Go, White, 0.095f);
-            if (previewOf != p.fighter) { previewOf = p.fighter; preview?.Kill(); preview = new FighterView(d, stage, false); }
+            if (previewOf != p.fighter) { previewOf = p.fighter; preview?.Kill(); preview = new FighterView(d, stage, false); preview.OnTop(); }
         }
         void DrawStory()
         {

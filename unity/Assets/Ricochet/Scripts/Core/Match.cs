@@ -108,7 +108,8 @@ namespace Ricochet
         // ---------------------------------------------------------------- hits, KOs, rules
         public void OnHit(Fighter f, Hit h)
         {
-            duel.OnHit(f, h); if (h.damage <= 0) return; bool me = f == player; int n = me ? Mathf.Min(f.rings, Mathf.Min(20, Mathf.Max(1, Mathf.RoundToInt(f.lastDamage / 2)))) : f.isBoss ? 0 : h.melee ? 5 : h.source == player ? 3 : 2; if (me) { f.rings -= n; chain = 0; Fx.Haptic(true, 0.8f, 0.1f); Fx.Haptic(false, 0.8f, 0.1f); }
+            duel.OnHit(f, h); if (h.damage <= 0) return; bool me = f == player; int n = me ? Mathf.Min(f.rings, Mathf.Min(20, Mathf.Max(1, Mathf.RoundToInt(f.lastDamage / 2)))) : f.isBoss ? 0 : Mathf.Min(h.melee ? 5 : h.source == player ? 3 : 2, Mathf.RoundToInt(f.lastDamage / 3));   // chip damage must not feed the victim
+            if (me) { f.rings -= n; chain = 0; Fx.Haptic(true, 0.8f, 0.1f); Fx.Haptic(false, 0.8f, 0.1f); }
             for (int i = 0; i < n && rings.Count < 700; i++) { float a = i * Mathf.PI * 2 / n + (float)rng.NextDouble() * 0.4f; rings.Add(new Ring { pos = f.Center, vel = new Vector3(Mathf.Cos(a) * 6, 7 + (float)rng.NextDouble() * 3, Mathf.Sin(a) * 6), loose = true, life = 5, born = now }); } if (n > 0) Fx.Sound("ringloss", f.pos, 0.6f);
         }
         public void Fell(Bot b) { if (b.lastHitBy == null || now - b.lastHitAt > 6) { b.falls++; b.health -= 35; } else b.health = 0; if (b.health > 0) b.Respawn2(SpawnFor(rng.Next(99))); }
@@ -165,7 +166,7 @@ namespace Ricochet
             {
                 var r = rings[i]; if (r.loose) { r.life -= dt; r.vel.y -= 22 * dt; r.pos += r.vel * dt; if (r.life <= 0 || r.pos.y < world.killY - 10) { rings.RemoveAt(i); continue; } if (world.phys.Overlap(r.pos, 0.3f, SimWorld.SolidFilter, out _)) { r.pos -= r.vel * dt; r.vel = new Vector3(r.vel.x * 0.7f, Mathf.Abs(r.vel.y) * 0.6f, r.vel.z * 0.7f); } if (now - r.born < 0.35f) continue; }
                 Fighter who = null; if (player.Alive && (r.pos - c).sqrMagnitude < reach) who = player; else if (r.loose || r.vault != null) foreach (var f in fighters) if (f != player && f.Alive && !f.isBoss && (r.pos - f.Center).sqrMagnitude < 2.2f) { who = f; break; }
-                if (who == null || (r.vault != null && !VaultOk(who, r.vault))) continue; if (r.vault != null && --r.vault.count <= 0) r.vault.next = now + 30; rings.RemoveAt(i); who.Heal(Heals(who)); if (who != player) continue; player.rings++; player.AddBoost(6); chain++; chainT = now + 0.9f; Fx.Sound("ring", c, 0.5f); if (chain % 10 == 0) Fx.Word(c + Vector3.up + player.HeadFlat(), player.rings + " RINGS", Gold, 0.8f);
+                if (who == null || (r.vault != null && !VaultOk(who, r.vault))) continue; if (r.vault != null && --r.vault.count <= 0) r.vault.next = now + 30; rings.RemoveAt(i); who.Heal(r.loose && who != player ? 1 : Heals(who)); if (who != player) continue; player.rings++; player.AddBoost(6); chain++; chainT = now + 0.9f; Fx.Sound("ring", c, 0.5f); if (chain % 10 == 0) Fx.Word(c + Vector3.up + player.HeadFlat(), player.rings + " RINGS", Gold, 0.8f);
             }
             foreach (var v in world.vaults) if (v.count <= 0 && v.next > 0 && now > v.next) FillVault(v);
         }

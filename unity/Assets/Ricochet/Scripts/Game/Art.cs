@@ -55,13 +55,15 @@ namespace Ricochet
         public Label(string name, Transform parent, float size, TextAnchor anchor, bool onTop = false)
         {
             go = Art.Node(name, parent); t = go.transform; mesh = go.AddComponent<TextMesh>(); mesh.font = Art.Font; mesh.fontSize = 72; mesh.fontStyle = FontStyle.Bold; mesh.anchor = anchor; mesh.richText = false; mesh.lineSpacing = 0.95f;
-            mesh.alignment = anchor == TextAnchor.UpperLeft || anchor == TextAnchor.MiddleLeft || anchor == TextAnchor.LowerLeft ? TextAlignment.Left : TextAlignment.Center; Size(size);
+            mesh.alignment = anchor == TextAnchor.UpperLeft || anchor == TextAnchor.MiddleLeft || anchor == TextAnchor.LowerLeft ? TextAlignment.Left : anchor == TextAnchor.MiddleRight ? TextAlignment.Right : TextAlignment.Center; Size(size);
             var r = go.GetComponent<MeshRenderer>(); r.sharedMaterial = onTop ? Art.WordsTop : Art.Words; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
         }
         public void Size(float metres) => mesh.characterSize = metres * 10 / 72f;
         public void Set(string s) { if (s == last) return; last = s; mesh.text = s; }
         public void Set(string s, Color c) { Set(s); mesh.color = c; }
         public void On(bool on) { if (go.activeSelf != on) go.SetActive(on); }
+        /// <summary>Drops emoji and friends: Unity's built-in font has no glyphs for them.</summary>
+        public static string Plain(string s) { var o = new System.Text.StringBuilder(); foreach (char ch in s) if (ch < 0x300) o.Append(ch); else if (ch == 0x2014 || ch == 0x2013) o.Append('-'); else if (ch == 0x2019) o.Append('\''); return o.ToString().Trim(); }
         public static string Wrap(string s, int width)
         {
             var o = new System.Text.StringBuilder(); int n = 0; foreach (var w in s.Split(' ')) { if (n > 0 && n + w.Length > width) { o.Append('\n'); n = 0; } else if (n > 0) { o.Append(' '); n++; } o.Append(w); n += w.Length; } return o.ToString();
