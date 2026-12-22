@@ -2,20 +2,21 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { mesh } from './gfx.js?v=12221200';
-import { active as projectiles, pushback, hooks } from './projectiles.js?v=12221200';
-import { bodies } from './world.js?v=12221200';
-import { fighters } from './combat.js?v=12221200';
-import { impact } from './fx.js?v=12221200';
-import { play } from './sfx.js?v=12221200';
-import { bladeFor, BLADES } from './blades.js?v=12221200';
-import { stun } from './combat.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { mesh } from './gfx.js?v=12221300';
+import { active as projectiles, pushback, hooks } from './projectiles.js?v=12221300';
+import { bodies } from './world.js?v=12221300';
+import { fighters } from './combat.js?v=12221300';
+import { impact } from './fx.js?v=12221300';
+import { play } from './sfx.js?v=12221300';
+import { bladeFor, BLADES } from './blades.js?v=12221300';
+import { stun } from './combat.js?v=12221300';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
 
+const TRAIL = 12;
 export class Hand {
   constructor(game, isLeft) {
     this.game = game; this.isLeft = isLeft; this.side = isLeft ? 'left' : 'right';
@@ -31,14 +32,12 @@ export class Hand {
     this.bladePos = new THREE.Vector3(); this.bladeDir = new THREE.Vector3(0, 0, -1); this.bladeReady = false;
     this.slashReady = 0; this.slashUntil = 0; this.clankReady = 0; this.swinging = false;
     this.swing = 0; this.tipHist = Array.from({ length: 4 }, () => new THREE.Vector3()); this.tipDt = [0, 0, 0, 0]; this.tipI = 0; this.tipN = 0;
-    const slashGeometry = new THREE.BufferGeometry();
-    slashGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(42), 3));
-    const slashIndices = [];
-    for (let n = 0; n < 6; n++) slashIndices.push(n * 2, n * 2 + 1, n * 2 + 2, n * 2 + 1, n * 2 + 3, n * 2 + 2);
-    slashGeometry.setIndex(slashIndices);
-    this.slash = new THREE.Mesh(slashGeometry, new THREE.MeshBasicMaterial({ color: 0x8cf6ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
-    this.slashPoints = Array.from({ length: 7 }, () => new THREE.Vector3());
-    this.slashDirs = Array.from({ length: 7 }, () => new THREE.Vector3());
+    // swing trail: the sheet the whole blade swept over the last dozen frames, bright at the edge, fading behind
+    const tg = new THREE.BufferGeometry(), ti = [];
+    for (let n = 0; n < TRAIL - 1; n++) for (let k = 0; k < 2; k++) { const a = n * 3 + k; ti.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+    tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 9), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 9), 3)); tg.setIndex(ti);
+    this.slash = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    this.trail = Array.from({ length: TRAIL }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0 })); this.trailN = 0; this.trailCol = new THREE.Color();
     this.slash.frustumCulled = false; this.slash.visible = false; game.scene.add(this.slash);
     // trajectory preview
     this.trajPts = new Float32Array(24 * 3);
@@ -72,8 +71,7 @@ export class Hand {
     this.worldPos(this.bladePos); this.forward(this.bladeDir).normalize();
     if (!this.bladeReady) { this.bladePrevPos.copy(this.bladePos); this.bladePrevDir.copy(this.bladeDir); this.bladeReady = true; }
     this.trackSwing(dt);
-    this.slash.visible = !!this.blade && now < this.slashUntil;
-    if (this.slash.visible) this.slash.material.opacity = Math.max(0, (this.slashUntil - now) / 0.24) * 0.9;
+    this.updateTrail(now);
     if (input.grip.pressed) this.gripTime = now;
     this.traj.visible = false;
 
@@ -400,30 +398,25 @@ export class Hand {
   }
 
   drawSwordTrail(charged = this.punchCharged) {
-    const positions = this.slash.geometry.attributes.position.array;
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6;
-      _e.lerpVectors(this.bladePrevPos, this.bladePos, t);
-      _f.lerpVectors(this.bladePrevDir, this.bladeDir, t).normalize();
-      this.slashPoints[i].copy(_e).addScaledVector(_f, this.blade ? 0.08 + this.blade.len : 0.8);
-      this.slashDirs[i].copy(_f);
+    this.trailCol.set(charged ? 0xffd16b : this.blade && this.blade.glow ? this.blade.color : 0x8cdcff); this.slashUntil = this.now + 0.16;
+  }
+  updateTrail(now) {
+    const B = this.blade, T = this.trail, on = B && (this.swing > 2.2 || now < this.slashUntil);
+    if (this.trailN && T[0].a.distanceToSquared(this.bladePos) > 4) this.trailN = 0;   // teleported
+    if (on) {
+      if (now >= this.slashUntil) this.trailCol.set(B.glow ? B.color : 0x8cdcff);
+      const t = T.pop(); T.unshift(t); t.t = now; t.a.copy(this.bladePos).addScaledVector(this.bladeDir, 0.12); t.b.copy(this.bladePos).addScaledVector(this.bladeDir, 0.08 + B.len);
+      this.trailN = Math.min(TRAIL, this.trailN + 1);
     }
-    for (let i = 0; i < 7; i++) {
-      const tangent = _g.subVectors(this.slashPoints[Math.min(6, i + 1)], this.slashPoints[Math.max(0, i - 1)]);
-      const side = _h.crossVectors(tangent, this.slashDirs[i]);
-      if (side.lengthSq() < 1e-4) side.crossVectors(tangent, _i.set(0, 0, 1));
-      if (side.lengthSq() < 1e-4) side.crossVectors(tangent, _i.set(0, 1, 0));
-      side.normalize();
-      const width = 0.05 + 0.08 * Math.sin((i / 6) * Math.PI), center = this.slashPoints[i], j = i * 6;
-      positions[j] = center.x + side.x * width; positions[j + 1] = center.y + side.y * width; positions[j + 2] = center.z + side.z * width;
-      positions[j + 3] = center.x - side.x * width; positions[j + 4] = center.y - side.y * width; positions[j + 5] = center.z - side.z * width;
+    while (this.trailN && now - T[this.trailN - 1].t > 0.15) this.trailN--;
+    this.slash.visible = this.trailN > 1; if (!this.slash.visible) return;
+    const p = this.slash.geometry.attributes.position, c = this.slash.geometry.attributes.color, k = this.trailCol;
+    for (let i = 0; i < TRAIL; i++) {
+      const t = T[Math.min(i, this.trailN - 1)], f = Math.max(0, 1 - i / (this.trailN - 1)), g = f * f * 0.4, j = i * 3;
+      p.setXYZ(j, t.a.x, t.a.y, t.a.z); _e.lerpVectors(t.a, t.b, 0.88); p.setXYZ(j + 1, _e.x, _e.y, _e.z); p.setXYZ(j + 2, t.b.x, t.b.y, t.b.z);
+      c.setXYZ(j, 0, 0, 0); c.setXYZ(j + 1, k.r * g, k.g * g, k.b * g); c.setXYZ(j + 2, f * 0.75, f * 0.75, f * 0.75);
     }
-    this.slash.geometry.attributes.position.needsUpdate = true;
-    this.slash.geometry.computeBoundingSphere();
-    this.slash.material.color.set(charged ? 0xffd16b : this.blade && this.blade.glow ? this.blade.color : 0xa9f8ff);
-    this.slashUntil = this.now + 0.24;
-    this.slash.visible = true;
-    this.slash.material.opacity = 0.95;
+    p.needsUpdate = c.needsUpdate = true;
   }
 
   tryPunch() {

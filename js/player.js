@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { stun } from './combat.js?v=12221200';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12221200';
-import { CHARS } from './characters.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { stun } from './combat.js?v=12221300';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12221300';
+import { CHARS } from './characters.js?v=12221300';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),

@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import { GEO, mesh, toon } from './gfx.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import { GEO, mesh, toon, toonVC, toonMap } from './gfx.js?v=12221300';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -72,7 +72,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12221200').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12221300').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -97,7 +97,8 @@ function loadMarcus() {
       const b2 = new THREE.Box3().setFromObject(m), ctr = b2.getCenter(new THREE.Vector3());
       m.position.x -= ctr.x; m.position.z -= ctr.z; m.position.y -= b2.min.y;
       m.rotation.y = Math.PI; holder.add(m);
-      holder.traverse((o) => { o.raycast = () => {}; });
+      holder.traverse((o) => { o.raycast = () => {};   // same cartoon light as everybody else
+        if (o.isMesh && o.material.isMeshStandardMaterial) { const k = o.material; o.material = toonMap({ color: k.color, map: k.map, vertexColors: k.vertexColors }); o.material.name = k.name; } });
       res(holder);
     }, undefined, rej))).catch((e) => { console.warn('Marcus model failed, using procedural', e); return null; });
   return marcusPromise;
@@ -698,7 +699,7 @@ function bakeLocal(container) {
     m.computeBoundingSphere(); return m;
   };
   if (flat.length) {
-    if (!vcMat) { vcMat = toon(0xffffff).clone(); vcMat.vertexColors = true; }
+    if (!vcMat) vcMat = toonVC();
     container.add(new THREE.Mesh(merge(flat, true), vcMat));
   }
   for (const [mat, list] of glow) container.add(new THREE.Mesh(merge(list), mat));

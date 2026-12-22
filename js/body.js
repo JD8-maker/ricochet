@@ -1,7 +1,8 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12221200';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12221300';
+import { dressSword } from './bladeart.js?v=12221300';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12221300';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -36,16 +37,7 @@ export class Body {
     this.footL.scale.set(0.14, 0.1, 0.28); this.footR.scale.set(0.14, 0.1, 0.28);
     this.swords = [0, 1].map(() => {
       const sword = new THREE.Group(); scene.add(sword);
-      const blade = mesh(GEO.box, 0xd7e7f0, { parent: sword, emissive: 0.2, outline: false });
-      blade.scale.set(0.055, 0.78, 0.035); blade.position.y = 0.47;
-      const edge = mesh(GEO.box, 0xffffff, { parent: sword, emissive: 0.35, outline: false });
-      edge.scale.set(0.012, 0.7, 0.012); edge.position.set(0.026, 0.48, -0.02);
-      const guard = mesh(GEO.box, 0xd3aa55, { parent: sword });
-      guard.scale.set(0.2, 0.045, 0.085); guard.position.y = 0.08;
-      const grip = mesh(GEO.cyl, 0x4a3028, { parent: sword });
-      grip.scale.set(0.045, 0.22, 0.045); grip.position.y = -0.055;
-      const head = mesh(GEO.box, 0x8a8f9a, { parent: sword }); head.scale.set(0.26, 0.16, 0.16); head.visible = false;
-      sword.userData = { blade, edge, guard, head, B: null };
+      sword.userData = { B: null };
       sword.visible = false;
       return sword;
     });
@@ -108,11 +100,7 @@ export class Body {
       const sword = this.swords[i], hand = i ? g.hands.right : g.hands.left;
       const B = hand.blade; sword.visible = !!B;
       if (B && sword.userData.B !== B) {   // restyle for this blade type
-        const u = sword.userData; u.B = B;
-        u.blade.scale.set(B.w, B.len, 0.035); u.blade.position.y = 0.08 + B.len / 2; setColor(u.blade, B.color, B.glow || 0.2);
-        u.edge.scale.set(0.012, B.len * 0.9, 0.012); u.edge.position.set(B.w / 2, 0.08 + B.len / 2, -0.02); u.edge.visible = !B.head;
-        setColor(u.guard, B.guard);
-        u.head.visible = !!B.head; u.head.position.y = 0.08 + B.len;
+        sword.userData.B = B; dressSword(sword, B);
       }
       sword.position.copy(i ? R : L);
       if (sword.visible) sword.quaternion.setFromUnitVectors(UP, hand.forward(tmp).normalize());

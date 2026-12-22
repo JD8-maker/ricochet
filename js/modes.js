@@ -11,22 +11,23 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221200';
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221200';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12221200';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221200';
-import { impact } from './fx.js?v=12221200';
-import { play } from './sfx.js?v=12221200';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221200';
-import { CHARS, buildFigure } from './characters.js?v=12221200';
-import { Dummy, getCpuLevel } from './dummy.js?v=12221200';
-import { Boss } from './boss.js?v=12221200';
-import { Siege } from './siege.js?v=12221200';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221200';
-import { SLOTS, WEAPONS } from './weapons.js?v=12221200';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12221200';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221300';
+import { dressSword } from './bladeart.js?v=12221300';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12221300';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221300';
+import { impact } from './fx.js?v=12221300';
+import { play } from './sfx.js?v=12221300';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221300';
+import { CHARS, buildFigure } from './characters.js?v=12221300';
+import { Dummy, getCpuLevel } from './dummy.js?v=12221300';
+import { Boss } from './boss.js?v=12221300';
+import { Siege } from './siege.js?v=12221300';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221300';
+import { SLOTS, WEAPONS } from './weapons.js?v=12221300';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12221300';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -364,9 +365,7 @@ export class Modes {
     const first = pl.char?.special === 'sword' ? 'zapsaber' : 'katana';
     this.swordPickups = [[first, near], ...pts.map((p, i) => [ids[(i + 1) % ids.length], p])].map(([id, p], i) => {
       const B = BLADES[id], obj = new THREE.Group(), spin = new THREE.Group(); obj.position.copy(p); this.scene.add(obj); this.objs.push(obj); obj.add(spin); spin.rotation.z = 0.35;
-      const part = (c, x, y, z, py, o) => { const m = mesh(GEO.box, c, { parent: spin, ...o }); m.scale.set(x, y, z); m.position.y = py; return m; };
-      part(B.color, B.w * 1.4, B.len, 0.05, B.len / 2 - 0.25, { emissive: B.glow || 0.35 }); part(B.guard, 0.2, 0.05, 0.09, -0.27); part(0x2a2036, 0.05, 0.2, 0.05, -0.39);
-      if (B.head) part(0x8a8f9a, 0.36, 0.2, 0.2, B.len - 0.25);
+      dressSword(spin, B); for (const m of spin.children) m.position.y = -0.35;
       const ring = mesh(GEO.ring, B.color, { parent: obj, emissive: 0.8, outline: false }); ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.6); ring.position.y = -0.6;
       const label = textSprite(B.name, hex(B.color), 0.2); label.position.y = 1.05; obj.add(label);
       return { id, obj, spin, label, homeY: p.y, phase: i * 0.9, respawnAt: 0 };

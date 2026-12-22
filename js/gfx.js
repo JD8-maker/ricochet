@@ -1,15 +1,72 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
 
-const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 165, 165, 165, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat);
-grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+// three bands with SOFT edges
+const ramp = new Uint8Array(96 * 4), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+for (let i = 0; i < 96; i++) { const x = (i + 0.5) / 96, v = 70 + 95 * sm(0.42, 0.5, x) + 90 * sm(0.65, 0.73, x); ramp.set([v, v, v, 255], i * 4); }
+const grad = new THREE.DataTexture(ramp, 96, 1, THREE.RGBAFormat);
+grad.minFilter = grad.magFilter = THREE.LinearFilter; grad.needsUpdate = true;
+
+// ---- the pretty layer: rim of sky light, glossy highlight, cool shadows; plus wear and panel seams on things that never move.
+// hi = 0 turns all of it off at once (GRAPHICS: FAST, or automatically when a headset can't hold its frame rate).
+export const GFX = { hi: { value: 1 }, time: { value: 0 } };
+export const NOISE = `
+float rcHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float rcNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rcHash(i), rcHash(i + vec2(1.0, 0.0)), f.x), mix(rcHash(i + vec2(0.0, 1.0)), rcHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+`;
+const LIGHT = `if (rcHi > 0.5) {
+  vec3 rcV = normalize(vViewPosition); float rcDull = 1.0 - min(1.0, max(emissive.r, max(emissive.g, emissive.b)));
+  #if NUM_DIR_LIGHTS > 0
+    vec3 rcL = directionalLights[0].direction; float rcD = dot(normal, rcL);
+    outgoingLight *= mix(vec3(0.84, 0.88, 1.08), vec3(1.0), smoothstep(-0.1, 0.45, rcD));
+    outgoingLight += min(directionalLights[0].color, vec3(1.6)) * smoothstep(0.92, 0.97, dot(normal, normalize(rcV + rcL))) * smoothstep(0.0, 0.3, rcD) * RC_GLOSS * 0.24;
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+    float rcR = 1.0 - clamp(dot(normal, rcV), 0.0, 1.0);
+    outgoingLight += hemisphereLights[0].skyColor * (rcR * rcR * rcR * RC_GLOSS * rcDull * 0.2);
+  #endif
+}
+#include <opaque_fragment>`;
+const WEAR = `#include <color_fragment>
+if (rcHi > 0.5) {
+  float rcDist = length(vViewPosition); vec3 rcW = cameraPosition - vViewPosition * mat3(viewMatrix), rcA = abs(normalize(vNormal) * mat3(viewMatrix));
+  vec2 rcU = rcA.y > 0.6 ? rcW.xz : rcA.x > rcA.z ? rcW.zy : rcW.xy;
+  diffuseColor.rgb *= 0.8 + 0.36 * (rcNoise(rcU * 0.23) * 0.6 + (rcDist < 45.0 ? mix(rcNoise(rcU * 1.3), 0.5, rcDist / 45.0) : 0.5) * 0.4);
+  vec2 rcG = (0.5 - abs(fract(rcU / 4.0) - 0.5)) * 4.0; float rcE = 0.012 + rcDist * 0.0016;
+  diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(rcE, rcE * 2.2, min(rcG.x, rcG.y))) * 0.34 * clamp(1.0 - rcDist / 70.0, 0.0, 1.0) * step(0.985, max(rcA.x, max(rcA.y, rcA.z)));
+}`;
+/** Switch the pretty layer on for a toon material. world = it never moves, so it can wear world-space detail. */
+export function pretty(m, { gloss = 0.6, world = false } = {}) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.rcHi = GFX.hi;
+    s.fragmentShader = `uniform float rcHi;\n#define RC_GLOSS ${gloss.toFixed(2)}\n` + (world ? NOISE : '') + s.fragmentShader.replace('#include <opaque_fragment>', LIGHT);
+    if (world) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', WEAR);
+  };
+  m.customProgramCacheKey = () => 'rc' + gloss + world; return m;
+}
+export const toonMap = (o) => pretty(new THREE.MeshToonMaterial({ ...o, gradientMap: grad }));
+let vc = null;   // the one shared vertex-coloured toon material
+export const toonVC = () => vc || (vc = toonMap({ color: 0xffffff, vertexColors: true }));
+
+/** Sea, lava, void: a flat colour with drifting swells and bright crests. */
+export function water(color) {
+  const m = new THREE.MeshBasicMaterial({ color });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.rcHi = GFX.hi; s.uniforms.rcT = GFX.time;
+    s.vertexShader = 'varying vec3 vRcW;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = 'uniform float rcHi, rcT; varying vec3 vRcW;\n' + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    if (rcHi > 0.5) { vec2 u = vRcW.xz * 0.035; float n = rcNoise(u + rcT * 0.05) * 0.55 + rcNoise(u * 2.7 - rcT * 0.09) * 0.45, far = clamp(1.0 - distance(vRcW, cameraPosition) / 420.0, 0.0, 1.0);
+      diffuseColor.rgb *= 1.0 + (n - 0.5) * 0.6 * far; diffuseColor.rgb += (diffuseColor.rgb * 0.8 + 0.06) * smoothstep(0.03, 0.0, abs(n - 0.56)) * far; }`);
+  };
+  m.customProgramCacheKey = () => 'rcwater'; return m;
+}
 
 const toonCache = new Map();
 export function toon(color, emissive = 0) {
   const key = color + ':' + emissive;
   let m = toonCache.get(key);
   if (!m) {
-    m = new THREE.MeshToonMaterial({ color, gradientMap: grad });
+    m = toonMap({ color });
     if (emissive) { m.emissive = new THREE.Color(color); m.emissiveIntensity = emissive; }
     toonCache.set(key, m);
   }
@@ -132,7 +189,7 @@ export function bakeStatic(root, isDynamic) {
       if (g) {
         const mt = o.material;
         const key = mt.type + ':' + mt.color.getHex() + ':' + (mt.emissive ? mt.emissive.getHex() + '/' + mt.emissiveIntensity : '') + ':' + mt.opacity;
-        if (!groups.has(key)) groups.set(key, { mat: mt, list: [] });
+        if (!groups.has(key)) groups.set(key, { mat: mt.type === 'MeshToonMaterial' && !mt.transparent && !mt.map && !(mt.emissiveIntensity > 0 && mt.emissive.getHex()) ? pretty(new THREE.MeshToonMaterial({ color: mt.color, gradientMap: grad, side: mt.side }), { gloss: 0.15, world: true }) : mt, list: [] });
         groups.get(key).list.push(g);
         for (const c of o.children) if (c.isMesh && c.material === outlineMat) outlines.push(toWorld(c));
         kill.push(o);

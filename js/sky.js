@@ -2,8 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import { LIGHTS } from './world.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import { LIGHTS } from './world.js?v=12221300';
+import { GFX } from './gfx.js?v=12221300';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -48,16 +49,16 @@ let group = null, dome = null, fx = null, fxKind = 0, current = null;
 const uniforms = {
   top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, bottom: { value: new THREE.Color() },
   sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunColor: { value: new THREE.Color() }, sunSize: { value: 0.03 }, glow: { value: 0.3 },
-  moon: { value: 0 }, aurora: { value: 0 }, nebula: { value: 0 }, time: { value: 0 },
+  moon: { value: 0 }, aurora: { value: 0 }, nebula: { value: 0 }, time: GFX.time, puffs: { value: 0 }, rcHi: GFX.hi,
 };
 
 const domeMat = new THREE.ShaderMaterial({
   uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
   vertexShader: /* glsl */`
     varying vec3 vDir;
-    void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w * 0.999999; }   // sits on the far plane`,
   fragmentShader: /* glsl */`
-    uniform vec3 top, horizon, bottom, sunDir, sunColor; uniform float sunSize, glow, moon, aurora, nebula, time;
+    uniform vec3 top, horizon, bottom, sunDir, sunColor; uniform float sunSize, glow, moon, aurora, nebula, time, puffs, rcHi;
     varying vec3 vDir;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -67,6 +68,12 @@ const domeMat = new THREE.ShaderMaterial({
       vec3 d = normalize(vDir);
       float h = d.y;
       vec3 col = h > 0.0 ? mix(horizon, top, pow(min(1.0, h * 1.6), 0.55)) : mix(horizon, bottom, pow(min(1.0, -h * 3.0), 0.6));
+      // high clouds, lit from the sun's side
+      if (puffs > 0.0 && rcHi > 0.5 && h > 0.02) {
+        vec2 k = d.xz / (h + 0.16) * 1.3 + time * 0.012;
+        float m = noise(k) * 0.55 + noise(k * 2.3 + 7.0) * 0.3 + noise(k * 5.1 + 3.0) * 0.15, sunny = 0.5 + 0.5 * dot(d, normalize(sunDir));
+        col = mix(col, mix(horizon * 1.15, mix(vec3(1.0), sunColor, 0.4), (0.45 + 0.35 * sunny) * min(1.0, puffs * 1.2 * puffs + 0.1)) * mix(0.72, 1.05, smoothstep(0.5, 0.78, m)), smoothstep(0.5, 0.7, m) * clamp((h - 0.02) * 6.0, 0.0, 1.0) * puffs);
+      }
       // sun / moon disc + glow
       float sd = dot(d, normalize(sunDir));
       float disc = smoothstep(1.0 - sunSize * sunSize * 0.5 - 0.0004, 1.0 - sunSize * sunSize * 0.5, sd);
@@ -146,13 +153,14 @@ export function applySky(scene, id) {
   const s = SKIES[id] || SKIES.noon; current = s;
   if (group) scene.remove(group);
   group = new THREE.Group(); group.name = 'sky';
-  dome = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), domeMat); dome.frustumCulled = false; dome.renderOrder = -10;
+  dome = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), domeMat); dome.frustumCulled = false; dome.renderOrder = 8;   // drawn after the world, so only the sky you can SEE gets shaded
   group.add(dome);
   uniforms.top.value.set(s.top); uniforms.horizon.value.set(s.horizon); uniforms.bottom.value.set(s.bottom);
   uniforms.sunDir.value.set(...s.sun.dir).normalize(); uniforms.sunColor.value.set(s.sun.color);
   uniforms.sunSize.value = s.sun.size; uniforms.glow.value = s.sun.glow; uniforms.moon.value = s.sun.moon ? 1 : 0;
   uniforms.aurora.value = s.aurora ? 1 : 0; uniforms.nebula.value = s.nebula ? 1 : 0;
-  if (s.stars) { const st = starField(s.stars); st.renderOrder = -9; group.add(st); }
+  uniforms.puffs.value = s.nebula ? 0 : s.stars > 1000 ? 0.22 : s.stars ? 0.45 : s.fx === 1 ? 0.5 : 0.8;
+  if (s.stars) { const st = starField(s.stars); st.renderOrder = 9; group.add(st); }
   if (s.planet) group.add(planet());
   scene.add(group);
   if (fx) { scene.remove(fx); fx.geometry.dispose(); fx = null; }

@@ -6,13 +6,13 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { GEO, mesh, textSprite, bakeStatic } from './gfx.js?v=12221200';
-import { applySky } from './sky.js?v=12221200';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12221300';
+import { applySky } from './sky.js?v=12221300';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12221300';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12221200';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12221300';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -332,7 +332,7 @@ function anchorRock(scene, pos) {
 function buildVolcano(scene) {
   const R = rng(666);
   const LAVA = -4;
-  const lava = new THREE.Mesh(new THREE.CircleGeometry(206, 72), new THREE.MeshBasicMaterial({ color: 0xff5a14 }));
+  const lava = new THREE.Mesh(new THREE.CircleGeometry(206, 72), water(0xff5a14));
   lava.rotation.x = -Math.PI / 2; lava.position.y = LAVA; scene.add(lava);
   for (let i = 0; i < 70; i++) { // cooling crust blotches (still lava underneath)
     const a = R() * Math.PI * 2, r = 20 + R() * 180, s = 4 + R() * 14;

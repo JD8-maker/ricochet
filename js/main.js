@@ -1,39 +1,41 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import { SwordRack } from './blades.js?v=12221200';
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12221200';
-import { Events } from './events.js?v=12221200';
-import { Juice } from './juice.js?v=12221200';
-import { updateBlocks } from './blocks.js?v=12221200';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12221200';
-import { Rings } from './rings.js?v=12221200';
-import { Lobby } from './lobby.js?v=12221200';
-import { Player } from './player.js?v=12221200';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12221200';
-import { Hand } from './hands.js?v=12221200';
-import { Tricks } from './tricks.js?v=12221200';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12221200';
-import { Frontiers } from './frontiers.js?v=12221200';
-import { Commander } from './command.js?v=12221200';
-import { Pause } from './pause.js?v=12221200';
-import { CHARS } from './characters.js?v=12221200';
-import { updateSky } from './sky.js?v=12221200';
-import { ArmShot } from './armshot.js?v=12221200';
-import { drawLogo } from './logo.js?v=12221200';
-import { Music } from './music.js?v=12221200';
-import { Modes, GAME_MODES } from './modes.js?v=12221200';
-import { Weapons } from './weapons.js?v=12221200';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12221200';
-import { SkyDuel } from './skyduel.js?v=12221200';
-import { Story } from './story.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12221200';
-import { Body } from './body.js?v=12221200';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12221200';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12221200';
-import { initFx, updateFx, impact } from './fx.js?v=12221200';
-import { initAudio, play } from './sfx.js?v=12221200';
-import { GEO, mesh, setColor } from './gfx.js?v=12221200';
+import { SwordRack } from './blades.js?v=12221300';
+import { Shadows } from './shadows.js?v=12221300';
+import { GFX } from './gfx.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12221300';
+import { Events } from './events.js?v=12221300';
+import { Juice } from './juice.js?v=12221300';
+import { updateBlocks } from './blocks.js?v=12221300';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12221300';
+import { Rings } from './rings.js?v=12221300';
+import { Lobby } from './lobby.js?v=12221300';
+import { Player } from './player.js?v=12221300';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12221300';
+import { Hand } from './hands.js?v=12221300';
+import { Tricks } from './tricks.js?v=12221300';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12221300';
+import { Frontiers } from './frontiers.js?v=12221300';
+import { Commander } from './command.js?v=12221300';
+import { Pause } from './pause.js?v=12221300';
+import { CHARS } from './characters.js?v=12221300';
+import { updateSky } from './sky.js?v=12221300';
+import { ArmShot } from './armshot.js?v=12221300';
+import { drawLogo } from './logo.js?v=12221300';
+import { Music } from './music.js?v=12221300';
+import { Modes, GAME_MODES } from './modes.js?v=12221300';
+import { Weapons } from './weapons.js?v=12221300';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12221300';
+import { SkyDuel } from './skyduel.js?v=12221300';
+import { Story } from './story.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12221300';
+import { Body } from './body.js?v=12221300';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12221300';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12221300';
+import { initFx, updateFx, impact } from './fx.js?v=12221300';
+import { initAudio, play } from './sfx.js?v=12221300';
+import { GEO, mesh, setColor } from './gfx.js?v=12221300';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -377,6 +379,18 @@ let vigI = 0; const lastVel = new THREE.Vector3();
 const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 40),
   new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
 floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.03; floorRing.renderOrder = 5; floorRing.visible = false;
+// GRAPHICS: auto = pretty, but drops to fast by itself if a headset can't hold 60 for a few seconds
+let shadows = null, gfxT = 0, gfxN = 0, gfxBad = 0;
+game.applyGfx = (v) => { game.settings.gfx = v; GFX.hi.value = v === 'fast' ? 0 : 1; gfxBad = gfxN = 0; try { localStorage.setItem('ricochet.gfx', v); } catch (e) {} };
+game.applyGfx((() => { try { const v = localStorage.getItem('ricochet.gfx'); return ['auto', 'pretty', 'fast'].includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } })());
+function tuneGfx(vr) {
+  const t = performance.now();
+  if (!vr || game.inLobby || game.settings.gfx !== 'auto' || !GFX.hi.value) { gfxN = 0; return; }
+  if (!gfxN++) { gfxT = t; return; }
+  if (t - gfxT < 1000) return;
+  gfxBad = (gfxN - 1) * 1000 / (t - gfxT) < 60 ? gfxBad + 1 : 0; gfxN = 0;
+  if (gfxBad >= 4) GFX.hi.value = 0;
+}
 game.applyComfort = (lvl) => {
   const c = COMFORT[lvl] || COMFORT[0], st = game.settings;
   st.comfort = COMFORT.indexOf(c); st.vignette = c.vignette; st.realFlips = c.realFlips;
@@ -625,6 +639,7 @@ function loop() {
   dbgGeo.attributes.position.needsUpdate = true; dbgGeo.attributes.color.needsUpdate = true;
   dbgN = 0;
 
+  if (!shadows) shadows = new Shadows(scene); shadows.tick(game, now); tuneGfx(vr);
   updateSky(camera, dt, now);
   renderer.render(scene, camera);
 }

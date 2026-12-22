@@ -1,9 +1,9 @@
 // Arena "Sky Lab" + world objects: trampolines, movers, wall-run surfaces, homing targets, physics props.
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { GEO, mesh } from './gfx.js?v=12221200';
-import { impact } from './fx.js?v=12221200';
-import { play } from './sfx.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { GEO, mesh, toon, water, pretty } from './gfx.js?v=12221300';
+import { impact } from './fx.js?v=12221300';
+import { play } from './sfx.js?v=12221300';
 
 export const GRAVITY = 22, FALL_MUL = 1.25, KILL_Y = -30;
 // Per-map environment, set by loadMap BEFORE the map is built (launch pads solve their arcs with it).
@@ -226,14 +226,14 @@ export function bumperChain(scene, pts) {
 }
 
 export function seaAndClouds(scene, size = 800, cloudR = 70, { sea: seaColor = C.sea, cloud = 0xffffff, clouds = true, seaY = -60 } = {}) {
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ color: seaColor }));
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(size, size), water(seaColor));
   sea.rotation.x = -Math.PI / 2; sea.position.y = seaY; scene.add(sea);
-  const n = clouds ? Math.round(14 * cloudR / 70) : 0;
+  const n = clouds ? Math.round(14 * cloudR / 70) : 0, puff = pretty(toon(cloud, 0.4).clone(), { gloss: 0 });
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2, r = cloudR + (i % 3) * cloudR * 0.35;
     const cl = new THREE.Group();
     for (let k = 0; k < 4; k++) {
-      const s = new THREE.Mesh(GEO.lowSphere, new THREE.MeshBasicMaterial({ color: cloud }));
+      const s = new THREE.Mesh(GEO.sphere, puff);
       s.scale.setScalar((8 + k * 2) * cloudR / 70); s.position.set((k * 6 - 9) * cloudR / 70, Math.sin(k) * 2, 0); cl.add(s);
     }
     cl.position.set(Math.cos(a) * r, -10 + (i % 4) * 12 * cloudR / 70, Math.sin(a) * r); cl.lookAt(0, cl.position.y, 0);

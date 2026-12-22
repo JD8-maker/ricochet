@@ -5,12 +5,13 @@
 //   - CPUs spill rings on any hit (5 melee, 3 from you, 2 otherwise) and pick loose rings up themselves
 //   - BANKS: vaults restock every 30 s; each fighter gets a 4 s looting window, then 40 s locked out of that vault
 //   - COMEBACK curve: rings heal 3 HP under 35% health, 2 normally, 1 above 80%
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221200';
-import { hitHooks, fighters } from './combat.js?v=12221200';
-import { play } from './sfx.js?v=12221200';
-import { impact } from './fx.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { pads, rails, railPoint, gates, ringVaults } from './world.js?v=12221300';
+import { hitHooks, fighters } from './combat.js?v=12221300';
+import { play } from './sfx.js?v=12221300';
+import { impact } from './fx.js?v=12221300';
+import { toonMap, pretty } from './gfx.js?v=12221300';
 
 const MAX = 640, SPILL_LIFE = 5;
 export const VAULT_WINDOW = 4, VAULT_LOCK = 40;   // loot a bank for 4 s, then that bank shuts you out for 40 s
@@ -23,8 +24,8 @@ const solid = (c) => !c.tags || (!c.tags.boostpad && !c.tags.trigger);
 export class Rings {
   constructor(scene, player) {
     this.player = player;
-    const geo = new THREE.TorusGeometry(0.34, 0.07, 6, 18);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffc81e, emissive: 0xffa000, emissiveIntensity: 0.75, metalness: 0.6, roughness: 0.25 });
+    const geo = new THREE.TorusGeometry(0.34, 0.07, 8, 22);
+    const mat = pretty(toonMap({ color: 0xffc21a, emissive: 0xffa000, emissiveIntensity: 0.28 }), { gloss: 1.6 });
     this.im = new THREE.InstancedMesh(geo, mat, MAX); this.im.frustumCulled = false;
     this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < MAX; i++) this.im.setMatrixAt(i, _hidden);
@@ -181,7 +182,7 @@ export class Rings {
       this.im.setMatrixAt(i, _m.compose(r.pos, _q, _s.set(1, 1, 1)));
     }
     for (let i = n; i < this.drawn; i++) this.im.setMatrixAt(i, _hidden);
-    this.drawn = n;
+    this.drawn = n; this.im.count = n;
     this.im.instanceMatrix.needsUpdate = true;
   }
 }

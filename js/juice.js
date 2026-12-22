@@ -5,14 +5,14 @@
 //     when one is about to hit an enemy the world drops into slow motion; the hit is a full OOMPH
 //   - ricochets spark; hard ricochets / blasts SHOVE moving platforms, floaters, loose asteroids
 //   - explosions: flash + double shockwave + debris; hard landings: dust ring; going fast: speed lines
-import * as THREE from '../vendor/three.module.min.js?v=12221200';
-import { GEO } from './gfx.js?v=12221200';
-import { hooks, active as projectiles } from './projectiles.js?v=12221200';
-import { fighters, hitHooks } from './combat.js?v=12221200';
-import { movers, moverOf, pushMover } from './world.js?v=12221200';
-import * as P from './physics.js?v=12221200';
-import { play } from './sfx.js?v=12221200';
-import { impact } from './fx.js?v=12221200';
+import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import { GEO } from './gfx.js?v=12221300';
+import { hooks, active as projectiles } from './projectiles.js?v=12221300';
+import { fighters, hitHooks } from './combat.js?v=12221300';
+import { movers, moverOf, pushMover } from './world.js?v=12221300';
+import * as P from './physics.js?v=12221300';
+import { play } from './sfx.js?v=12221300';
+import { impact } from './fx.js?v=12221300';
 
 const N = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
@@ -21,7 +21,17 @@ export class Juice {
   constructor(game, scene) {
     this.game = game; this.scene = scene;
     // particles: one instanced mesh, unlit, coloured per instance
-    this.im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), N);
+    this.im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `varying vec2 vP; varying vec3 vC;
+        void main() { vP = position.xy; vC = instanceColor; vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
+          vec3 y = (modelViewMatrix * vec4(instanceMatrix[1].xyz, 0.0)).xyz; float w = length(instanceMatrix[0].xyz), l = length(y);
+          vec3 up = l > w * 1.02 ? y / l : vec3(0.0, 1.0, 0.0), side = cross(up, normalize(c.xyz)); float k = length(side); side = k > 0.05 ? side / k : vec3(1.0, 0.0, 0.0);
+          c.xyz += side * position.x * w + up * position.y * l * 0.9; gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `varying vec2 vP; varying vec3 vC; void main() { float r = length(vP); if (r > 1.0) discard; float hot = max(vC.r, max(vC.g, vC.b));
+          gl_FragColor = vec4(mix(vC, vec3(1.0), smoothstep(0.5, 0.0, r) * 0.8 * step(0.35, hot)), 1.0 - smoothstep(0.35, 1.0, r));
+          #include <colorspace_fragment>
+        }` }), N);
     this.im.frustumCulled = false; this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.ps = [];
     for (let i = 0; i < N; i++) { this.ps.push({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 0.1, grav: 0, drag: 0, q: new THREE.Quaternion(), stretch: 0 }); this.im.setMatrixAt(i, _m.makeScale(0, 0, 0)); this.im.setColorAt(i, _c.set(0xffffff)); }
