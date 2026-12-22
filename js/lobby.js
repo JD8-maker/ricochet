@@ -3,17 +3,17 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12220200';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12220200';
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import * as P from './physics.js?v=12220200';
-import { GEO, mesh, hex } from './gfx.js?v=12220200';
-import { CHARS, buildFigure } from './characters.js?v=12220200';
-import { MAPS, loadMap } from './maps.js?v=12220200';
-import { updateSky, SKIES } from './sky.js?v=12220200';
-import { drawLogo } from './logo.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
-import { GAME_MODES, bestText } from './modes.js?v=12220200';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12220300';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import * as P from './physics.js?v=12220300';
+import { GEO, mesh, hex } from './gfx.js?v=12220300';
+import { CHARS, buildFigure } from './characters.js?v=12220300';
+import { MAPS, loadMap } from './maps.js?v=12220300';
+import { updateSky, SKIES } from './sky.js?v=12220300';
+import { drawLogo } from './logo.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
+import { GAME_MODES, bestText } from './modes.js?v=12220300';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -164,13 +164,18 @@ export class Lobby {
       headline(x, c0.name, tx, py + 80, 72, charColor(c0));
       x.fillStyle = '#ffffff'; x.font = '800 26px system-ui, sans-serif'; x.fillText(c0.role.toUpperCase(), tx + 4, py + 138);
       x.fillStyle = '#e2ebff'; x.font = '500 22px system-ui, sans-serif';
-      const yEnd = wrapText(x, c0.blurb, tx + 4, py + 178, 600, 27);
+      let yEnd = wrapText(x, c0.blurb, tx + 4, py + 172, 600, 25);
+      // STRENGTH / WEAKNESS: every fighter has a reason to pick them and a reason to fear picking them
+      x.font = '800 19px system-ui, sans-serif';
+      if (c0.plus) { x.fillStyle = '#4dff66'; x.fillText('+ ' + c0.plus, tx + 4, yEnd + 30); }
+      if (c0.minus) { x.fillStyle = '#ff7a6b'; x.fillText('− ' + c0.minus, tx + 4, yEnd + 54); }
+      yEnd += c0.plus || c0.minus ? 60 : 0;
       const stats = [['SPEED', c0.speed, 1.3], ['WEIGHT', c0.weight, 1.6], ['POWER', c0.punch, 1.6], ['FLOATY', 1 / c0.grav, 1.7], ['BOOST', c0.boost, 42]];
-      const sy0 = Math.max(yEnd + 18, py + 260);
+      const sy0 = Math.max(yEnd + 4, py + 280);
       stats.forEach(([n, v, max], i) => {
-        const sy = sy0 + i * 31;
-        x.fillStyle = '#9fb8ff'; x.font = '900 17px system-ui, sans-serif'; x.fillText(n, tx + 4, sy + 17);
-        bar(x, tx + 116, sy, 365, 19, Math.min(1, v / max), charColor(c0));
+        const sy = sy0 + i * 24;
+        x.fillStyle = '#9fb8ff'; x.font = '900 15px system-ui, sans-serif'; x.fillText(n, tx + 4, sy + 14);
+        bar(x, tx + 116, sy, 365, 15, Math.min(1, v / max), charColor(c0));
       });
       if (c0.special === 'sword') {
         x.fillStyle = '#ffe17a'; x.font = '800 16px system-ui, sans-serif';

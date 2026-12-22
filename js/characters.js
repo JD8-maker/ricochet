@@ -12,51 +12,51 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { GEO, mesh, toon } from './gfx.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { GEO, mesh, toon } from './gfx.js?v=12220300';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
-  { id: 'ace', name: 'ACE', role: 'ALL-ROUNDER', blurb: 'Good at everything. Extra air dash, Overdrive fills faster.',
+  { id: 'ace', plus: 'Extra air dash, Overdrive fills 30% faster', minus: 'Best at nothing, no gimmick to lean on', name: 'ACE', role: 'ALL-ROUNDER', blurb: 'Good at everything. Extra air dash, Overdrive fills faster.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.0, punch: 1.0, boost: 30, boostRegen: 20, dash: 1.0, airDashes: 3, special: 'allround',
     colors: { body: 0x2f7fe0, accent: 0xffc928, shoe: 0xe8343b, glove: 0xd8dde6, extra: 0x5ff2ff }, style: 'hero' },
-  { id: 'zip', name: 'ZIP', role: 'SPEEDSTER', blurb: 'Fastest thing alive. 40 m/s boost that bulldozes stuff.',
+  { id: 'zip', plus: 'Top speed; boost bulldozes people', minus: 'Light and frail: launches far, weak punches', name: 'ZIP', role: 'SPEEDSTER', blurb: 'Fastest thing alive. 40 m/s boost that bulldozes stuff.',
     jumps: 3, speed: 1.3, grav: 1.05, weight: 0.8, punch: 0.8, boost: 40, boostRegen: 28, dash: 1.25, airDashes: 2, special: 'afterimage',
     colors: { body: 0xffd21f, accent: 0x1a1a22, shoe: 0x35e07a, glove: 0xffffff, extra: 0xff3355 }, style: 'speed' },
-  { id: 'brick', name: 'BRICK', role: 'HEAVYWEIGHT', blurb: 'Giant fists, 1 jump, barely launchable. Air-slide = GROUND POUND.',
+  { id: 'brick', plus: 'Barely launchable, giant punches, ground pound', minus: '1 jump, slow: easy to kite and outrun', name: 'BRICK', role: 'HEAVYWEIGHT', blurb: 'Giant fists, 1 jump, barely launchable. Air-slide = GROUND POUND.',
     jumps: 1, speed: 0.85, grav: 1.15, weight: 1.6, punch: 1.6, boost: 26, boostRegen: 16, dash: 0.9, airDashes: 1, special: 'stomp',
     colors: { body: 0xd8362a, accent: 0x6b4428, shoe: 0x26262b, glove: 0xe8912e, extra: 0x5ff2ff }, style: 'brick' },
-  { id: 'puff', name: 'SPROING', role: 'CLOUD BOT', blurb: '6 jumps, featherweight. Hold jump while falling to drift.',
+  { id: 'puff', plus: '6 jumps + drift: near-impossible to spike', minus: 'Featherweight: flies off at the slightest hit', name: 'SPROING', role: 'CLOUD BOT', blurb: '6 jumps, featherweight. Hold jump while falling to drift.',
     jumps: 6, speed: 0.95, grav: 0.6, weight: 0.7, punch: 0.9, boost: 28, boostRegen: 22, dash: 1.0, airDashes: 2, special: 'float',
     colors: { body: 0x4fd6cc, accent: 0xe0b84a, shoe: 0x3fc8c0, glove: 0xffffff, extra: 0xffffff }, style: 'puff' },
-  { id: 'nova', name: 'NOVA', role: 'JET TROOPER', blurb: 'Hold jump while falling to HOVER on the jetpack (burns boost).',
+  { id: 'nova', plus: 'Jetpack hover holds the high ground', minus: 'Hover burns boost; bigger, easier target', name: 'NOVA', role: 'JET TROOPER', blurb: 'Hold jump while falling to HOVER on the jetpack (burns boost).',
     jumps: 2, speed: 1.05, grav: 1.0, weight: 1.15, punch: 1.1, boost: 34, boostRegen: 24, dash: 1.05, airDashes: 2, special: 'hover',
     colors: { body: 0x7a3fd6, accent: 0x2ee6c8, shoe: 0x4a4f5a, glove: 0x5a5f6a, extra: 0xff8a1a }, style: 'robot' },
-  { id: 'kai', name: 'KAI', role: 'LIZARD NINJA', blurb: 'Wall-runs never end, unlimited wall jumps, 3 jumps.',
+  { id: 'kai', plus: 'Endless wall-runs and wall jumps', minus: 'Average hitter; open ground is a weak spot', name: 'KAI', role: 'LIZARD NINJA', blurb: 'Wall-runs never end, unlimited wall jumps, 3 jumps.',
     jumps: 3, speed: 1.15, grav: 1.0, weight: 0.9, punch: 1.05, boost: 32, boostRegen: 22, dash: 1.15, airDashes: 2, special: 'wallmaster',
     colors: { body: 0x2a2630, accent: 0x1e1c22, shoe: 0x2a2420, glove: 0x2a2630, extra: 0xb02a2a, extra2: 0x3fae9a, ui: 0x3fd6b4 }, style: 'ninja' },
-  { id: 'marcus', name: 'MARCUS', role: 'BEAN BRAWLER', blurb: 'Round, rowdy, unstoppable. Air-slide to unleash a ground-pound shockwave.',
+  { id: 'marcus', plus: 'Hard punches, shockwave ground pound', minus: 'Round and floaty-ish: no mobility tricks', name: 'MARCUS', role: 'BEAN BRAWLER', blurb: 'Round, rowdy, unstoppable. Air-slide to unleash a ground-pound shockwave.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.1, punch: 1.25, boost: 30, boostRegen: 20, dash: 1.0, airDashes: 2, special: 'stomp',
     colors: { body: 0x542b43, accent: 0x9b6140, shoe: 0xe9e9f2, glove: 0xb87850, extra: 0xc75f70, extra2: 0x16110f }, style: 'marcus' },
-  { id: 'mako', name: 'MAKO', role: 'WAVE RIDER', blurb: 'Air-slide to surge forward on a tidal burst.',
+  { id: 'mako', plus: 'Air-slide surge closes gaps fast', minus: "Surge is committal: miss and you're exposed", name: 'MAKO', role: 'WAVE RIDER', blurb: 'Air-slide to surge forward on a tidal burst.',
     jumps: 2, speed: 1.05, grav: 0.95, weight: 0.95, punch: 0.95, boost: 32, boostRegen: 23, dash: 1.1, airDashes: 2, special: 'surge',
     colors: { body: 0x1f8f9a, accent: 0x174e67, shoe: 0xff785f, glove: 0xe8fbff, extra: 0x48f0d4, extra2: 0x173847 }, style: 'mako' },
-  { id: 'ronin', name: 'RONIN', role: 'TWIN-BLADE', blurb: 'Long-reach slashes reward committed swings. No punch magnet.',
+  { id: 'ronin', plus: 'Longest blade reach, charged follow-through', minus: 'No punch magnet: whiffs are punished', name: 'RONIN', role: 'TWIN-BLADE', blurb: 'Long-reach slashes reward committed swings. No punch magnet.',
     jumps: 2, speed: 1.0, grav: 1.0, weight: 1.0, punch: 1.1, boost: 30, boostRegen: 21, dash: 1.05, airDashes: 2, special: 'sword',
     colors: { body: 0x27304a, accent: 0xd3aa55, shoe: 0x171a27, glove: 0x202438, extra: 0xd7e7f0, extra2: 0x9d304c }, style: 'sword' },
-  { id: 'whirl', name: 'WHIRL', role: 'ROTOR FLYER', blurb: 'Hold jump in the air to FLY on the rotor pack (3 s per airtime). Light, quick, tinkerer.',
+  { id: 'whirl', plus: 'Real flight, 3 s per airtime', minus: 'Very light, weak punches, flight is loud', name: 'WHIRL', role: 'ROTOR FLYER', blurb: 'Hold jump in the air to FLY on the rotor pack (3 s per airtime). Light, quick, tinkerer.',
     jumps: 2, speed: 1.1, grav: 0.9, weight: 0.75, punch: 0.85, boost: 32, boostRegen: 24, dash: 1.1, airDashes: 2, special: 'fly',
     colors: { body: 0xf08a24, accent: 0xfff1d6, shoe: 0x3a6ad8, glove: 0xffffff, extra: 0x8ad8ff, extra2: 0x5a4030 }, style: 'whirl' },
-  { id: 'sable', name: 'SABLE', role: 'TREASURE THIEF', blurb: 'Hold jump while falling to GLIDE on wing-cape. Rings fly to her from 3x farther.',
+  { id: 'sable', plus: 'Ring magnet 3x range + glide', minus: 'Average fighter: wins by economy, not brawls', name: 'SABLE', role: 'TREASURE THIEF', blurb: 'Hold jump while falling to GLIDE on wing-cape. Rings fly to her from 3x farther.',
     jumps: 2, speed: 1.05, grav: 0.9, weight: 0.85, punch: 1.0, boost: 31, boostRegen: 22, dash: 1.1, airDashes: 2, special: 'treasure',
     colors: { body: 0x3b2752, accent: 0xf3eaf7, shoe: 0xe94d8a, glove: 0xf3eaf7, extra: 0x7a4fd6, extra2: 0x2ee6c8 }, style: 'sable' },
-  { id: 'umbra', name: 'UMBRA', role: 'WARP STRIKER', blurb: 'Air dashes WARP you 7 m instantly. Hover-skates, mean speed, glass-ish jaw.',
+  { id: 'umbra', plus: '7 m warp dashes, fast as hell', minus: 'Glass jaw: low weight, launches easily', name: 'UMBRA', role: 'WARP STRIKER', blurb: 'Air dashes WARP you 7 m instantly. Hover-skates, mean speed, glass-ish jaw.',
     jumps: 2, speed: 1.2, grav: 1.0, weight: 0.9, punch: 1.15, boost: 38, boostRegen: 24, dash: 1.2, airDashes: 2, special: 'warp',
     colors: { body: 0x1c1c24, accent: 0xd8263a, shoe: 0xe8e8ee, glove: 0xe8e8ee, extra: 0xff4050, extra2: 0xffd21f }, style: 'umbra' },
-  { id: 'bastion', name: 'BASTION', role: 'WAR MACHINE', blurb: 'Walking arsenal: guns reload 2x faster, barely launchable. Slow, 1 jump + jets.',
+  { id: 'bastion', plus: '2x reload, barely launchable', minus: "Slowest fighter, 1 air dash: can't escape", name: 'BASTION', role: 'WAR MACHINE', blurb: 'Walking arsenal: guns reload 2x faster, barely launchable. Slow, 1 jump + jets.',
     jumps: 2, speed: 0.85, grav: 1.1, weight: 1.75, punch: 1.35, boost: 27, boostRegen: 18, dash: 0.9, airDashes: 1, special: 'arsenal',
     colors: { body: 0x4d5a3a, accent: 0x2a2e33, shoe: 0x1c1e22, glove: 0x8a8f9a, extra: 0xff8a1a, extra2: 0xc8ccd4 }, style: 'bastion' },
-  { id: 'grit', name: 'GRIT', role: 'BRAWLER CLIMBER', blurb: 'Hold jump on a wall to CLIMB it, hold jump falling to glide. Spiked fists hit hard.',
+  { id: 'grit', plus: 'Climbs any wall, glides, spiked fists', minus: '1 air dash, slowish in the air', name: 'GRIT', role: 'BRAWLER CLIMBER', blurb: 'Hold jump on a wall to CLIMB it, hold jump falling to glide. Spiked fists hit hard.',
     jumps: 2, speed: 1.0, grav: 1.05, weight: 1.25, punch: 1.45, boost: 29, boostRegen: 20, dash: 1.0, airDashes: 1, special: 'climb',
     colors: { body: 0x9a5a2a, accent: 0x2c5a3a, shoe: 0x3a2a20, glove: 0xf2ece0, extra: 0xd8a51e, extra2: 0xc8303a }, style: 'grit' },
 ];
@@ -66,7 +66,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220200').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220300').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);

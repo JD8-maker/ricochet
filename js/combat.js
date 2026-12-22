@@ -1,8 +1,9 @@
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { impact } from './fx.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { impact } from './fx.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
 
 export const fighters = [];
+export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
 
 export function makeHittable(f) {
@@ -21,8 +22,21 @@ export function applyHit(f, h) {
   f.lastHitBy = h.source || null; f.lastHitAt = hitTime; f.lastHitAction = h.trajectoryAction || null;
   const guard = f.guard ? f.guard(h) : 1;
   if (f.health <= 0) return;
-  // CLOSE-UP BONUS: melee (fists, blades, homing/stomp tagged melee) hits 25% harder than bullets
-  const closeUp = h.melee ? 1.25 : 1;
+  // MELEE CLASH: two fighters land melee on each other within 0.18 s = blades clang, both get shoved apart, no damage.
+  const src = h.source;
+  if (h.melee && src && !f.isBoss && !src.isBoss && f.lastMeleeOn === src && hitTime - (f.lastMeleeAt || -9) < 0.18) {
+    f.lastMeleeOn = null; src.lastMeleeOn = null;
+    const a = f.feet(), b = src.feet ? src.feet() : a, push = _dir.copy(a).sub(b).setY(0);
+    if (push.lengthSq() < 1e-4) push.set(1, 0, 0);
+    push.normalize().multiplyScalar(9); push.y = 3;
+    f.knockback(push.clone(), 0.2); if (src.knockback) src.knockback(push.clone().multiplyScalar(-1).setY(3), 0.2);
+    impact(h.point, 0xffffff, 'CLASH!', 1.2); play('block', h.point);
+    for (const fn of clashHooks) fn(f, src, h);
+    return;
+  }
+  if (h.melee && src) { src.lastMeleeOn = f; src.lastMeleeAt = hitTime; }
+  // CLOSE-UP BONUS: melee hits 15% harder than bullets (was 25% + a heal: rushing was a free win)
+  const closeUp = h.melee ? 1.15 : 1;
   const dmg = Math.max(0, h.damage * guard * closeUp), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);

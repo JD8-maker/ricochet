@@ -5,10 +5,10 @@
 //   AIR HANG  - land a hit in the air on a juggled rival: you both float for a beat so the combo keeps going
 //   FINISHER  - every 5th hit of one combo is a FINISHER: double launch + a slice of bullet time
 //   PARRY     - dash just before a melee hit lands: no damage, the attacker is stunned, bullet time, counter!
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { fighters, hitHooks } from './combat.js?v=12220200';
-import { impact } from './fx.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { fighters, hitHooks } from './combat.js?v=12220300';
+import { impact } from './fx.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
 
 const cyclones = [];
 const MATS = [0x63efff, 0x81a8ff, 0xffffff, 0x48f0d4].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }));

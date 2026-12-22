@@ -5,16 +5,16 @@
 //   SWARM  - homing mini-missiles: outrun them, or swat them back
 //   SNIPE  - three leading sniper rounds (eye glows green first): keep strafing
 //   SLAM   - eye goes red, it rises, then crashes down on you with a shockwave: dash out
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { GEO, mesh, setColor } from './gfx.js?v=12220200';
-import { fighters, applyHit } from './combat.js?v=12220200';
-import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12220200';
-import { homingTargets } from './world.js?v=12220200';
-import { impact } from './fx.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { GEO, mesh, setColor } from './gfx.js?v=12220300';
+import { fighters, applyHit } from './combat.js?v=12220300';
+import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12220300';
+import { homingTargets } from './world.js?v=12220300';
+import { impact } from './fx.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
 
 const TEAM = 66;
-const EYE = { idle: 0xffd21f, ring: 0x48f0d4, swarm: 0xff6bd5, snipe: 0x7dff4d, slam: 0xff2a3a, stun: 0x6a6a7a };
+const EYE = { idle: 0xffd21f, ring: 0x48f0d4, swarm: 0xff6bd5, snipe: 0x7dff4d, slam: 0xff2a3a, stun: 0x6a6a7a, hail: 0x9ae8ff };
 
 export class Boss {
   constructor(scene) {
@@ -54,6 +54,9 @@ export class Boss {
     this.pos.copy(center).add(new THREE.Vector3(0, 7, -6)); this.vel.set(0, 0, 0);
     this.g.position.copy(this.pos); this.g.visible = true; this.active = true; this.dead = false;
     this.team = TEAM; this.radius = 2.4; this.height = 4.8; this.weight = 99; this.damage = 0; this.ringOuts = 0;
+    // per-raider personality: attack order + slam shockwave size
+    this.seq = opts.seq || ['ring', 'swarm', 'snipe', 'slam']; this.slamR = opts.slamR || 7.5;
+    this.dmgBy = new Map();   // who did how much: raid rewards are split by contribution
     this.state = 'hover'; this.stateT = now + 2; this.attackIdx = 0; this.phase = 1; this.orbit = 0; this.stunUntil = 0;
     this.f = this.makeFighter();
     if (!fighters.includes(this.f)) fighters.push(this.f);
@@ -74,7 +77,7 @@ export class Boss {
       center: (o) => o.copy(b.pos),
       knockback: (dv) => { b.vel.addScaledVector(dv, 0.15); },
       guard: () => (b.state === 'stunned' ? 2 : 1),          // stunned after a slam: core exposed, double damage
-      onHit: (h) => { setColor(b.core, 0xffffff, 0.8); b.flashT = 0.08; b.drawBar(); if (b.state === 'stunned') impact(h.point || b.pos, 0xff2a3a, 'CRIT!', 1); },
+      onHit: (h) => { if (h.source && b.dmgBy) b.dmgBy.set(h.source, (b.dmgBy.get(h.source) || 0) + (f.lastDamage || 0)); setColor(b.core, 0xffffff, 0.8); b.flashT = 0.08; b.drawBar(); if (b.state === 'stunned') impact(h.point || b.pos, 0xff2a3a, 'CRIT!', 1); },
     };
     f.hit = (info) => applyHit(f, info);
     return f;
@@ -129,7 +132,7 @@ export class Boss {
       this.vel.lerp(want.sub(this.pos).multiplyScalar(1.4), Math.min(1, dt * 2));
     }
     if (this.state === 'hover' && now > this.stateT) {
-      const seq = ['ring', 'swarm', 'snipe', 'slam'];
+      const seq = this.seq;
       this.state = seq[this.attackIdx++ % seq.length]; this.stateT = now + 0.9 * speedUp; this.shots = 0;
       this.eyeColor(EYE[this.state]); play('catch', this.pos, 0.7);
       if (this.state === 'slam') { this.slamAt = ppos.clone(); this.stateT = now + 1.1 * speedUp; }
@@ -153,6 +156,17 @@ export class Boss {
       }
       play('whoosh', this.pos, 1); this.toHover(now, 2 * speedUp);
     }
+    if (this.state === 'hail' && now > this.stateT) {
+      // HAIL: a cluster of ice orbs drops out of the sky around the target. Look up, keep moving.
+      const n = 6 + this.phase * 3;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * 6;
+        const from = new THREE.Vector3(ppos.x + Math.cos(a) * r + pl.vel.x * 0.5, ppos.y + 16, ppos.z + Math.sin(a) * r + pl.vel.z * 0.5);
+        this.shoot(i % 2 ? ORB : BOLT, from, new THREE.Vector3((Math.random() - 0.5) * 0.2, -1, (Math.random() - 0.5) * 0.2), 17, now);
+      }
+      play('orb', this.pos, 1); this.shots++;
+      if (this.shots >= 1 + this.phase) this.toHover(now, 1.5 * speedUp); else this.stateT = now + 0.8;
+    }
     if (this.state === 'snipe' && now > this.stateT) {
       const dist = aimAt.distanceTo(muzzle), lead = aimAt.clone().addScaledVector(pl.vel, Math.min(0.6, dist / SNIPE.speed) * (0.5 + this.shots * 0.25));
       this.shoot(SNIPE, muzzle, lead.sub(muzzle), SNIPE.speed * 0.55, now); play('pew', this.pos, 1);
@@ -163,7 +177,7 @@ export class Boss {
       // telegraph: rise above the marked spot with a red target circle on the floor
       const above = this.slamAt.clone().setY(this.slamAt.y + 12);
       this.vel.lerp(above.sub(this.pos).multiplyScalar(2.5), Math.min(1, dt * 4));
-      this.shadow.position.copy(this.slamAt).setY(this.slamAt.y + 0.06); this.shadow.scale.setScalar(7);
+      this.shadow.position.copy(this.slamAt).setY(this.slamAt.y + 0.06); this.shadow.scale.setScalar(this.slamR - 0.5);
       this.shadow.material.opacity = 0.25 + 0.25 * Math.sin(now * 20);
       if (now > this.stateT) { this.state = 'dive'; this.vel.set(0, -45, 0); this.vel.x = (this.slamAt.x - this.pos.x) * 3; this.vel.z = (this.slamAt.z - this.pos.z) * 3; }
     }
@@ -173,10 +187,10 @@ export class Boss {
       impact(this.slamAt.clone().setY(this.slamAt.y + 0.5), 0xff2a3a, 'SLAM!', 1.8); play('ringout', this.pos, 1);
       for (const f of fighters) {
         if (f.team === TEAM || f.active === false || f.arenaOut || !f.feet) continue;
-        const d = f.feet().distanceTo(this.slamAt); if (d > 7.5) continue;
+        const d = f.feet().distanceTo(this.slamAt); if (d > this.slamR) continue;
         const dir = f.feet().clone().sub(this.slamAt).setY(0); if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
         dir.normalize().setY(0.9);
-        f.hit({ damage: 14 * (1 - d / 9), base: 12, growth: 10, dir, point: f.feet().clone().setY(f.feet().y + 1), source: this.f });
+        f.hit({ damage: 14 * (1 - d / (this.slamR + 1.5)), base: 12, growth: 10, dir, point: f.feet().clone().setY(f.feet().y + 1), source: this.f });
       }
       impact(this.pos.clone(), 0xffd21f, 'CORE EXPOSED!', 1.2);
     }

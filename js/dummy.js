@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import * as P from './physics.js?v=12220200';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220200';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220200';
-import { makeHittable, ringOut } from './combat.js?v=12220200';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220200';
-import { GUN_VORTEX } from './weapons.js?v=12220200';
-import { impact } from './fx.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import * as P from './physics.js?v=12220300';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220300';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220300';
+import { makeHittable, ringOut } from './combat.js?v=12220300';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220300';
+import { GUN_VORTEX } from './weapons.js?v=12220300';
+import { impact } from './fx.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220300';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -106,8 +106,15 @@ export class Dummy {
     const itemOk = now > (this.itemBanT || 0);
     const huntingHeal = itemOk && this.health < 58 && this.healTarget && this.healTarget.obj.visible;
     const huntingGun = itemOk && this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
-    const huntingItem = huntingHeal || huntingGun;
-    const tp = huntingHeal ? this.healTarget.obj.position : huntingGun ? this.gunTarget.obj.position : this.target.pos;
+    // RING SCAVENGING: hurt and there's loose rings (spills, bank vaults) nearby? go hoover them up
+    if (now > (this.ringLookT || 0)) {
+      this.ringLookT = now + 0.5;
+      const R = globalThis.RICOCHET?.rings;
+      this.ringGoal = itemOk && !huntingHeal && this.health < 62 && R && R.nearestLoose ? R.nearestLoose(pos, 14) : null;
+    }
+    const huntingRings = !!this.ringGoal && !huntingGun;
+    const huntingItem = huntingHeal || huntingGun || huntingRings;
+    const tp = huntingHeal ? this.healTarget.obj.position : huntingGun ? this.gunTarget.obj.position : huntingRings ? this.ringGoal : this.target.pos;
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
     const to = _v.set(tp.x - pos.x, 0, tp.z - pos.z); const flat = to.length();
     // ANTI-AFK: barely moved for 2.5 s while not in punch range -> give up on this goal for a while

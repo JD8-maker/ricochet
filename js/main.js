@@ -1,38 +1,46 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12220200';
-import { Events } from './events.js?v=12220200';
-import { Juice } from './juice.js?v=12220200';
-import { updateBlocks } from './blocks.js?v=12220200';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12220200';
-import { Rings } from './rings.js?v=12220200';
-import { Lobby } from './lobby.js?v=12220200';
-import { Player } from './player.js?v=12220200';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12220200';
-import { Hand } from './hands.js?v=12220200';
-import { Tricks } from './tricks.js?v=12220200';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12220200';
-import { Frontiers } from './frontiers.js?v=12220200';
-import { Commander } from './command.js?v=12220200';
-import { Pause } from './pause.js?v=12220200';
-import { CHARS } from './characters.js?v=12220200';
-import { updateSky } from './sky.js?v=12220200';
-import { ArmShot } from './armshot.js?v=12220200';
-import { drawLogo } from './logo.js?v=12220200';
-import { Music } from './music.js?v=12220200';
-import { Modes, GAME_MODES } from './modes.js?v=12220200';
-import { Weapons } from './weapons.js?v=12220200';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12220200';
-import { Dummy, MODES } from './dummy.js?v=12220200';
-import { Body } from './body.js?v=12220200';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12220200';
-import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12220200';
-import { initFx, updateFx, impact } from './fx.js?v=12220200';
-import { initAudio, play } from './sfx.js?v=12220200';
-import { GEO, mesh, setColor } from './gfx.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12220300';
+import { Events } from './events.js?v=12220300';
+import { Juice } from './juice.js?v=12220300';
+import { updateBlocks } from './blocks.js?v=12220300';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12220300';
+import { Rings } from './rings.js?v=12220300';
+import { Lobby } from './lobby.js?v=12220300';
+import { Player } from './player.js?v=12220300';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12220300';
+import { Hand } from './hands.js?v=12220300';
+import { Tricks } from './tricks.js?v=12220300';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12220300';
+import { Frontiers } from './frontiers.js?v=12220300';
+import { Commander } from './command.js?v=12220300';
+import { Pause } from './pause.js?v=12220300';
+import { CHARS } from './characters.js?v=12220300';
+import { updateSky } from './sky.js?v=12220300';
+import { ArmShot } from './armshot.js?v=12220300';
+import { drawLogo } from './logo.js?v=12220300';
+import { Music } from './music.js?v=12220300';
+import { Modes, GAME_MODES } from './modes.js?v=12220300';
+import { Weapons } from './weapons.js?v=12220300';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12220300';
+import { Dummy, MODES } from './dummy.js?v=12220300';
+import { Body } from './body.js?v=12220300';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12220300';
+import { fighters, makeHittable, ringOut, stun } from './combat.js?v=12220300';
+import { initFx, updateFx, impact } from './fx.js?v=12220300';
+import { initAudio, play } from './sfx.js?v=12220300';
+import { GEO, mesh, setColor } from './gfx.js?v=12220300';
 
 const SNAP_DEG = 45;
-const game = { debugVisible: true, settings: { snapTurn: true, vignette: 0.6, realFlips: true, guns: 'map', arenaPlayers: 8, leftBlade: (() => { try { return localStorage.getItem('ricochet.leftBlade') || 'katana'; } catch (e) { return 'katana'; } })() } };
+// COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
+//   1 NORMAL = medium vignette, no flips. 2 FULL SEND = light vignette, real flips, no cap.
+export const COMFORT = [
+  { name: 'COMFY', desc: 'strong tunnel, no view spins, floor ring, speed cap', vignette: 0.95, realFlips: false, floorRing: true, speedCap: 32 },
+  { name: 'NORMAL', desc: 'medium tunnel, no view spins', vignette: 0.6, realFlips: false, floorRing: false, speedCap: 0 },
+  { name: 'FULL SEND', desc: 'light tunnel, real flips, no limits', vignette: 0.25, realFlips: true, floorRing: false, speedCap: 0 },
+];
+const savedComfort = (() => { try { const v = Number(localStorage.getItem('ricochet.comfort')); return v >= 0 && v <= 2 && localStorage.getItem('ricochet.comfort') !== null ? v : 0; } catch (e) { return 0; } })();
+const game = { debugVisible: true, settings: { comfort: savedComfort, snapTurn: (() => { try { return localStorage.getItem('ricochet.snap') !== '0'; } catch (e) { return true; } })(), vignette: COMFORT[savedComfort].vignette, realFlips: COMFORT[savedComfort].realFlips, guns: 'map', arenaPlayers: 8, leftBlade: (() => { try { return localStorage.getItem('ricochet.leftBlade') || 'katana'; } catch (e) { return 'katana'; } })() } };
 window.RICOCHET = game; // handy for testing in the console
 
 // ------------------------------------------------------------ renderer / scene
@@ -328,6 +336,17 @@ const vignetteMat = new THREE.ShaderMaterial({
 const vignette = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), vignetteMat);
 vignette.renderOrder = 999; vignette.frustumCulled = false; camera.add(vignette);
 let vigI = 0; const lastVel = new THREE.Vector3();
+// COMFY floor ring: a fixed hoop at your feet that never spins or rolls = a stable reference for your inner ear
+const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 40),
+  new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.03; floorRing.renderOrder = 5; floorRing.visible = false;
+game.applyComfort = (lvl) => {
+  const c = COMFORT[lvl] || COMFORT[0], st = game.settings;
+  st.comfort = COMFORT.indexOf(c); st.vignette = c.vignette; st.realFlips = c.realFlips;
+  try { localStorage.setItem('ricochet.comfort', String(st.comfort)); } catch (e) {}
+  const v = document.getElementById('vig'); if (v) v.value = c.vignette;
+  const f = document.getElementById('flips'); if (f) f.checked = c.realFlips;
+};
 
 // ------------------------------------------------------------ wrist HUD
 const hudCanvas = document.createElement('canvas'); hudCanvas.width = 512; hudCanvas.height = 340;
@@ -480,6 +499,8 @@ function loop() {
   // Your velocity is kept on ice, so you carry ALL your momentum out the moment you pick.
   if (!commander.menu && !player.arenaOut) {
     player.simulate(frame, camera, dt, now);
+    const cap = vr ? COMFORT[game.settings.comfort]?.speedCap : 0;
+    if (cap) { const h = Math.hypot(player.vel.x, player.vel.z); if (h > cap) { player.vel.x *= cap / h; player.vel.z *= cap / h; } }
     tickCyloop(player, now); frontiers.tick(dt, now); weapons.tickWorldGadgets(now, projectiles);
     if (!game.inLobby) tickPerfectDodge(player, projectiles, now, game);
   }
@@ -539,6 +560,8 @@ function loop() {
   target = vr ? Math.min(1, target) * game.settings.vignette : 0;
   vigI += (target - vigI) * Math.min(1, (target > vigI ? 6 : 1.5) * dt);
   vignetteMat.uniforms.intensity.value = vigI;
+  if (!floorRing.parent && player.root) player.root.add(floorRing);
+  floorRing.visible = vr && !game.inLobby && !!COMFORT[game.settings.comfort]?.floorRing;
 
   // HUD on left wrist, facing the eye
   hud.visible = game.debugVisible;
@@ -595,5 +618,6 @@ setupVR();
     draw(); } }
 addEventListener('mousedown', (e) => { if (e.target.closest && e.target.closest('button,input,summary,label')) return; initAudio(camera); document.getElementById('overlay')?.classList.add('mini'); });
 const flipBox = document.getElementById('flips'); if (flipBox) flipBox.onchange = (e) => { game.settings.realFlips = e.target.checked; };
-document.getElementById('snap').onchange = (e) => { game.settings.snapTurn = e.target.checked; };
+{ const sn = document.getElementById('snap'); sn.checked = game.settings.snapTurn; sn.onchange = (e) => { game.settings.snapTurn = e.target.checked; try { localStorage.setItem('ricochet.snap', e.target.checked ? '1' : '0'); } catch (er) {} }; }
+{ const v = document.getElementById('vig'), f = document.getElementById('flips'); if (v) v.value = game.settings.vignette; if (f) f.checked = game.settings.realFlips; }
 document.getElementById('vig').oninput = (e) => { game.settings.vignette = +e.target.value; };

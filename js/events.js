@@ -4,12 +4,12 @@
 //   GREASE FIRE     every floor turns to ice         BOUNCE HOUSE the floor bounces you back up
 //   INFINITE NITRO  boost never runs out             RECOIL x3    every gun kicks three times as hard
 //   METEOR SHOWER   rockets rain from the sky near every fighter. Keep moving.
-import * as THREE from '../vendor/three.module.min.js?v=12220200';
-import { ENV } from './world.js?v=12220200';
-import { fighters } from './combat.js?v=12220200';
-import { spawn, ROCKET } from './projectiles.js?v=12220200';
-import { play } from './sfx.js?v=12220200';
-import { getCpuLevel } from './dummy.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220300';
+import { ENV } from './world.js?v=12220300';
+import { fighters } from './combat.js?v=12220300';
+import { spawn, ROCKET } from './projectiles.js?v=12220300';
+import { play } from './sfx.js?v=12220300';
+import { getCpuLevel } from './dummy.js?v=12220300';
 
 const METEOR = { ...ROCKET, name: 'Meteor', speed: 30, radius: 0.35, explode: 4.2, color: 0xff7a1a, homable: false, canCatch: true, lifetime: 5 };
 export const EVENTS = [
@@ -27,9 +27,11 @@ const LEN = 15;
 // hit it. Kill it = it bursts into 40 rings (= health) and whoever lands the last hit gets a full heal + overdrive.
 // If nobody kills it in time it flies off.
 const RAIDERS = [
-  { name: 'OVERCLOCK', core: 0x2a2f4a, hp: 0.5, rate: 1 },
-  { name: 'HAILCORE', core: 0x1f5a7a, hp: 0.4, rate: 0.8 },
-  { name: 'DOOMSPHERE', core: 0x4a1f5a, hp: 0.7, rate: 1.15 },
+  // OVERCLOCK: the all-rounder. HAILCORE: never lands, rains ice from the sky + snipes (no stun window, low HP).
+  // DOOMSPHERE: tanky slam machine, huge shockwaves, but every slam leaves its core exposed.
+  { name: 'OVERCLOCK', core: 0x2a2f4a, hp: 0.5, rate: 1, seq: ['ring', 'swarm', 'snipe', 'slam'], tip: 'jump the rings, punish the slam' },
+  { name: 'HAILCORE', core: 0x1f5a7a, hp: 0.35, rate: 0.8, seq: ['hail', 'snipe', 'hail', 'ring'], tip: 'look up! never lands, shoot it' },
+  { name: 'DOOMSPHERE', core: 0x4a1f5a, hp: 0.7, rate: 1.15, seq: ['slam', 'ring', 'slam', 'swarm'], slamR: 11, tip: 'dodge the slam, then wail on it' },
 ];
 const RAID_LEN = 60;
 
@@ -53,7 +55,7 @@ export class Events {
     this.raider = v; this.until = g.now + RAID_LEN; this.raidRetarget = 0;
     const center = g.player.pos.clone(); center.y = Math.max(center.y, 0);
     b.start(center, g.player, getCpuLevel(), g.now, v);
-    this.modes.say('BOSS RAID: ' + v.name, '#ff2a3a', 3, 'kill it = 40 rings + full heal');
+    this.modes.say('BOSS RAID: ' + v.name, '#ff2a3a', 3, v.tip + ' · loot split by damage');
     return true;
   }
   endRaid(killed) {
@@ -61,8 +63,19 @@ export class Events {
     if (killed) {
       const at = b.pos.clone(), last = b.f && b.f.lastHitBy;
       for (let i = 0; i < 40; i++) { const a = i * 2.39996; g.rings.add(at, new THREE.Vector3(Math.cos(a) * (4 + i % 5), 8 + (i % 4) * 2, Math.sin(a) * (4 + i % 5))); }
-      if (last) { last.health = last.maxHealth || 100; if (last === g.player) g.overdrive?.register && g.overdrive.register('ko'); }
-      this.modes.say(this.raider.name + ' DOWN!', '#4dff66', 3, last === g.player ? 'YOU got the kill · full heal' : 'grab the rings!');
+      // REWARDS BY CONTRIBUTION: anyone who did 10%+ of the damage heals up to 60 HP by their share,
+      // the last hitter gets +20 on top. Kill-stealing the final tap alone barely pays.
+      let total = 0; for (const v of b.dmgBy.values()) total += v;
+      let mine = 0;
+      for (const [f, d] of b.dmgBy) {
+        const share = total > 0 ? d / total : 0; if (share < 0.1 || !(f.health > 0)) continue;
+        const heal = Math.round(15 + 45 * share); f.health = Math.min(f.maxHealth || 100, f.health + heal);
+        if (f === g.player) mine = share;
+      }
+      if (last && last.health > 0) last.health = Math.min(last.maxHealth || 100, last.health + 20);
+      if (last === g.player) g.overdrive?.register && g.overdrive.register('ko');
+      this.modes.say(this.raider.name + ' DOWN!', '#4dff66', 3,
+        mine ? `you did ${Math.round(mine * 100)}% · healed${last === g.player ? ' + kill bonus' : ''}` : last === g.player ? 'last hit · +20 HP' : 'grab the rings!');
     } else { b.stop(); this.modes.say(this.raider.name + ' FLEW OFF', '#ffffff', 1.6); }
     this.cur = null; this.next = 35 + Math.random() * 15;
   }
