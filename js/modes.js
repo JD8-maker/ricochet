@@ -11,21 +11,21 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12220100';
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import * as P from './physics.js?v=12220100';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12220100';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12220100';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12220100';
-import { impact } from './fx.js?v=12220100';
-import { play } from './sfx.js?v=12220100';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12220100';
-import { CHARS, buildFigure } from './characters.js?v=12220100';
-import { Dummy, getCpuLevel } from './dummy.js?v=12220100';
-import { Boss } from './boss.js?v=12220100';
-import { Siege } from './siege.js?v=12220100';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12220100';
-import { SLOTS, WEAPONS } from './weapons.js?v=12220100';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12220200';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import * as P from './physics.js?v=12220200';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12220200';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12220200';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12220200';
+import { impact } from './fx.js?v=12220200';
+import { play } from './sfx.js?v=12220200';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12220200';
+import { CHARS, buildFigure } from './characters.js?v=12220200';
+import { Dummy, getCpuLevel } from './dummy.js?v=12220200';
+import { Boss } from './boss.js?v=12220200';
+import { Siege } from './siege.js?v=12220200';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12220200';
+import { SLOTS, WEAPONS } from './weapons.js?v=12220200';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -244,9 +244,13 @@ export class Modes {
         let target = null, best = Infinity;
         for (const other of roster) {
           if (other === f || other.team === f.team) continue;
+          if (other === f.ignoreTarget && now < f.ignoreT) continue;
           const dist = f.pos.distanceToSquared(other.pos);
           if (dist < best) { best = dist; target = other; }
         }
+        // a raid boss nearby beats a far-off rival: CPUs gang up on it too
+        const rb = this.boss && this.boss.active && this.mode !== 'boss' ? this.boss.f : null;
+        if (rb && f.pos.distanceToSquared(rb.pos) < Math.min(best, 625)) target = rb;
         f.target = target || g.player;
       }
       for (const f of roster) if (f !== g.player && f.active) f.update(dt, now);

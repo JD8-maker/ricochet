@@ -2,16 +2,16 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import * as P from './physics.js?v=12220100';
-import { mesh } from './gfx.js?v=12220100';
-import { active as projectiles, pushback } from './projectiles.js?v=12220100';
-import { bodies } from './world.js?v=12220100';
-import { fighters } from './combat.js?v=12220100';
-import { impact } from './fx.js?v=12220100';
-import { play } from './sfx.js?v=12220100';
-import { bladeFor, BLADES } from './blades.js?v=12220100';
-import { stun } from './combat.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import * as P from './physics.js?v=12220200';
+import { mesh } from './gfx.js?v=12220200';
+import { active as projectiles, pushback } from './projectiles.js?v=12220200';
+import { bodies } from './world.js?v=12220200';
+import { fighters } from './combat.js?v=12220200';
+import { impact } from './fx.js?v=12220200';
+import { play } from './sfx.js?v=12220200';
+import { bladeFor, BLADES } from './blades.js?v=12220200';
+import { stun } from './combat.js?v=12220200';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();

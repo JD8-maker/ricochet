@@ -1,14 +1,14 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import * as P from './physics.js?v=12220100';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220100';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220100';
-import { makeHittable, ringOut } from './combat.js?v=12220100';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220100';
-import { GUN_VORTEX } from './weapons.js?v=12220100';
-import { impact } from './fx.js?v=12220100';
-import { play } from './sfx.js?v=12220100';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import * as P from './physics.js?v=12220200';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220200';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220200';
+import { makeHittable, ringOut } from './combat.js?v=12220200';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220200';
+import { GUN_VORTEX } from './weapons.js?v=12220200';
+import { impact } from './fx.js?v=12220200';
+import { play } from './sfx.js?v=12220200';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220200';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -103,12 +103,34 @@ export class Dummy {
   think(dt, now) {
     const pos = this.root.position, ch = this.char, L = CPU_LEVELS[cpuLevel];
     const shooterMode = globalThis.RICOCHET?.modes?.mode === 'shootout';
-    const huntingHeal = this.health < 58 && this.healTarget && this.healTarget.obj.visible;
-    const huntingGun = this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
+    const itemOk = now > (this.itemBanT || 0);
+    const huntingHeal = itemOk && this.health < 58 && this.healTarget && this.healTarget.obj.visible;
+    const huntingGun = itemOk && this.gunMode === 'map' && !this.mapGun && this.gunTarget && this.gunTarget.obj.visible;
     const huntingItem = huntingHeal || huntingGun;
     const tp = huntingHeal ? this.healTarget.obj.position : huntingGun ? this.gunTarget.obj.position : this.target.pos;
     if (now < (this.stunT || 0)) return;                      // tumbling from a hit: no control
     const to = _v.set(tp.x - pos.x, 0, tp.z - pos.z); const flat = to.length();
+    // ANTI-AFK: barely moved for 2.5 s while not in punch range -> give up on this goal for a while
+    // (drop the item, ignore this target, wander along the edge) instead of standing there like a lamp
+    if (!this.progAt || now > this.progAt + 2.5) {               // real progress check: where were we 2.5 s ago?
+      const moved = this.progPos ? pos.distanceTo(this.progPos) : 99, near = pos.distanceTo(tp) < 3.5;
+      this.progPos = (this.progPos || new THREE.Vector3()).copy(pos); this.progAt = now;
+      if (moved < 2 && !near) {
+        this.stuckCount = now - (this.lastStuckAt || -99) < 12 ? (this.stuckCount || 0) + 1 : 1; this.lastStuckAt = now;
+        this.wanderUntil = now + 2.5 + this.stuckCount; this.wanderDir = new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize();
+        if (huntingItem) this.itemBanT = now + 10; else { this.ignoreTarget = this.target; this.ignoreT = now + 8 + this.stuckCount * 4; }
+        if (this.grounded) this.jump(this.wanderDir);
+      }
+    }
+    if (now < (this.wanderUntil || 0) && this.grounded) {
+      const ahead = pos.clone().addScaledVector(this.wanderDir, 1.6).setY(pos.y + 0.6);
+      // after a couple of failed tries, walking off a ledge is ALLOWED (that's how you leave a roof / upper floor)
+      if ((this.stuckCount || 0) < 2 && !P.raycast(ahead, _down, 5, solid, 0.4)) this.wanderDir.set(-this.wanderDir.z, 0, this.wanderDir.x);
+      if (Math.hypot(this.vel.x, this.vel.z) < 1 && Math.random() < dt * 2) this.wanderDir.set(-this.wanderDir.z, 0, this.wanderDir.x);   // bumped a wall
+      const sp = CPU_LEVELS[cpuLevel].spd * ch.speed;
+      this.vel.x += (this.wanderDir.x * sp - this.vel.x) * Math.min(1, 10 * dt); this.vel.z += (this.wanderDir.z * sp - this.vel.z) * Math.min(1, 10 * dt);
+      return;
+    }
     const dir = flat > 1e-3 ? to.clone().divideScalar(flat) : new THREE.Vector3(0, 0, -1);
     // where we actually want to go: straight at you up close, circle-strafing at range (harder to hit, harder to run from)
     const mdir = dir.clone();
@@ -299,6 +321,10 @@ export class Dummy {
       this.think(dt, now);
       const attack = this.windup ? Math.max(0.2, Math.min(1, 1 - Math.max(0, this.windup - now) / CPU_LEVELS[cpuLevel].wind)) :
         now < (this.attackAnimUntil || 0) ? (this.attackAnimUntil - now) / 0.28 : 0;
+      const pp = globalThis.RICOCHET?.player?.pos, far = pp && pos.distanceToSquared(pp) > 1600;
+      this.animSkip = far ? (this.animSkip || 0) + 1 : 0;   // far away: animate every 3rd frame (3x the dt)
+      if (far && this.animSkip % 3) { this.animDt = (this.animDt || 0) + dt; return; }
+      dt += this.animDt || 0; this.animDt = 0;
       animateFigure(this.fig, dt, { speed: Math.hypot(this.vel.x, this.vel.z), vertical: this.vel.y, grounded: this.grounded, attack, kick: this.attackKick && attack > 0, hit: now < (this.stunT || 0) });
       return;
     }

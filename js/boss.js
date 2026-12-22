@@ -5,13 +5,13 @@
 //   SWARM  - homing mini-missiles: outrun them, or swat them back
 //   SNIPE  - three leading sniper rounds (eye glows green first): keep strafing
 //   SLAM   - eye goes red, it rises, then crashes down on you with a shockwave: dash out
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import { GEO, mesh, setColor } from './gfx.js?v=12220100';
-import { fighters, applyHit } from './combat.js?v=12220100';
-import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12220100';
-import { homingTargets } from './world.js?v=12220100';
-import { impact } from './fx.js?v=12220100';
-import { play } from './sfx.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import { GEO, mesh, setColor } from './gfx.js?v=12220200';
+import { fighters, applyHit } from './combat.js?v=12220200';
+import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12220200';
+import { homingTargets } from './world.js?v=12220200';
+import { impact } from './fx.js?v=12220200';
+import { play } from './sfx.js?v=12220200';
 
 const TEAM = 66;
 const EYE = { idle: 0xffd21f, ring: 0x48f0d4, swarm: 0xff6bd5, snipe: 0x7dff4d, slam: 0xff2a3a, stun: 0x6a6a7a };
@@ -45,10 +45,12 @@ export class Boss {
     this.active = false;
   }
 
-  start(center, player, level = 'hard', now = 0) {
+  start(center, player, level = 'hard', now = 0, opts = {}) {
     this.player = player; this.center = center.clone(); this.groundY = center.y;
-    this.maxHealth = { easy: 600, hard: 900, brutal: 1300 }[level] || 900; this.health = this.maxHealth;
-    this.rate = { easy: 1.3, hard: 1, brutal: 0.75 }[level] || 1;
+    this.name = opts.name || 'OVERCLOCK'; this.coreColor = opts.core || 0x2a2f4a;
+    this.maxHealth = (opts.hp || 1) * ({ easy: 600, hard: 900, brutal: 1300 }[level] || 900); this.health = this.maxHealth;
+    this.rate = (opts.rate || 1) * ({ easy: 1.3, hard: 1, brutal: 0.75 }[level] || 1);
+    setColor(this.core, this.coreColor, 0);
     this.pos.copy(center).add(new THREE.Vector3(0, 7, -6)); this.vel.set(0, 0, 0);
     this.g.position.copy(this.pos); this.g.visible = true; this.active = true; this.dead = false;
     this.team = TEAM; this.radius = 2.4; this.height = 4.8; this.weight = 99; this.damage = 0; this.ringOuts = 0;
@@ -67,7 +69,7 @@ export class Boss {
       team: TEAM, isBoss: true, radius: 2.4, height: 4.8, weight: 99, damage: 0, ringOuts: 0, rings: 0, active: true,
       get maxHealth() { return b.maxHealth; }, set maxHealth(v) {},
       get health() { return b.health; }, set health(v) { b.health = v; },
-      pos: b.pos, vel: b.vel, char: { name: 'OVERCLOCK' },
+      pos: b.pos, vel: b.vel, get char() { return { name: b.name }; },
       feet: () => base.copy(b.pos).setY(b.pos.y - 2.4),
       center: (o) => o.copy(b.pos),
       knockback: (dv) => { b.vel.addScaledVector(dv, 0.15); },
@@ -91,7 +93,7 @@ export class Boss {
     x.fillStyle = k > 0.66 ? '#ffd21f' : k > 0.33 ? '#ff8a1a' : '#ff2a3a';
     x.beginPath(); x.moveTo(26, 14); x.lineTo(26 + (w - 40) * k, 14); x.lineTo(14 + (w - 40) * k, 50); x.lineTo(14, 50); x.fill();
     x.font = 'italic 900 26px "Arial Black", Impact, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.lineWidth = 5; x.strokeStyle = '#050814'; x.strokeText('OVERCLOCK', w / 2, 33); x.fillStyle = '#ffffff'; x.fillText('OVERCLOCK', w / 2, 33);
+    x.lineWidth = 5; x.strokeStyle = '#050814'; x.strokeText(this.name || 'OVERCLOCK', w / 2, 33); x.fillStyle = '#ffffff'; x.fillText(this.name || 'OVERCLOCK', w / 2, 33);
     this.tex.needsUpdate = true;
   }
 
@@ -105,7 +107,7 @@ export class Boss {
   tick(dt, now) {
     if (!this.active) return null;
     const pl = this.player, ppos = pl.pos;
-    if (this.flashT > 0 && (this.flashT -= dt) <= 0) setColor(this.core, 0x2a2f4a, 0);
+    if (this.flashT > 0 && (this.flashT -= dt) <= 0) setColor(this.core, this.coreColor || 0x2a2f4a, 0);
     this.halo.rotation.y += dt * (this.phase * 0.9);
     if (this.health <= 0 && !this.dead) {
       this.dead = true; this.active = false;

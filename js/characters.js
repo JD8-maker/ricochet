@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import { GEO, mesh } from './gfx.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import { GEO, mesh, toon } from './gfx.js?v=12220200';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -66,7 +66,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220100').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220200').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -594,7 +594,47 @@ export function buildFigure(c) {
   const armPivots = [-1, 1].map((side) => makeJoint(side, 1.04, 0.2, (p) => Math.abs(p.x) > 0.16 && p.y >= 0.56 && p.y < 1.44));
   const legPivots = [-1, 1].map((side) => makeJoint(side, 0.68, 0.14, (p) => Math.abs(p.x) > 0.06 && p.y <= 0.68));
   g.userData.animRig = { arms: armPivots, legs: legPivots, time: 0 };
+  // PERF: merge each rigid part (body + each arm + each leg) into one mesh per colour. A figure drops from ~100+
+  // draw calls to ~15, which is what makes a 32-fighter royale playable. Marcus keeps his parts (his GLB swaps in).
+  if (c.style !== 'marcus') for (const part of [g, ...armPivots, ...legPivots]) bakeLocal(part);
   return g;
+}
+
+const _inv = new THREE.Matrix4(), _rel = new THREE.Matrix4(), _col = new THREE.Color();
+let vcMat = null;   // one shared vertex-coloured toon material for every non-glowing figure part
+function bakeLocal(container) {
+  container.updateMatrixWorld(true);
+  _inv.copy(container.matrixWorld).invert();
+  const flat = [], glow = new Map(), outlines = [], kill = [];
+  const geo = (g0, obj, color) => {
+    const gg = g0.index ? g0.toNonIndexed() : g0.clone(); _rel.multiplyMatrices(_inv, obj.matrixWorld); gg.applyMatrix4(_rel);
+    if (color) { _col.copy(color); const n = gg.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; } gg.userData.col = c; }
+    return gg;
+  };
+  for (const o of [...container.children]) {
+    if (!o.isMesh) continue;
+    const mt = o.material;
+    if (mt.emissiveIntensity > 0 && mt.emissive && mt.emissive.getHex()) { if (!glow.has(mt)) glow.set(mt, []); glow.get(mt).push(geo(o.geometry, o)); }
+    else flat.push(geo(o.geometry, o, mt.color));
+    for (const ch of o.children) if (ch.isMesh) outlines.push({ mat: ch.material, g: geo(ch.geometry, ch) });
+    kill.push(o);
+  }
+  if (kill.length < 2) return;
+  for (const o of kill) container.remove(o);
+  const merge = (list, withCol) => {
+    let n = 0; for (const gg of list) n += gg.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = withCol ? new Float32Array(n * 3) : null; let k = 0;
+    for (const gg of list) { pos.set(gg.attributes.position.array, k * 3); nor.set(gg.attributes.normal.array, k * 3); if (col) col.set(gg.userData.col, k * 3); k += gg.attributes.position.count; gg.dispose(); }
+    const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (col) m.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    m.computeBoundingSphere(); return m;
+  };
+  if (flat.length) {
+    if (!vcMat) { vcMat = toon(0xffffff).clone(); vcMat.vertexColors = true; }
+    container.add(new THREE.Mesh(merge(flat, true), vcMat));
+  }
+  for (const [mat, list] of glow) container.add(new THREE.Mesh(merge(list), mat));
+  if (outlines.length) container.add(new THREE.Mesh(merge(outlines.map((x) => x.g)), outlines[0].mat));
 }
 
 /** Procedural locomotion and attack pose for the third-person character figures. */

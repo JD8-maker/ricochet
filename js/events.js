@@ -4,11 +4,12 @@
 //   GREASE FIRE     every floor turns to ice         BOUNCE HOUSE the floor bounces you back up
 //   INFINITE NITRO  boost never runs out             RECOIL x3    every gun kicks three times as hard
 //   METEOR SHOWER   rockets rain from the sky near every fighter. Keep moving.
-import * as THREE from '../vendor/three.module.min.js?v=12220100';
-import { ENV } from './world.js?v=12220100';
-import { fighters } from './combat.js?v=12220100';
-import { spawn, ROCKET } from './projectiles.js?v=12220100';
-import { play } from './sfx.js?v=12220100';
+import * as THREE from '../vendor/three.module.min.js?v=12220200';
+import { ENV } from './world.js?v=12220200';
+import { fighters } from './combat.js?v=12220200';
+import { spawn, ROCKET } from './projectiles.js?v=12220200';
+import { play } from './sfx.js?v=12220200';
+import { getCpuLevel } from './dummy.js?v=12220200';
 
 const METEOR = { ...ROCKET, name: 'Meteor', speed: 30, radius: 0.35, explode: 4.2, color: 0xff7a1a, homable: false, canCatch: true, lifetime: 5 };
 export const EVENTS = [
@@ -18,25 +19,69 @@ export const EVENTS = [
   { id: 'bounce', name: 'BOUNCE HOUSE', sub: 'the floor throws you back up', color: '#ff5fc8', on: () => { ENV.bouncy = true; }, off: () => { ENV.bouncy = false; } },
   { id: 'nitro', name: 'INFINITE NITRO', sub: 'boost never runs out', color: '#4dff66', on: () => { ENV.turbo = true; }, off: () => { ENV.turbo = false; } },
   { id: 'recoil', name: 'RECOIL x3', sub: 'every gun kicks 3x harder', color: '#ff8a1a', on: () => { ENV.recoilMul = 3; }, off: () => { ENV.recoilMul = 1; } },
+  { id: 'boss', name: 'BOSS RAID', sub: 'kill it for 40 rings', color: '#ff2a3a', on: () => {}, off: () => {}, boss: true },
   { id: 'meteor', name: 'METEOR SHOWER', sub: 'look up. keep moving.', color: '#ff5a2a', on: () => {}, off: () => {}, meteors: true },
 ];
 const LEN = 15;
+// BOSS RAID: a war-core crashes the match for up to 60 s and hunts whoever it likes (CPUs included). Everybody can
+// hit it. Kill it = it bursts into 40 rings (= health) and whoever lands the last hit gets a full heal + overdrive.
+// If nobody kills it in time it flies off.
+const RAIDERS = [
+  { name: 'OVERCLOCK', core: 0x2a2f4a, hp: 0.5, rate: 1 },
+  { name: 'HAILCORE', core: 0x1f5a7a, hp: 0.4, rate: 0.8 },
+  { name: 'DOOMSPHERE', core: 0x4a1f5a, hp: 0.7, rate: 1.15 },
+];
+const RAID_LEN = 60;
 
 export class Events {
   constructor(game, modes) { this.game = game; this.modes = modes; this.cur = null; this.next = 25; this.until = 0; this.meteorT = 0; this.last = null; }
   get active() { return !!this.cur; }
-  reset() { if (this.cur) this.cur.off(); this.cur = null; this.next = 25 + Math.random() * 10; }
+  reset() { if (this.cur && this.cur.boss) this.modes.boss.stop(); if (this.cur) this.cur.off(); this.cur = null; this.next = 25 + Math.random() * 10; }
   start(id) {
     if (this.cur) this.cur.off();
     const pool = EVENTS.filter((e) => e !== this.last);
     const e = EVENTS.find((x) => x.id === id) || pool[Math.floor(Math.random() * pool.length)];
     this.cur = e; this.last = e; this.until = this.game.now + LEN; e.on();
+    if (e.boss) { const ok = this.startRaid(); if (!ok) { this.cur = null; this.next = 5; return; } return; }
     this.modes.say(e.name, e.color, 2.4, e.sub);
     play('overdrive', null, 0.7);
   }
+  startRaid() {
+    const g = this.game, b = this.modes.boss;
+    if (!b || b.active || this.modes.mode === 'boss') return false;
+    const v = RAIDERS[Math.floor(Math.random() * RAIDERS.length)];
+    this.raider = v; this.until = g.now + RAID_LEN; this.raidRetarget = 0;
+    const center = g.player.pos.clone(); center.y = Math.max(center.y, 0);
+    b.start(center, g.player, getCpuLevel(), g.now, v);
+    this.modes.say('BOSS RAID: ' + v.name, '#ff2a3a', 3, 'kill it = 40 rings + full heal');
+    return true;
+  }
+  endRaid(killed) {
+    const g = this.game, b = this.modes.boss;
+    if (killed) {
+      const at = b.pos.clone(), last = b.f && b.f.lastHitBy;
+      for (let i = 0; i < 40; i++) { const a = i * 2.39996; g.rings.add(at, new THREE.Vector3(Math.cos(a) * (4 + i % 5), 8 + (i % 4) * 2, Math.sin(a) * (4 + i % 5))); }
+      if (last) { last.health = last.maxHealth || 100; if (last === g.player) g.overdrive?.register && g.overdrive.register('ko'); }
+      this.modes.say(this.raider.name + ' DOWN!', '#4dff66', 3, last === g.player ? 'YOU got the kill · full heal' : 'grab the rings!');
+    } else { b.stop(); this.modes.say(this.raider.name + ' FLEW OFF', '#ffffff', 1.6); }
+    this.cur = null; this.next = 35 + Math.random() * 15;
+  }
+  tickRaid(dt, now) {
+    const b = this.modes.boss;
+    if (now > this.raidRetarget) {   // hunt somebody new every 10 s: closest-to-random live fighter
+      this.raidRetarget = now + 10;
+      const live = fighters.filter((f) => !f.isBoss && !f.isCore && f.active !== false && !f.arenaOut && f.pos && f.vel && f.team !== 2);
+      if (live.length) b.player = live[Math.floor(Math.random() * live.length)];
+    }
+    if (b.player && (b.player.arenaOut || b.player.active === false)) this.raidRetarget = 0;
+    const res = b.tick(dt, now);
+    if (res === 'dead') return this.endRaid(true);
+    if (now >= this.until) return this.endRaid(false);
+  }
   tick(dt, now) {
     const g = this.game, m = this.modes;
-    const allowed = !g.inLobby && g.settings.events !== false && m.phase === 'live' && (m.mode === 'free' || m.isBrawl || m.isSiege);
+    if (this.cur && this.cur.boss) { if (g.inLobby || m.phase !== 'live') { this.modes.boss.stop(); this.cur = null; return; } return this.tickRaid(dt, now); }
+    const allowed = !g.inLobby && g.settings.events !== false && m.phase === 'live' && (m.mode === 'free' || m.isBrawl || m.isSiege || m.isArena);
     if (!allowed) { if (this.cur || this.next < 20) this.reset(); return; }
     if (this.cur) {
       if (now >= this.until) { this.cur.off(); this.cur = null; this.next = 30 + Math.random() * 15; m.say('EVENT OVER', '#ffffff', 1.0); return; }
@@ -58,5 +103,5 @@ export class Events {
       if (this.next <= 0) this.start();
     }
   }
-  label(now) { return this.cur ? `${this.cur.name} ${Math.ceil(this.until - now)}s` : ''; }
+  label(now) { return this.cur ? `${this.cur.boss ? this.raider.name + ' ' + Math.ceil(this.modes.boss.health / this.modes.boss.maxHealth * 100) + '%' : this.cur.name} ${Math.ceil(this.until - now)}s` : ''; }
 }
