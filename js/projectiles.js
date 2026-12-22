@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { GEO, mesh, setColor } from './gfx.js?v=12220300';
-import { homingTargets, bodies } from './world.js?v=12220300';
-import { fighters } from './combat.js?v=12220300';
-import { impact } from './fx.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { GEO, mesh, setColor } from './gfx.js?v=12221000';
+import { homingTargets, bodies } from './world.js?v=12221000';
+import { fighters } from './combat.js?v=12221000';
+import { impact } from './fx.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -67,6 +67,13 @@ export const SPINDRIVE = {
   damage: 4.5, base: 5, growth: 6, canCatch: true, canReflect: true, canCharge: false, canRide: true, homable: false,
   cooldown: 0.2, catchBonus: 0.12, maxHold: 4, rideSpeed: 21, rideMax: 2.8, steer: 2.3,
   color: 0x42f5d1, trail: 0.42,
+};
+// WAVEBOARD: a hoverboard shaped like a bullet (or the other way round). You fire it and you're already on it.
+// Look up to climb, down to dive, stick to steer; it ploughs through people. 6 s a board.
+export const WAVE = {
+  name: 'Waveboard', speed: 26, gravity: 0, radius: 0.42, lifetime: 4, maxBounces: 6, restitution: 0.95, mass: 'medium', fly: true, squash: 0.28, pierce: true,
+  damage: 7, base: 9, growth: 8, canCatch: true, canReflect: true, canCharge: false, canRide: true, homable: false,
+  cooldown: 0.2, catchBonus: 0.12, maxHold: 4, rideSpeed: 24, rideMax: 6, steer: 3, color: 0x3fd0ff, trail: 0.5,
 };
 // BOOMERANG: spinning disc that curves out, flies back to you (refunding itself) and slices everything both ways
 export const BOOMER = {
@@ -241,7 +248,7 @@ class Projectile {
     if (this.orbit) { this.prev.copy(this.pos); this.pos.addScaledVector(this.vel, dt); this.mesh.position.copy(this.pos); if (this.checkFighters()) return; if (this.deck) this.syncDeck(); this.trailTick(); return; }
     if (this.seek) this.tickSeek(dt);
     else if (!ridden) this.vel.y -= this.cfg.gravity * dt;
-    else this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
+    else if (!this.cfg.fly) this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
     this.prev.copy(this.pos);
     const dist = this.vel.length() * dt;
     const steps = Math.max(1, Math.ceil(dist / Math.max(0.05, this.radius * 0.8)));
@@ -254,6 +261,10 @@ class Projectile {
     if (this.state !== 'flying') return;
     this.mesh.position.copy(this.pos);
     if (this.deck) this.syncDeck();
+    if (this.cfg.fly && ridden && !this.seek && this.rider.surfing && this.rider.board === this) {   // glue the rider on while it climbs and dives
+      const r = this.rider; this.riderSeen = now;
+      r.pos.set(this.pos.x, this.pos.y + this.radius + 0.02, this.pos.z); r.vel.copy(this.vel);
+    }
     this.trailTick();
   }
 
@@ -525,6 +536,10 @@ class Projectile {
       const target = _v2.copy(wish).normalize();
       const ang = dir.angleTo(target), step = this.cfg.steer * dt;
       if (ang > 1e-4) dir.lerp(target, Math.min(1, step / ang)).normalize();
+    }
+    if (this.cfg.fly) {
+      const look = player.headObj.getWorldDirection(_v3).y, want = Math.abs(look) < 0.12 ? 0 : Math.max(-0.8, Math.min(0.7, look)) * this.cfg.rideSpeed;
+      this.vel.y += (want - this.vel.y) * Math.min(1, 3.5 * dt);
     }
     this.vel.set(dir.x * spd, this.vel.y, dir.z * spd);
   }

@@ -35,7 +35,7 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12220300</span></div>
+    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12221000</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
@@ -58,7 +58,7 @@
         <tr><td>SURF</td><td>Catch an orb, point your hand at the floor, let go</td></tr>
         <tr><td>GUNS</td><td>Default: FIND ON MAP. You start unarmed; the radar points to the nearest gun, and CPUs wait 7.5 seconds before hunting pickups. Touch a glowing gun to grab it. B switches to your next owned gun in SHOOTOUT; other modes use the right stick. Ammo refills over time.</td></tr>
         <tr><td>HEALTH</td><td>Combat modes use HP instead of damage percentages. Strong hits still launch, but earlier hits do not make later launches stronger. Grab a red-and-white MEDKIT to restore up to 35 HP; it respawns after a short delay.</td></tr>
-        <tr><td>SELECTION SCREEN</td><td>You start in the lobby: pick one of 9 fighters, including Marcus, Mako, and Ronin, and a map (try TITAN'S CAUSEWAY for a huge arena, NEON OVERPASS for loop routes and wall runs, SUNSPARK CONSERVATORY for tiered garden paths, LOOPHOLE LAGOON for a four-loop boost circuit, or CLOSE QUARTERS for a compact fight), then hit PLAY. Hold Y in game to return</td></tr>
+        <tr><td>SELECTION SCREEN</td><td>You start in the lobby: pick one of 16 fighters and a map (try TITAN'S CAUSEWAY for a huge arena, NEON OVERPASS for loop routes and wall runs, SUNSPARK CONSERVATORY for tiered garden paths, LOOPHOLE LAGOON for a four-loop boost circuit, or CLOSE QUARTERS for a compact fight), then hit PLAY. Hold Y in game to return</td></tr>
         <tr><td>MODES</td><td>Default mode: SHOOTOUT, first to 10 eliminations with health and respawns. Pick other modes on the menu screen: FREE PLAY · STOCK BRAWL · TEAM BRAWL · BATTLE ROYALE · HILL CLASH and more. Team/Royale fighter count cycles 4, 8, 12, 16, or 24 total fighters (you plus CPUs). Team fights use cyan rings/nameplates for allies and red for rivals; a compass marks their direction and distance. · BULLET STORM · LAST STAND · COMBO RUSH · TARGET SMASH · RING RUSH · GRAND PRIX · SPIRE SIEGE · BLADE DUEL. Bests save per map</td></tr>
         <tr><td>BOSS: OVERCLOCK</td><td>New mode. A house-sized war-core circles you and telegraphs every attack with its eye: TEAL = bullet ring (jump it), PINK = homing swarm (outrun or swat it), GREEN = sniper burst (keep strafing), RED = it rises over a red circle and SLAMS (dash out). After a slam it is stunned and its core takes DOUBLE damage. It speeds up at 66% and 33%. You get 3 lives. Its shots can be caught and thrown back like any bullet. Try it on REACTOR CORE.</td></tr>
         <tr><td>DASH RINGS</td><td>Gold hoops with an arrow. Fly through and you get fired along that exact line at a fixed speed, with your air jumps refilled. Chain them across gaps on RAINBOW RAPIDS and REACTOR CORE.</td></tr>
@@ -83,6 +83,10 @@
         <tr><td>BOSS RAIDS</td><td>A match event in FREE PLAY, brawls, TEAM and ROYALE: a war-core crashes the match for 60 s and hunts a random fighter, switching every 10 s. OVERCLOCK mixes everything; HAILCORE never lands and rains ice from the sky; DOOMSPHERE slams with huge shockwaves and is stunned after each one. Kill it for 40 rings. Everyone who did 10%+ of the damage heals by their share, and the last hitter gets +20 HP on top.</td></tr>
         <tr><td>MELEE &amp; RINGS</td><td>Melee hits 15% harder than bullets and pays boost and rings, but no longer heals on hit. Two melee hits landing on each other within 0.18 s = CLASH: the second is cancelled and both fighters get shoved apart. Rings heal 3 HP when you're under 35%, 2 normally and 1 above 80%. A bank lets you loot for 4 s, then locks you out for 40 s. CPUs spill rings on any hit and scavenge loose rings when they're hurt.</td></tr>
         <tr><td>ROYALE PERF</td><td>CPU fighter models are merged into a few meshes each (about 100 draw calls down to about 15 per fighter), and far-off CPUs animate at a third of the rate. CPUs that stop making progress for 2.5 s give up on that target or item, hop, wander, and will drop off ledges to leave a roof.</td></tr>
+        <tr><td>SKY DUEL</td><td>Homing-attack, grapple or YANK someone who is also in the air and you both hang there trading hits. Land 6 = SKY SMASH (it goes where you swing). See a red "!" = hit them first to interrupt, dash to slip it, or put both fists up to block (desktop: hold C). Blast them into a wall = WALL SPLAT.</td></tr>
+        <tr><td>MAKER GUNS</td><td>WAVEBOARD (fires a board and you are on it: look up to climb), YANKER (rips them to you), BRICKLAYER (aim level = wall, up = floating step, at your feet = springboard, or a panic platform if you are falling).</td></tr>
+        <tr><td>TURTLE + BEAN</td><td>TURTLE starts with the MAGNUM and BOMB and his shell stops most of what hits his back. BEAN cannot be shot mid-dash and cupcakes drop nearby: +25 HP and full boost.</td></tr>
+        <tr><td>STORY + EXPLORE</td><td>EXPLORE mode: no enemies, all guns, 5 shards and one hidden story tape per stage (22 total). Tapes unlock each fighter's story in the STORY LOG on the menu. New here? Pick TUTORIAL.</td></tr>
         <tr><td>MORE GUNS</td><td>FLAMER (full-auto short-range fire), SLUGGER (point-blank truck-hit slug), MAGNUM (6-shot hand cannon, 1 ricochet), SAWBLADE (saw that pings off walls 6 times and slices through everyone).</td></tr>
         <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Blast out a level and everything above it falls; some falling blocks break into loose scrap. Grab scraps with a grip and release to throw them for a heavy hit. Smash every enemy core to win. Health depletes from hits; grab glowing medkits to recover. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
         <tr><td>MAKO</td><td>Air-slide to spend boost on a forward TIDE SURGE. Her special has a short cooldown.</td></tr>
@@ -126,6 +130,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12220300"></script>
+<script type="module" src="js/main.js?v=12221000"></script>
 </body>
 </html>

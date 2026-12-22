@@ -11,24 +11,26 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12220300';
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12220300';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12220300';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12220300';
-import { impact } from './fx.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12220300';
-import { CHARS, buildFigure } from './characters.js?v=12220300';
-import { Dummy, getCpuLevel } from './dummy.js?v=12220300';
-import { Boss } from './boss.js?v=12220300';
-import { Siege } from './siege.js?v=12220300';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12220300';
-import { SLOTS, WEAPONS } from './weapons.js?v=12220300';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221000';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12221000';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221000';
+import { impact } from './fx.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221000';
+import { CHARS, buildFigure } from './characters.js?v=12221000';
+import { Dummy, getCpuLevel } from './dummy.js?v=12221000';
+import { Boss } from './boss.js?v=12221000';
+import { Siege } from './siege.js?v=12221000';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221000';
+import { SLOTS, WEAPONS } from './weapons.js?v=12221000';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
+  { id: 'tutorial', name: 'TUTORIAL', desc: '8 quick steps · nobody shoots you', map: 'park' },
+  { id: 'explore', name: 'EXPLORE', desc: 'no enemies · all guns · 5 shards + a hidden story tape per stage' },
   { id: 'free', name: 'FREE PLAY', desc: 'sandbox + practice dummy' },
   { id: 'brawl', name: 'STOCK BRAWL', desc: '100 HP + medkits · 3 lives vs a CPU' },
   { id: 'team', name: 'TEAM BRAWL', desc: '4–32 fighters · 100 HP · medkits · three lives' },
@@ -120,7 +122,7 @@ export class Modes {
     this.arenaRoster = []; this.arenaStocks = new Map();
   }
 
-  get dummyActive() { return this.mode === 'free' || this.isBrawl || this.isArena || this.mode === 'hill'; }
+  get dummyActive() { return this.mode === 'free' || this.mode === 'tutorial' || this.isBrawl || this.isArena || this.mode === 'hill'; }
   get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
   get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
   get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'boss'].includes(this.mode) || this.isSiege; }
@@ -132,7 +134,7 @@ export class Modes {
   start(mode, mapId) {
     this.stop();
     const g = this.game, d = g.dummy;
-    this.mode = mode; this.map = mapId; this.t = 0; this.phase = mode === 'free' || mode === 'shootout' ? 'live' : 'countdown'; this.cd = 2.4;
+    this.mode = mode; this.map = mapId; this.t = 0; this.phase = ['free', 'shootout', 'explore', 'tutorial'].includes(mode) ? 'live' : 'countdown'; this.cd = 2.4;
     this.style = { score: 0, chain: 0, until: 0, lastAction: null, lastAward: 0 }; this.styleBest = getStyleBest(mapId);
     const bladeChar = mode === 'sword' ? CHARS.find((c) => c.special === 'sword') : null;
     if (bladeChar) { this.swordRestoreChar = g.player.char; g.pickCharacter(bladeChar); }
@@ -143,9 +145,10 @@ export class Modes {
     if (this.isArena) this.setupArena(mode);
     else if (this.isBrawl) { d.setMode(4, bladeChar); d.root.visible = true; this.stormT = 0; }
     else if (mode === 'hill') { d.setMode(4); d.root.visible = true; }
+    else if (mode === 'tutorial') { d.setMode(0); d.root.visible = true; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
-    const gunMode = mode === 'sword' ? 'off' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
+    const gunMode = mode === 'sword' ? 'off' : mode === 'explore' || mode === 'tutorial' ? 'all' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
     // Let the player find a weapon before CPUs start hunting pickups.
     this.gunBotPickupReady = gunMode === 'map' ? (g.now || 0) + 7.5 : 0;
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
@@ -161,9 +164,10 @@ export class Modes {
     if (mode === 'race') this.spawnRace();
     if (mode === 'boss') { this.bossT0 = null; this.boss.start(g.dummy.spawn, g.player, getCpuLevel(), g.now || 0); }
     if (this.isSiege) this.siege.start((GAME_MODES.find((m) => m.id === mode) || {}).teams || 4);
-    this.status.visible = mode !== 'free';
+    this.status.visible = mode !== 'free' && mode !== 'tutorial';
     if (mode === 'shootout') this.say('GO!', '#4dff66', 0.8, 'FIRST TO 10 · FIND A GUN');
-    else if (mode !== 'free') this.say('3', '#ffe14d', 0.8);
+    else if (mode === 'explore') this.say('EXPLORE', '#4dffd2', 1.4, 'FIND 5 SHARDS + THE TAPE');
+    else if (mode !== 'free' && mode !== 'tutorial') this.say('3', '#ffe14d', 0.8);
   }
 
 
@@ -1082,6 +1086,7 @@ export class Modes {
     } else if (this.mode === 'targets') txt = `TARGETS ${this.targets.filter((t) => t.broken).length}/${this.total}   ${fmt(this.t)}   ${bestText('targets', this.map)}`;
     else if (this.mode === 'rings') txt = `RING ${Math.min(this.ringIdx + 1, this.total)}/${this.total}   ${fmt(this.t)}   ${bestText('rings', this.map)}`;
     else if (this.mode === 'race' && this.course) { const n = this.course.length; txt = `LAP ${Math.min(LAPS, Math.floor(this.gateIdx / n) + 1)}/${LAPS}  CP ${this.gateIdx % n}/${n}  POS ${this.racePlace()}/4  ${fmt(this.t)}  ${bestText('race', this.map)}`; }
+    else if (this.mode === 'explore') txt = g.story ? g.story.exploreStatus() : 'EXPLORE';
     else if (this.isSiege) txt = `${fmt(this.t)}   ${this.siege.statusText()}`;
     else if (this.mode === 'boss') { const lost = g.player.ringOuts - this.playerKO0, b = this.boss; txt = `OVERCLOCK ${Math.max(0, Math.ceil(b.health / b.maxHealth * 100))}% · PHASE ${b.phase}   ${'●'.repeat(Math.max(0, 3 - lost))}${'○'.repeat(Math.min(3, lost))}   YOU ${Math.ceil(g.player.health)} HP   ${fmt(this.t)}`; }
     if (txt === this.lastStatus) return;

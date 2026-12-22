@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import { impact } from './fx.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import { impact } from './fx.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
 
 export const fighters = [];
 export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel
@@ -37,7 +37,7 @@ export function applyHit(f, h) {
   if (h.melee && src) { src.lastMeleeOn = f; src.lastMeleeAt = hitTime; }
   // CLOSE-UP BONUS: melee hits 15% harder than bullets (was 25% + a heal: rushing was a free win)
   const closeUp = h.melee ? 1.15 : 1;
-  const dmg = Math.max(0, h.damage * guard * closeUp), base = h.base * guard, growth = h.growth * guard;
+  const dmg = Math.max(0, h.damage * guard * closeUp * (h.source?.duelMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);
   f.lastDamage = dmg * 2;

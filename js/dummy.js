@@ -1,14 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12220300';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12220300';
-import { makeHittable, ringOut } from './combat.js?v=12220300';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, active as projectiles } from './projectiles.js?v=12220300';
-import { GUN_VORTEX } from './weapons.js?v=12220300';
-import { impact } from './fx.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12221000';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12221000';
+import { makeHittable, ringOut } from './combat.js?v=12221000';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, active as projectiles } from './projectiles.js?v=12221000';
+import { GUN_VORTEX } from './weapons.js?v=12221000';
+import { impact } from './fx.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
+import { CAST } from './story-data.js?v=12221000';
+import { nearestRail, railPoint, pads } from './world.js?v=12221000';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12221000';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -22,7 +24,7 @@ export const CPU_ORDER = ['easy', 'hard', 'brutal'];
 export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
   grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
-  clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM, railmaker: SNIPE, portal: BOLT,
+  clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM, railmaker: SNIPE, portal: BOLT, flamer: FLAME, slugger: SLUG, magnum: MAG, sawblade: SAW, waveboard: SPINDRIVE, yanker: BOLT, bricklayer: BOLT,
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
   const cfg = p.cfg;
@@ -40,6 +42,14 @@ export function getCpuLevel() { return cpuLevel; }
 export function setCpuLevel(l) { if (CPU_LEVELS[l]) cpuLevel = l; try { localStorage.setItem('ricochet.cpuLevel', cpuLevel); } catch (e) {} }
 const _v = new THREE.Vector3(), _down = new THREE.Vector3(0, -1, 0);
 const solid = (col) => !col.tags.projectile;
+
+const _g = new THREE.Vector3(), _rp = new THREE.Vector3();
+/** Damage multiplier for the two TURTLE VS BEAN specials. fwd = the way they face. */
+export function specialGuard(special, h, fwd, dashing) {
+  if (special === 'bean' && dashing && !h.melee) return 0;
+  if (special === 'shell' && h.dir && h.dir.x * fwd.x + h.dir.z * fwd.z > 0.35 * Math.hypot(h.dir.x, h.dir.z)) return 0.35;
+  return 1;
+}
 
 export class Dummy {
   constructor(scene, spawnPos, target) {
@@ -63,7 +73,9 @@ export class Dummy {
   get pos() { return this.root.position; }
   center(o) { return o.copy(this.root.position).setY(this.root.position.y + 0.9); }
   knockback(dv, stun = 0) { if (this.mode === CPU && this.char) stun *= CPU_LEVELS[cpuLevel].stun; this.vel.add(dv); this.stunT = Math.max(this.stunT || 0, (this.clock || 0) + stun); }
-  setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'off'; this.mapGun = null; this.gunTarget = null; this.nextFire = 0; }
+  setGunMode(mode) { this.gunMode = ['map', 'all', 'off'].includes(mode) ? mode : 'off'; this.mapGun = mode === 'map' && this.char?.special === 'shell' ? 'magnum' : null; this.gunTarget = null; this.nextFire = 0; }
+  /** TURTLE's shell and BEAN's bullet-dash work for CPUs too. */
+  guard(h) { return this.char ? specialGuard(this.char.special, h, _g.set(-Math.sin(this.root.rotation.y), 0, -Math.cos(this.root.rotation.y)), (this.clock || 0) < (this.lungeT || -9) - 1) : 1; }
   canShoot() { return this.gunMode === 'all' || (this.gunMode === 'map' && !!this.mapGun); }
   cycleMode(character = null) {
     this.mode = (this.mode + 1) % MODES.length; this.nextFire = 0;
@@ -76,6 +88,8 @@ export class Dummy {
     const pool = CHARS.filter((c) => c.id !== (this.target.char && this.target.char.id));
     const cached = this.figCache && Object.keys(this.figCache).filter((id) => pool.some((c) => c.id === id));
     this.char = character || (cached && cached.length && Math.random() < 0.75 ? CHARS.find((c) => c.id === cached[Math.floor(Math.random() * cached.length)]) : pool[Math.floor(Math.random() * pool.length)]);
+    const rv = !character && CAST[this.target.char?.id]?.rival;      // your rival turns up a lot. funny, that
+    if (rv && Math.random() < 0.4 && pool.some((c) => c.id === rv)) this.char = CHARS.find((c) => c.id === rv);
     if (!this.char || !this.char.id) this.char = pool[Math.floor(Math.random() * pool.length)] || CHARS[0];
     if (this.fig) this.root.remove(this.fig);
     this.figCache = this.figCache || {};                    // reuse built figures: rebuilding 30 of them at match start hitched
@@ -179,6 +193,18 @@ export class Dummy {
       // UNSTICK: trying to move but going nowhere (wall, lip, prop) for a second -> hop and swap strafe side
       if (want && Math.hypot(this.vel.x, this.vel.z) < 1.2) { this.stuckT = (this.stuckT || 0) + dt; } else this.stuckT = 0;
       if (this.stuckT > 0.9) { this.stuckT = 0; this.strafeSide = -(this.strafeSide || 1); this.jump(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(this.strafeSide).add(dir).normalize()); return; }
+      // GRIND: far away and there's a rail going your way? take the rail, it's twice as fast as legs
+      if (L.lunge && want && !huntingItem && flat > 20 && now > (this.railLook || 0)) {
+        this.railLook = now + 0.7;
+        const nr = nearestRail(pos, 5);
+        if (nr) {
+          const d0 = railPoint(nr.rail, 0, _rp).distanceToSquared(tp), d1 = railPoint(nr.rail, nr.rail.len, _rp).distanceToSquared(tp), sgn = d1 < d0 ? 1 : -1;
+          const togo = sgn > 0 ? nr.rail.len - nr.s : nr.s;
+          if (togo > 12 && Math.min(d0, d1) < flat * flat * 0.7) { this.ride = { rail: nr.rail, s: nr.s, dir: sgn, v: Math.max(16, Math.hypot(this.vel.x, this.vel.z)) }; play('grab', pos, 0.6); return; }
+        }
+        // or a boost pad pointing at you
+        for (const p of pads) if (p.pos.distanceToSquared(pos) < 100 && p.dir.dot(dir) > 0.6) { const q = _rp.copy(p.pos).sub(pos).setY(0); if (q.lengthSq() > 1) { q.normalize(); this.vel.x = q.x * 12; this.vel.z = q.z * 12; } break; }
+      }
       // GAP CLOSER: far away on a big map -> a long boost dash so CPUs keep up with a fast player
       if (L.lunge && want && !huntingItem && !this.edgeAhead && flat > 22 && now > (this.boostT || 0) && this.floorAt(pos, dir, 7) && this.floorAt(pos, dir, 14)) {
         this.boostT = now + 3.2 - L.lunge;
@@ -223,6 +249,11 @@ export class Dummy {
       if (now >= this.nextFire) {
         const n = this.shot;
         const picked = this.mapGun;
+        if (picked === 'yanker' && flat < 24 && this.target.vel && !this.target.isBoss) {      // CPUs can yank too
+          const pull = _rp.copy(pos).sub(tp).setLength(15); this.target.vel.add(pull.setY(Math.max(5, pull.y)));
+          if (this.target.t) { this.target.state = 'air'; this.target.t.grounded = -99; this.target.jumped = true; }
+          impact(tp.clone().setY(tp.y + 1.4), 0xff7a3d, 'YOINK!', 0.9); play('grab', tp, 0.8); this.nextFire = now + 3.2; this.nextPunch = Math.min(this.nextPunch, now + 0.3); return;
+        }
         if (picked === 'clasher') {
           const desired = Math.min(18, 8 + flat * 0.35), toward = this.vel.dot(dir);
           if (toward < desired) this.vel.addScaledVector(dir, desired - toward);
@@ -279,8 +310,25 @@ export class Dummy {
     }
   }
 
+  /** Riding a rail: sparks, speed, and a leap off at the end or when you're close. */
+  tickRide(dt, now) {
+    const r = this.ride, pos = this.root.position; r.v = Math.min(30, r.v + 9 * dt); r.s += r.dir * r.v * dt;
+    railPoint(r.rail, r.s, _rp); this.vel.copy(_rp).sub(pos).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 34); pos.copy(_rp);
+    if (r.s <= 0.5 || r.s >= r.rail.len - 0.5 || pos.distanceTo(this.target.pos) < 9 || now < (this.stunT || 0)) {
+      this.ride = null; this.vel.y = Math.max(this.vel.y, 0) + 8; this.jumpsLeft = this.char.jumps; this.lungeT = now + 0.8;
+    }
+  }
+
+  /** the facing + pose half of update(), for when a rail is doing the moving */
+  think2(dt, now) {
+    const pos = this.root.position; this.root.rotation.y = Math.atan2(-this.vel.x, -this.vel.z);
+    if (this.fig) animateFigure(this.fig, dt, { speed: 2, vertical: -1, grounded: true, attack: 0, hit: false });
+    if (now > (this.sparkT || 0)) { this.sparkT = now + 0.2; impact(pos.clone(), 0xffb03a, null, 0.2); }
+  }
+
   update(dt, now) {
     const pos = this.root.position; this.clock = now;
+    if (this.ride) { if (this.mode === CPU && this.char && dt > 0) { this.grounded = false; this.tickRide(dt, now); if (this.ride) { this.think2(dt, now); return; } } else this.ride = null; }
     const cpu = this.mode === CPU && this.char;
     this.vel.y -= GRAVITY * ENV.grav * dt * (cpu ? this.char.grav : 1);
     this.grounded = false;

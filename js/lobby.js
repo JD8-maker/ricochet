@@ -3,24 +3,25 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12220300';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12220300';
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { GEO, mesh, hex } from './gfx.js?v=12220300';
-import { CHARS, buildFigure } from './characters.js?v=12220300';
-import { MAPS, loadMap } from './maps.js?v=12220300';
-import { updateSky, SKIES } from './sky.js?v=12220300';
-import { drawLogo } from './logo.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
-import { GAME_MODES, bestText } from './modes.js?v=12220300';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12221000';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12221000';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { GEO, mesh, hex } from './gfx.js?v=12221000';
+import { CHARS, buildFigure } from './characters.js?v=12221000';
+import { MAPS, loadMap } from './maps.js?v=12221000';
+import { updateSky, SKIES } from './sky.js?v=12221000';
+import { drawLogo } from './logo.js?v=12221000';
+import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
+import { GAME_MODES, bestText } from './modes.js?v=12221000';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
 const CW = 2048, CH = 1152;            // canvas pixels
 const SW = 3.6, SH = SW * CH / CW;     // screen size in metres
 const INK = '#1a0b2e';
-const charColor = (c) => hex(c.colors.ui || c.colors.body);
+export const charColor = (c) => { const k = new THREE.Color(c.colors.ui ?? c.colors.body), h = k.getHSL({}); if (h.l < 0.5 && 0.3 * k.r + 0.6 * k.g + 0.1 * k.b < 0.13) k.setHSL(h.h, Math.min(1, h.s * 1.1), Math.max(0.62, h.l)); return hex(k); };
 
 export class Lobby {
   constructor(game, scene) {
@@ -130,26 +131,39 @@ export class Lobby {
     }
     x.restore();
 
-    drawLogo(x, 30, 8, 600, { t: now });
+    drawLogo(x, 40, 6, 480, { t: now });
     headline(x, 'BUILD YOUR FIGHT', 680, 92, 52, UI.yellow);
     x.fillStyle = '#9fb8ff'; x.font = '600 24px system-ui, sans-serif';
     x.fillText('Pick a fighter, stage and rules, then jump straight in.', 682, 151);
 
+    {   // STORY LOG button
+      const hov = this.hoverId === 'story', on = this.view === 'story';
+      card(x, 1640, 60, 368, 84, on ? '#ff7a6b' : hov ? '#ffffff' : '#ffd21f', hov ? '#3a64d8' : '#1f45c8', true);
+      x.fillStyle = '#ffffff'; x.font = 'italic 900 30px \"Arial Black\", Impact, sans-serif'; x.textAlign = 'center'; x.fillText(on ? '◀ BACK' : 'STORY LOG', 1824, 100);
+      x.fillStyle = '#ffe17a'; x.font = '800 18px system-ui, sans-serif'; x.fillText(on ? 'to the fight' : `${tapeCount()} / ${tapeTotal} tapes found`, 1824, 128); x.textAlign = 'left';
+    }
+    if (this.view === 'story') {
+      x.fillStyle = '#0d1640'; x.fillRect(30, 30, 1560, 120); x.fillRect(30, 150, 1988, 1000);
+      drawStoryPage(x, CW, CH, this.charId, this.portraits[this.charId]);
+      R.push({ id: 'story', x: 1640, y: 60, w: 368, h: 84 });
+      ['◀', '▶'].forEach((t, i) => { const bx = 70 + i * 130; card(x, bx, 1062, 118, 56, '#ffd21f', '#1f45c8', this.hoverId === 'storychar:' + (i ? 1 : -1)); x.fillStyle = '#fff'; x.font = '900 28px system-ui, sans-serif'; x.fillText(t, bx + 44, 1100); R.push({ id: 'storychar:' + (i ? 1 : -1), x: bx, y: 1062, w: 118, h: 56 }); });
+      this.rects = R; this.tex.needsUpdate = true; this.dirty = false; return;
+    }
+    R.push({ id: 'story', x: 1640, y: 60, w: 368, h: 84 });
     const c0 = CHARS.find((c) => c.id === this.charId) || CHARS[0];
     x.fillStyle = '#4dffd2'; headline(x, 'FIGHTERS', 42, 178, 30, UI.yellow);
     CHARS.forEach((c, i) => {
       const cols = CHARS.length > 12 ? 5 : 4, cw = cols === 5 ? 194 : 242;
-      const cx = 40 + (i % cols) * cw, cy = 195 + Math.floor(i / cols) * 150;
-      const w = cw - 10, h = 140, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
+      const cx = 40 + (i % cols) * cw, cy = 195 + Math.floor(i / cols) * 117;
+      const w = cw - 10, h = 109, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
       card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#3a64d8' : '#24357a', sel ? '#1f45c8' : '#0d1640', sel);
-      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 5, cy + 5, 76, 130);
+      if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 6, cy + 4, 70, 100);
       x.fillStyle = sel ? '#ffffff' : charColor(c); x.font = 'italic 900 28px \"Arial Black\", Impact, sans-serif';
-      x.fillText(c.name, cx + 88, cy + 38, w - 94);
+      x.fillText(c.name, cx + 82, cy + 32, w - 88);
       x.fillStyle = '#e2ebff'; x.font = '700 14px system-ui, sans-serif';
-      wrapText(x, c.role, cx + 89, cy + 63, w - 96, 17);
+      wrapText(x, c.role, cx + 83, cy + 52, w - 88, 16);
       x.fillStyle = '#ffe14d'; x.font = '900 15px system-ui, sans-serif';
-      x.fillText(c.special === 'sword' ? 'TWIN BLADES' : c.jumps + ' JUMPS', cx + 89, cy + 112, w - 96);
-      pips(x, cx + 89, cy + 128, Math.min(c.jumps, 6), 6, '#ffe14d', 0.7);
+      pips(x, cx + 82, cy + 84, Math.min(c.jumps, 6), 6, '#ffe14d', 0.7);
       R.push({ id, x: cx, y: cy, w, h });
     });
 
@@ -191,7 +205,7 @@ export class Lobby {
     if (forcedIndex >= 0) this.mapPage = page;
     x.fillStyle = '#4dffd2'; headline(x, 'STAGES', 42, 690, 30, UI.yellow);
     x.fillStyle = '#9fb8ff'; x.font = '600 17px system-ui, sans-serif';
-    x.fillText(forced ? 'This mode uses a fixed stage.' : 'Choose a stage · ' + (page + 1) + ' / ' + pageCount, 162, 697);
+    x.fillText(forced ? 'This mode uses a fixed stage.' : 'Choose a stage · ' + (page + 1) + ' / ' + pageCount, 190, 697);
     if (forced) {
       card(x, 1370, 670, 238, 40, '#24357a', '#0d1640', false);
       x.fillStyle = '#ffe17a'; x.font = '800 15px system-ui, sans-serif'; x.textAlign = 'center';
@@ -232,7 +246,7 @@ export class Lobby {
       ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : 'map soundtrack'],
       ['opt:events', 'EVENTS', S.events !== false, 'map-wide chaos during a match']].forEach(([id, label, on, sub], i) => {
       const oy = rowTop + i * rowStep, hov = this.hoverId === id;
-      card(x, ox, oy, ow, rowH, on ? '#347c5a' : hov ? '#3a64d8' : '#24357a', on ? '#4dff8a' : '#0d1640', on);
+      card(x, ox, oy, ow, rowH, on ? '#4dff8a' : hov ? '#3a64d8' : '#24357a', on ? '#1d5a41' : '#0d1640', on);
       x.fillStyle = on ? '#4dff8a' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 12, oy + 8, 48, 24, 12); x.fill();
       x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 48 : ox + 24, oy + 20, 8, 0, Math.PI * 2); x.fill();
       x.font = 'italic 900 17px \"Arial Black\", Impact, sans-serif'; x.fillStyle = '#ffffff'; x.fillText(label, ox + 72, oy + 18);
@@ -292,6 +306,8 @@ export class Lobby {
   pick(id) {
     const [kind, val] = id.split(':');
     const S = this.game.settings;
+    if (kind === 'story') { this.view = this.view === 'story' ? null : 'story'; play('catch', null, 0.7); }
+    if (kind === 'storychar') { const i = CHARS.findIndex((c) => c.id === this.charId); this.charId = CHARS[(i + Number(val) + CHARS.length) % CHARS.length].id; play('grab', null, 0.6); this.game.pickCharacter(CHARS.find((c) => c.id === this.charId)); }
     if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
     if (kind === 'map') { this.mapId = val; this.mapPage = Math.floor(MAPS.findIndex((m) => m.id === val) / 7); play('grab', null, 0.7); }
     if (kind === 'mapPage') {

@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import { GEO, mesh, toon } from './gfx.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import { GEO, mesh, toon } from './gfx.js?v=12221000';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -59,6 +59,12 @@ export const CHARS = [
   { id: 'grit', plus: 'Climbs any wall, glides, spiked fists', minus: '1 air dash, slowish in the air', name: 'GRIT', role: 'BRAWLER CLIMBER', blurb: 'Hold jump on a wall to CLIMB it, hold jump falling to glide. Spiked fists hit hard.',
     jumps: 2, speed: 1.0, grav: 1.05, weight: 1.25, punch: 1.45, boost: 29, boostRegen: 20, dash: 1.0, airDashes: 1, special: 'climb',
     colors: { body: 0x9a5a2a, accent: 0x2c5a3a, shoe: 0x3a2a20, glove: 0xf2ece0, extra: 0xd8a51e, extra2: 0xc8303a }, style: 'grit' },
+  { id: 'turtle', plus: 'Shell: hits from behind do a third. Starts with a MAGNUM', minus: 'Slow, 1 air dash: turning to run is the only fast plan', name: 'TURTLE', role: 'COWBOY SHERIFF', blurb: 'From TURTLE VS BEAN. Six-shooter and dynamite on the hip, armour on the back. Hates one bean.',
+    jumps: 2, speed: 0.88, grav: 1.05, weight: 1.45, punch: 1.2, boost: 27, boostRegen: 19, dash: 0.95, airDashes: 1, special: 'shell',
+    colors: { body: 0x5fbf5a, accent: 0x3f7a34, shoe: 0x7a4a22, glove: 0x74cc6c, extra: 0xffd34d, extra2: 0xa46a34 }, style: 'turtle' },
+  { id: 'bean', plus: 'Bullets pass through you mid-dash. Cupcakes find you', minus: 'Tiny and light: one good punch and you are gone', name: 'BEAN', role: 'CUPCAKE BANDIT', blurb: 'From TURTLE VS BEAN. Dash THROUGH bullets. A cupcake drops nearby every 18 s: eat it for HP + full boost.',
+    jumps: 3, speed: 1.22, grav: 0.95, weight: 0.68, punch: 0.88, boost: 37, boostRegen: 28, dash: 1.25, airDashes: 3, special: 'bean',
+    colors: { body: 0x9a5f38, accent: 0x6b3d20, shoe: 0x4a2814, glove: 0x6b3d20, extra: 0xff7aa8, extra2: 0xffe6be }, style: 'bean' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -66,7 +72,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12220300').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12221000').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -539,6 +545,68 @@ export function buildFigure(c) {
       add(GEO.box, k.extra2, 0.12, 0.07, 0.48, -0.18, 1.22, 0.22, 0.32, 0, -0.35);
       break;
     }
+    case 'turtle': { // TURTLE (from the user's TURTLE VS BEAN): cowboy hat, sheriff star, revolver, hex shell on the back
+      const skin = k.body, dark = 0x3f8a3c, belly = 0xe8d99a, hat = k.extra2;
+      for (const s of [-1, 1]) {
+        add(GEO.capsule, k.shoe, 0.17, 0.1, 0.17, s * 0.15, 0.08, -0.04, Math.PI / 2);                          // cowboy boots
+        add(GEO.cyl, k.shoe, 0.17, 0.16, 0.17, s * 0.15, 0.2, 0);
+        add(GEO.box, k.extra, 0.05, 0.05, 0.05, s * 0.15, 0.12, 0.13, 0, 0, Math.PI / 4, 0.3, false);           // spurs
+        add(GEO.limb, skin, 0.15, 0.3, 0.15, s * 0.15, 0.42, 0);                                                // legs
+      }
+      add(GEO.sphere, dark, 0.92, 0.98, 0.56, 0, 0.9, 0.12);                                                    // shell
+      add(GEO.torus, 0xc9b060, 0.84, 0.92, 0.5, 0, 0.9, 0.04, 0, 0, 0);                                         // shell rim
+      for (const [x, y] of [[0, 0.92], [-0.22, 1.08], [0.22, 1.08], [-0.22, 0.76], [0.22, 0.76], [0, 1.24], [0, 0.6]])
+        add(GEO.hex, 0x2f6a2c, 0.23, 0.06, 0.23, x, y, 0.13 + 0.28 * Math.sqrt(Math.max(0, 1 - (x / 0.46) ** 2 - ((y - 0.9) / 0.49) ** 2)), Math.PI / 2 - (y - 0.92) * 1.1, 0, x * -1.4, 0, false);
+      add(GEO.sphere, belly, 0.64, 0.8, 0.3, 0, 0.88, -0.1);                                                    // belly plate
+      for (let i = 0; i < 3; i++) add(GEO.box, 0xc9b873, 0.42, 0.014, 0.02, 0, 0.72 + i * 0.15, -0.245, 0, 0, 0, 0, false);
+      add(GEO.torus, 0x4a2a12, 0.6, 0.38, 0.22, 0, 0.62, -0.02, Math.PI / 2);                                   // gun belt
+      add(GEO.box, k.extra, 0.1, 0.08, 0.03, 0, 0.62, -0.24, 0, 0, 0, 0.3);                                     // buckle
+      add(GEO.box, 0x5a3416, 0.08, 0.2, 0.12, 0.33, 0.55, -0.03, 0.15);                                         // holster
+      add(GEO.cyl, 0xc93a2b, 0.055, 0.2, 0.055, -0.3, 0.6, -0.12, 0.1, 0, 0.2); add(GEO.cyl, 0xc93a2b, 0.055, 0.2, 0.055, -0.36, 0.6, -0.08, 0.1, 0, 0.2); // dynamite
+      for (let i = 0; i < 5; i++) add(GEO.cone, k.extra, 0.05, 0.075, 0.02, -0.16 + Math.sin(i * 1.2566) * 0.045, 1.06 + Math.cos(i * 1.2566) * 0.045, -0.255, 0, 0, -i * 1.2566, 0.4, false); // sheriff star
+      add(GEO.sphere, k.extra, 0.07, 0.07, 0.02, -0.16, 1.06, -0.255, 0, 0, 0, 0.4, false);
+      arms(1.06, 0.36, 0.4, 0.11, skin, k.glove, 0.15, 0.35);
+      add(GEO.cyl, 0x4a4a52, 0.045, 0.26, 0.045, 0.5, 0.68, -0.16, Math.PI / 2); add(GEO.cyl, 0x2b2b31, 0.075, 0.09, 0.075, 0.5, 0.68, -0.05, Math.PI / 2); // revolver
+      add(GEO.cyl, skin, 0.17, 0.24, 0.17, 0, 1.3, -0.05, -0.2);                                                // neck
+      add(GEO.torus, 0xc33a34, 0.27, 0.27, 0.24, 0, 1.24, -0.03, Math.PI / 2);                                  // bandana
+      add(GEO.cone, 0xc33a34, 0.2, 0.18, 0.05, 0, 1.15, -0.2, Math.PI);
+      add(GEO.sphere, skin, 0.42, 0.4, 0.42, 0, 1.5, -0.07);                                                    // head
+      add(GEO.sphere, 0x8ad884, 0.3, 0.2, 0.2, 0, 1.42, -0.2);                                                  // snout
+      for (const s of [-1, 1]) add(GEO.sphere, 0x2c5a2a, 0.022, 0.022, 0.02, s * 0.045, 1.46, -0.295, 0, 0, 0, 0, false);
+      eyes(1.55, -0.24, 0.095, 0.12, 0xffffff, 0x1c2410, 0.8);
+      for (const s of [-1, 1]) add(GEO.box, 0x2f6a2c, 0.12, 0.03, 0.03, s * 0.095, 1.61, -0.26, 0, 0, s * 0.28);  // squinting brow
+      add(GEO.box, 0x2c5a2a, 0.15, 0.014, 0.02, 0.015, 1.38, -0.295, 0, 0, 0.12, 0, false);
+      add(GEO.cyl, 0xd9c36a, 0.012, 0.2, 0.012, 0.13, 1.38, -0.34, 1.1, 0, -0.5, 0, false);                     // hay stalk
+      add(GEO.cyl, hat, 0.72, 0.035, 0.6, 0, 1.68, -0.05);                                                      // hat brim, curled sides
+      for (const s of [-1, 1]) add(GEO.box, hat, 0.04, 0.09, 0.42, s * 0.34, 1.72, -0.05, 0, 0, s * -0.35);
+      add(GEO.cyl, hat, 0.36, 0.22, 0.36, 0, 1.8, -0.05); add(GEO.sphere, hat, 0.36, 0.12, 0.36, 0, 1.91, -0.05);
+      add(GEO.box, 0x7a4a22, 0.05, 0.05, 0.3, 0, 1.96, -0.05, 0, 0, 0, 0, false);                               // crease
+      add(GEO.cyl, 0x8d2f2f, 0.375, 0.05, 0.375, 0, 1.73, -0.05);                                               // hat band
+      break;
+    }
+    case 'bean': { // BEAN (from TURTLE VS BEAN): one curved kidney bean with furious eyebrows, stubby feet and a cupcake
+      const b = k.body, d = k.accent;
+      for (const s of [-1, 1]) {
+        add(GEO.sphere, k.shoe, 0.19, 0.11, 0.27, s * 0.13, 0.055, -0.04);
+        add(GEO.limb, k.shoe, 0.055, 0.2, 0.055, s * 0.12, 0.18, 0);
+      }
+      add(GEO.sphere, b, 0.6, 0.66, 0.54, 0.03, 0.54, 0.03);                                                    // lower bulge
+      add(GEO.sphere, b, 0.56, 0.6, 0.52, 0.02, 0.78, 0.045);                                                   // waist (bends back)
+      add(GEO.sphere, b, 0.62, 0.68, 0.56, 0, 1.04, -0.01);                                                     // head end
+      add(GEO.sphere, 0xc88c5c, 0.13, 0.24, 0.05, 0.15, 1.16, -0.24, 0.2, 0, -0.4, 0, false);                   // shine
+      add(GEO.sphere, d, 0.1, 0.16, 0.06, -0.24, 0.8, 0.14, 0, 0.6, 0, 0, false);                               // hilum mark
+      eyes(1.09, -0.26, 0.105, 0.17, 0xffffff, 0x1c120c);
+      for (const s of [-1, 1]) add(GEO.box, 0x4a2814, 0.18, 0.04, 0.04, s * 0.11, 1.225, -0.27, 0, 0, s * 0.42);  // furious brows
+      add(SMILE, 0x3a1c0c, 0.15, 0.11, 0.06, 0, 0.94, -0.275, 0, 0, Math.PI, 0, false);
+      add(GEO.box, 0xffffff, 0.1, 0.025, 0.015, 0, 0.93, -0.285, 0, 0, 0, 0, false);
+      add(GEO.torus, k.extra, 0.6, 0.56, 0.4, 0.01, 0.76, 0.03, Math.PI / 2, 0, 0, 0.1);                         // bandit scarf in frosting pink
+      add(GEO.box, k.extra, 0.07, 0.07, 0.34, -0.2, 0.8, 0.36, -0.4, -0.4);
+      for (const s of [-1, 1]) { limbTo(GEO.limb, d, 0.055, s * 0.27, 0.82, 0, s * 0.42, 0.68, -0.06); add(GEO.sphere, d, 0.12, 0.12, 0.12, s * 0.44, 0.66, -0.07); }
+      add(GEO.cone, 0x43b6cf, 0.15, 0.13, 0.15, 0.45, 0.76, -0.1, Math.PI);                                     // cupcake in hand
+      add(GEO.sphere, k.extra, 0.17, 0.11, 0.17, 0.45, 0.85, -0.1); add(GEO.sphere, 0xffa8c8, 0.12, 0.09, 0.12, 0.45, 0.91, -0.1);
+      add(GEO.sphere, 0xd32f3c, 0.05, 0.05, 0.05, 0.45, 0.97, -0.1);
+      break;
+    }
     case 'marcus': { // MARCUS (Bryant-style mascot): a big round plum bean body on chunky white sneakers,
       // round head with ears + swoopy hair cap, huge expressive cartoon eyes and brows, floating oversized mitts
       const skin = k.accent, hair = k.extra2 || 0x16110f;
@@ -674,6 +742,8 @@ export const BODY_STYLE = {
   sable:  { torso: 'capsule', tScale: [0.27, 0.31, 0.24], glove: 'sphere', gloveSize: 0.1, armThick: 0.038, legThick: 0.05 },
   umbra:  { torso: 'capsule', tScale: [0.28, 0.32, 0.25], glove: 'sphere', gloveSize: 0.11, armThick: 0.04, legThick: 0.055 },
   bastion:{ torso: 'box', tScale: [0.66, 0.58, 0.48], glove: 'box', gloveSize: 0.22, armThick: 0.1, legThick: 0.12 },
+  turtle: { torso: 'ball', tScale: [0.6, 0.66, 0.5], glove: 'sphere', gloveSize: 0.15, armThick: 0.07, legThick: 0.09 },
+  bean:   { torso: 'capsule', tScale: [0.32, 0.27, 0.3], glove: 'sphere', gloveSize: 0.11, armThick: 0.035, legThick: 0.05 },
   grit:   { torso: 'capsule', tScale: [0.4, 0.34, 0.34], glove: 'sphere', gloveSize: 0.19, armThick: 0.07, legThick: 0.075 },
 };
 
@@ -700,6 +770,8 @@ export function buildTorsoExtras(c) {
   if (c.style === 'umbra') { add(GEO.box, k.accent, 0.05, 0.3, 0.03, 0, 0.05, -0.15, 0, 0, 0, 0.5); add(GEO.box, k.extra2, 0.07, 0.07, 0.03, 0, 0.17, -0.16, 0, 0, Math.PI / 4, 0.6); }
   if (c.style === 'bastion') { for (const s of [-1, 1]) add(GEO.box, k.extra2, 0.26, 0.2, 0.32, s * 0.42, 0.3, 0); add(GEO.box, k.extra, 0.12, 0.08, 0.03, 0, 0.1, -0.25, 0, 0, 0, 1); }
   if (c.style === 'grit') add(GEO.box, k.extra, 0.44, 0.06, 0.36, 0, -0.2, 0, 0, 0, 0, 0.2);
+  if (c.style === 'turtle') { add(GEO.sphere, 0x3f8a3c, 0.7, 0.72, 0.36, 0, 0, 0.2); add(GEO.sphere, 0xe8d99a, 0.46, 0.56, 0.16, 0, 0, -0.2); for (let i = 0; i < 5; i++) add(GEO.cone, k.extra, 0.05, 0.08, 0.02, -0.12 + Math.sin(i * 1.2566) * 0.045, 0.16 + Math.cos(i * 1.2566) * 0.045, -0.27, 0, 0, -i * 1.2566, 0.4); add(GEO.box, 0x5a3416, 0.08, 0.18, 0.12, 0.3, -0.25, 0); }
+  if (c.style === 'bean') add(GEO.torus, k.extra, 0.42, 0.42, 0.36, 0, 0.2, 0, Math.PI / 2, 0, 0, 0.1);
   if (c.style === 'marcus') {
      add(GEO.sphere, k.extra, 0.21, 0.085, 0.025, 0, 0.05, -0.18);
      add(GEO.box, 0x4a1d29, 0.14, 0.025, 0.012, 0, 0.055, -0.204);

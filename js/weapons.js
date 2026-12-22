@@ -13,19 +13,24 @@
 //  12 STINGER - full-auto needle gun: HOLD the trigger. Weak per hit, great for building combos
 //  13 SWARM   - fires 4 mini-missiles that curve onto whoever is nearest your aim
 //  14 RAILMAKER - shoot a spot (up to 45 m): a grind rail is laid from your feet to it. Instant highway. 7 s each
+//  20 WAVEBOARD - fires a hoverboard and puts you on it. Look up/down to fly. Ploughs through people
+//  21 YANKER    - hook a rival and rip THEM to YOU. If you're both in the air it starts a SKY DUEL
+//  22 BRICKLAYER- builds stuff: aim level = wall, aim up = floating platform, aim at your feet = springboard
+//                 (or a panic platform if you're falling). 8 pieces at a time, 14 s each
 //  15 PORTAL  - shots alternate BLUE / ORANGE portals on any surface. Run, fly or shoot into one and you come out
 //               the other at full speed. Bullets go through too
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12220300';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW } from './projectiles.js?v=12220300';
-import { fighters } from './combat.js?v=12220300';
-import { ENV, railTangent, makeRail, rails } from './world.js?v=12220300';
-import { impact } from './fx.js?v=12220300';
-import { play } from './sfx.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12221000';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE } from './projectiles.js?v=12221000';
+import { fighters } from './combat.js?v=12221000';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12221000';
+import { stun } from './combat.js?v=12221000';
+import { impact } from './fx.js?v=12221000';
+import { play } from './sfx.js?v=12221000';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -47,9 +52,12 @@ export const WEAPONS = {
   slugger:   { name: 'SLUGGER',   ammo: 3, regen: 1.5, cooldown: 0.7, color: 0xd9d9ff, recoil: [10, 16] },
   magnum:    { name: 'MAGNUM',    ammo: 6, regen: 1.0, cooldown: 0.32, color: 0xff4dd2, recoil: [2, 4] },
   sawblade:  { name: 'SAWBLADE',  ammo: 3, regen: 2.2, cooldown: 0.45, color: 0xc8d2dc, recoil: [1.5, 3] },
+  waveboard: { name: 'WAVEBOARD', ammo: 3, regen: 3.0, cooldown: 0.6, color: 0x3fd0ff },
+  yanker:    { name: 'YANKER',    ammo: 3, regen: 2.0, cooldown: 0.7, color: 0xff7a3d },
+  bricklayer:{ name: 'BRICKLAYER', ammo: 6, regen: 1.1, cooldown: 0.28, color: 0xffb84d },
   swarm:     { name: 'SWARM',     ammo: 3, regen: 2.6, cooldown: 0.8, color: 0xff6bd5, recoil: [3, 5] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade', 'waveboard', 'yanker', 'bricklayer'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -152,6 +160,17 @@ function gunModel(id, parent) {
   } else if (id === 'sawblade') {
     add(GEO.box, 0x30363c, 0.07, 0.09, 0.18, 0, 0.0, 0.02);
     const d = add(GEO.cyl, W.color, 0.24, 0.02, 0.24, 0, 0.07, -0.12); d.userData.spin = true;
+  } else if (id === 'waveboard') {
+    add(GEO.box, 0x1d3f58, 0.08, 0.1, 0.2, 0, 0.0, 0.0);
+    add(GEO.sphere, W.color, 0.2, 0.05, 0.44, 0, 0.08, -0.16); add(GEO.box, 0xffffff, 0.03, 0.055, 0.36, 0, 0.082, -0.16);
+  } else if (id === 'yanker') {
+    add(GEO.box, 0x4a2a1a, 0.09, 0.11, 0.2, 0, 0.01, 0.0);
+    add(GEO.cyl, 0x6b6b7a, 0.09, 0.16, 0.09, 0, 0.05, -0.16, Math.PI / 2);
+    for (const s of [-1, 0, 1]) add(GEO.cone, W.color, 0.035, 0.12, 0.035, s * 0.05, 0.05 + (s ? 0 : 0.05), -0.3, Math.PI / 2 + (s ? 0 : -0.5));
+  } else if (id === 'bricklayer') {
+    add(GEO.box, 0x5a4a30, 0.1, 0.12, 0.22, 0, 0.01, 0.0);
+    add(GEO.box, W.color, 0.15, 0.08, 0.08, 0, 0.1, -0.05); add(GEO.box, W.color, 0.15, 0.08, 0.08, 0, 0.1, -0.15);
+    add(GEO.box, 0xdedede, 0.17, 0.02, 0.1, 0, 0.03, -0.24);
   } else if (id === 'spindrive') {
     add(GEO.box, 0x16383b, 0.09, 0.1, 0.2, 0, 0.01, -0.02);
     add(GEO.cyl, 0x263e48, 0.07, 0.22, 0.07, 0, 0.04, -0.18, Math.PI / 2);
@@ -180,7 +199,7 @@ export class Weapons {
     this.nameLabel = textSprite('', '#ffffff', 0.07); this.nameLabel.position.set(0, 0.22, -0.05); this.held.add(this.nameLabel); this.nameUntil = 0;
     this.rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0x33e6ff }));
     this.rope.frustumCulled = false; this.rope.visible = false; scene.add(this.rope);
-    this.hook = null;
+    this.hook = null; this.yankLine = this.rope.clone(); this.yankLine.material = new THREE.LineBasicMaterial({ color: 0xff7a3d }); this.yankLine.geometry = this.rope.geometry.clone(); this.yankLine.frustumCulled = false; scene.add(this.yankLine);
     this.lastLabel = '';
   }
 
@@ -190,9 +209,9 @@ export class Weapons {
 
   setLoadout(mode, now = 0) {
     this.loadoutMode = mode;
-    this.owned = new Set(mode === 'all' ? SLOTS : ['grapple']);   // everyone starts with the GRAPPLE
+    this.owned = new Set(mode === 'all' ? SLOTS : this.game.player?.char?.special === 'shell' && mode !== 'off' ? ['grapple', 'magnum', 'bomb'] : ['grapple']);   // everyone starts with the GRAPPLE
     for (const id of SLOTS) { this.ammo[id] = WEAPONS[id].ammo; this.regenT[id] = 0; }
-    this._setCurrent(mode === 'all' ? 'blaster' : null, now, false);
+    this._setCurrent(mode === 'all' ? 'blaster' : this.owned.has('magnum') ? 'magnum' : null, now, false);
   }
 
   grant(id, now) {
@@ -326,6 +345,12 @@ export class Weapons {
       this.fireRailmaker(pl, pos, d, now);
     } else if (id === 'portal') {
       this.firePortal(pos, d, now);
+    } else if (id === 'waveboard') {
+      this.fireWaveboard(pl, d, now);
+    } else if (id === 'yanker') {
+      this.fireYanker(pl, pos, d, now);
+    } else if (id === 'bricklayer') {
+      this.build(pl, d, now);
     } else if (id === 'stinger') {
       const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04)).normalize();
       shoot(STING, s); play('pew', pos, 0.35); this.hand.pulse(0.2, 20);
@@ -388,9 +413,78 @@ export class Weapons {
     g.portals[k] = { pos, n, mesh: m };
     play('orb', pos, 0.8); impact(pos, color, k === 0 ? 'BLUE PORTAL' : 'ORANGE PORTAL', 0.6); this.hand.pulse(0.5, 50);
   }
+  // ---- WAVEBOARD: launch it under your own feet
+  fireWaveboard(pl, d, now) {
+    const flat = d.clone().setY(0); if (flat.lengthSq() < 0.01) this.game.camera.getWorldDirection(flat).setY(0); flat.normalize();
+    if (pl.board && pl.surfing) pl.board.pop();
+    const p = spawn(WAVE, pl.pos.clone(), flat.clone().multiplyScalar(WAVE.rideSpeed), pl.team, pl, now);
+    const run = Math.hypot(pl.vel.x, pl.vel.z);
+    pl.vel.x = flat.x * Math.max(run, WAVE.rideSpeed); pl.vel.z = flat.z * Math.max(run, WAVE.rideSpeed);
+    if (pl.state === 'ground' || pl.state === 'slide') pl.pos.y += 0.5;
+    pl.rail = null; pl.state = 'air'; pl.jumped = false; pl.stomping = false; pl.t.grounded = -99;
+    p.deployAsBoard(pl, now); pl.state = 'ground'; pl.vel.copy(p.vel); pl.surfing = true; pl.board = p; pl.wasSurfing = false;
+    impact(pl.pos.clone().addScaledVector(flat, 2), WAVE.color, 'COWABUNGA!', 1); play('whoosh', pl.pos, 1); this.hand.pulse(0.8, 120);
+    this.game.overdrive.register('surf');
+  }
+  // ---- YANKER: they come to you
+  fireYanker(pl, origin, aim, now) {
+    const f = aimTarget(pl, origin, aim, 42, 0.93), g = this.game;
+    const c = f && f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.55), to = c && c.clone().sub(origin), dist = c ? to.length() : 0;
+    if (!f || f.isBoss || !f.vel || P.raycast(origin, to.divideScalar(dist), dist - 0.9, (k) => !k.tags.projectile && !k.tags.body, 0.3)) {
+      impact(origin.clone().addScaledVector(aim, 4), WEAPONS.yanker.color, f && f.isBoss ? 'TOO FAT!' : 'MISS', 0.6); play('block', origin, 0.4); return;
+    }
+    g.yank = { f, until: now + 1.3 }; f.stunT = now + 0.5; f.windup = 0;
+    f.hit({ damage: 2, base: 0, growth: 0, knockbackScale: 0, dir: aim.clone(), point: c, source: pl });
+    impact(c, WEAPONS.yanker.color, 'C\'MERE!', 1.1); play('grab', c, 1); this.hand.pulse(1, 140); g.overdrive.register('grapple');
+  }
+  tickYank(now) {
+    const g = this.game, y = g.yank, pl = g.player; this.yankLine.visible = !!y; if (!y) return;
+    const f = y.f, a = pl.center(new THREE.Vector3()), b = f.feet().clone().setY(f.feet().y + 0.9), to = a.clone().sub(b), d = to.length();
+    if (now > y.until || f.dead || f.active === false || f.arenaOut || f.health <= 0) { g.yank = null; return; }
+    if (d < 2.3) {
+      g.yank = null; f.vel.multiplyScalar(0.15); f.vel.y = 3;
+      if (!(g.duel && g.duel.start(f, now))) { stun(f, 0.9, now); impact(b, 0xffe14d, 'GOTCHA!', 0.9); }
+      return;
+    }
+    f.stunT = Math.max(f.stunT || 0, now + 0.15); f.vel.copy(to.multiplyScalar(Math.min(34, 16 + d) / d)); f.vel.y += 2.5; f.grounded = false;
+    const o = this.muzzle.getWorldPosition(new THREE.Vector3()), p = this.yankLine.geometry.attributes.position; p.setXYZ(0, o.x, o.y, o.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true;
+  }
+  // ---- BRICKLAYER
+  build(pl, d, now) {
+    const g = this.game, solid = (c) => !c.tags.projectile && !c.tags.body; g.built = g.built || [];
+    const color = [0xffb84d, 0xff8f6b, 0x7fd6ff, 0xb7f07a][g.built.length % 4], falling = pl.state === 'air' || pl.state === 'wall';
+    const add = (cx, cy, cz, sx, sy, sz, word) => {
+      const min = new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max = new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2);
+      for (const f of fighters) if (f.feet && f !== pl) { const q = f.feet(); if (q.x > min.x - 0.4 && q.x < max.x + 0.4 && q.z > min.z - 0.4 && q.z < max.z + 0.4 && q.y + 1.8 > min.y && q.y < max.y) { impact(q.clone().setY(q.y + 2), 0xff5555, 'IN THE WAY', 0.6); return; } }
+      const m = mesh(GEO.box, color, { parent: g.scene }); m.scale.set(sx, sy, sz); m.position.set(cx, cy, cz);
+      g.built.push({ meshes: [m], col: P.addBox(min, max, { built: true }), until: now + 14, born: now });
+      impact(new THREE.Vector3(cx, cy + sy / 2, cz), color, word, 0.8);
+    };
+    const flat = d.clone().setY(0).normalize();
+    if (d.y < -0.5 && falling) { add(pl.pos.x, pl.pos.y - 0.35, pl.pos.z, 3, 0.35, 3, 'SAVED!'); pl.vel.y = Math.max(pl.vel.y, 0); }
+    else if (d.y < -0.5) {
+      const at = pl.pos.clone().addScaledVector(flat, 2.6), hit = P.raycast(at.clone().setY(at.y + 1.5), new THREE.Vector3(0, -1, 0), 4, solid, 0.2);
+      if (!hit) { impact(at, 0xff5555, 'NO FLOOR', 0.6); return; }
+      const holder = new THREE.Group(); g.scene.add(holder);
+      const t = makeTrampoline(g.scene, holder, at.setY(hit.point.y - 0.2), color, { launchSpeed: 21 });
+      g.built.push({ meshes: [holder], col: t.col, tramp: t, until: now + 14, born: now }); impact(at.clone().setY(at.y + 0.6), color, 'SPRING!', 0.8);
+    } else if (d.y > 0.35) { const at = pl.pos.clone().addScaledVector(d, 7); add(at.x, at.y + 0.6, at.z, 3.4, 0.35, 3.4, 'STEP!'); }
+    else {
+      const hit = P.raycast(pl.center(new THREE.Vector3()), flat, 5, solid, 0.3), at = pl.pos.clone().addScaledVector(flat, hit ? Math.max(1.4, hit.dist - 0.5) : 4.5), alongX = Math.abs(flat.x) > Math.abs(flat.z);
+      add(at.x, at.y + 1.65, at.z, alongX ? 0.4 : 4.6, 3.3, alongX ? 4.6 : 0.4, 'WALL!');
+    }
+    while (g.built.length > 8) this.unbuild(g.built.shift());
+    play('grab', pl.pos, 0.9); this.hand.pulse(0.6, 50);
+  }
+  unbuild(b) {
+    P.removeCollider(b.col); for (const m of b.meshes) this.game.scene.remove(m);
+    if (b.tramp) { let i = trampolines.indexOf(b.tramp); if (i >= 0) trampolines.splice(i, 1); i = homingTargets.findIndex((h) => h.ref === b.tramp); if (i >= 0) homingTargets.splice(i, 1); }
+  }
   /** Shared each frame (right-hand instance only): portal travel for you and for bullets, rail expiry. */
   tickWorldGadgets(now, projectiles) {
-    const g = this.game;
+    const g = this.game; this.tickYank(now);
+    if (g.built) for (let i = g.built.length - 1; i >= 0; i--) { const b = g.built[i], k = Math.min(1, (now - b.born) / 0.15), left = b.until - now;
+      if (left <= 0) { this.unbuild(b); g.built.splice(i, 1); } else { const s = k * (left < 0.3 ? left / 0.3 : 1); if (b.tramp) b.meshes[0].visible = left > 2 || Math.sin(now * 25) > 0; else { b.base = b.base || b.meshes[0].scale.clone(); b.meshes[0].scale.copy(b.base).multiplyScalar(Math.max(0.05, s)); } } }
     if (g.madeRails) for (let i = g.madeRails.length - 1; i >= 0; i--) if (now > g.madeRails[i].until) this.removeRail(g.madeRails.splice(i, 1)[0].r);
     const P2 = g.portals; if (!P2 || !P2[0] || !P2[1]) return;
     const pl = g.player, c = pl.center(new THREE.Vector3());
@@ -412,6 +506,7 @@ export class Weapons {
   clearGadgets() {
     const g = this.game;
     for (const m of g.madeRails || []) this.removeRail(m.r); g.madeRails = [];
+    for (const b of g.built || []) this.unbuild(b); g.built = []; g.yank = null;
     for (const q of g.portals || []) if (q) g.scene.remove(q.mesh); g.portals = [null, null]; g.portalNext = 1;
   }
 
@@ -465,6 +560,7 @@ export class Weapons {
       to = f.feet().clone().setY(f.feet().y + (f.height || 1.6) * 0.55);
       const c = pl.center(new THREE.Vector3()), rope = to.clone().sub(c), dist = rope.length();
       if (dist < 1.65) {
+        if (g.duel && g.duel.start(f, now)) { this.releaseHook(); return; }   // both airborne: SKY DUEL
         rope.normalize();
         pl.vel.addScaledVector(rope, Math.max(0, 7 - pl.vel.dot(rope))).clampLength(0, 40);
         pl.vel.y = Math.max(pl.vel.y, 4.5);

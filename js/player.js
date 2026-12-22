@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12220300';
-import * as P from './physics.js?v=12220300';
-import { stun } from './combat.js?v=12220300';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12220300';
-import { CHARS } from './characters.js?v=12220300';
+import * as THREE from '../vendor/three.module.min.js?v=12221000';
+import * as P from './physics.js?v=12221000';
+import { stun } from './combat.js?v=12221000';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12221000';
+import { CHARS } from './characters.js?v=12221000';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -667,6 +667,7 @@ export class Player {
     if (t.kind === 'opponent') {
       // homing hits STUN instead of launching: they hang right in front of you for a close-up follow-up
       t.ref.hit({ melee: true, damage: 7, base: 0, growth: 0, knockbackScale: 0, dir: this.vel.clone().normalize(), point: t.point(new THREE.Vector3()), source: this });
+      if (this.startDuel && this.startDuel(t.ref)) { this.onEvent('hominghit'); return; }
       stun(t.ref, 1.1, this.now);
       this.vel.copy(flat).multiplyScalar(-1.5).setY(Math.min(t.bounceUp, 6));
       this.onEvent('hominghit'); return;
