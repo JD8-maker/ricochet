@@ -2,6 +2,35 @@
 
 The same game as the web version, rebuilt in C#: 22 maps, 16 fighters, every gun and sword, sky duels, boss fights, royale, explore mode and the story.
 
+## Screenshots
+
+These are drawn by the test renderer in `tools/unity-export/eyes`, which runs the real game code and copies the shaders. They are **not** captures from Unity itself, so expect small differences.
+
+| | |
+| --- | --- |
+| ![Katana hit](screenshots/katana.png) | ![Flamebrand](screenshots/flamebrand.png) |
+| ![Sword pickups](screenshots/swords.png) | ![Ground pound](screenshots/ground-pound.png) |
+| ![Reflecting a rocket](screenshots/reflect.png) | ![Boss fight](screenshots/boss.png) |
+| ![Sky map](screenshots/map-sky.png) | ![City map](screenshots/map-city.png) |
+| ![Rapids map](screenshots/map-rapids.png) | ![Space map](screenshots/map-space.png) |
+| ![Glasshouse map](screenshots/map-glasshouse.png) | ![Menu](screenshots/menu.png) |
+
+## Swords and bullet moves
+
+| Move | Quest | Keyboard |
+| --- | --- | --- |
+| Hit (sword or fist) | Swing your left hand, no button | F |
+| Swap sword | Left grip + right stick up/down | B |
+| Guard | Hold left grip with a sword | |
+| Reflect an incoming bullet | X | N |
+| Blow a bullet up | Left grip + X | L |
+| Ride a bullet | Left trigger + X | J |
+| Orbit a bullet around you | Left grip + Y | U |
+| All moves, in slow motion | Tap Y | Z |
+| Ground pound | Click the right stick in the air | C in the air |
+
+You start with fists. Touch a floating sword to keep it.
+
 ## Play it on your computer (no headset)
 
 1. Install **Unity Hub**, then **Unity 6.3 LTS** (any 6000.3 version). If you own a Quest, also tick **Android Build Support** and everything under it.

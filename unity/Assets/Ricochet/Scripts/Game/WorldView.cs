@@ -13,7 +13,7 @@ namespace Ricochet
         public WorldView(SimWorld w)
         {
             world = w; root = new GameObject("World " + w.id); Transform T = root.transform; Art.Mood(w);
-            foreach (var c in w.chunks) if (c.pos.Length > 0) Art.Prop("chunk", T, Own(Art.Build(c)), Art.HasInk(c)).isStatic = true;
+            foreach (var c in w.chunks) if (c.pos.Length > 0) Art.Land("chunk", T, Own(Art.Build(c)), Art.HasInk(c)).isStatic = true;
             models = new Mesh[w.models.Count]; for (int i = 0; i < models.Length; i++) if (w.models[i].pos.Length > 0) models[i] = Own(Art.Build(w.models[i]));
             movers = new Transform[w.movers.Count]; for (int i = 0; i < movers.Length; i++) movers[i] = Model(w.movers[i].model, T, w.movers[i].pos);
             bodies = new Transform[w.bodies.Count]; for (int i = 0; i < bodies.Length; i++) bodies[i] = Model(w.bodies[i].model, T, w.bodies[i].pos);

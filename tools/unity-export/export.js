@@ -43,7 +43,7 @@ const only = process.argv[2] ? process.argv[2].split(',') : null;
       const go = (o) => {
         if (skip && skip(o)) return;
         if (o.visible === false && !o.userData.forceExport) return;
-        if (o.isMesh && !o.isInstancedMesh && o.material !== G.outlineMat && o.geometry.attributes.position) {
+        if (o.isMesh && !o.isInstancedMesh && o.material !== G.outlineMat && o.material.name !== 'Outline' && o.geometry.attributes.position) {
           const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal, ca = g.attributes.color, uv = g.attributes.uv, ix = g.index, mt = Array.isArray(o.material) ? o.material[0] : o.material;
           m4.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(m4); const flip = m4.determinant() < 0;
           let glow = mt.type === 'MeshBasicMaterial' ? 1 : mt.emissive && mt.emissive.getHex() ? Math.min(1, mt.emissiveIntensity) : 0;

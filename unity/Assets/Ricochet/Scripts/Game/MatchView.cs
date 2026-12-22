@@ -21,9 +21,9 @@ namespace Ricochet
             foreach (var f in m.fighters) if (f != m.player) { var v = new FighterView(f.def, root); people[f] = v; bool foe = f.team != m.player.team; v.Tag(f.label, m.mode == Mode.Team ? foe ? (Color)Red : (Color)Teal : Color.white); } legs = new FighterView(m.player.def, root, false, true);
             for (int i = 0; i < words.Length; i++) { words[i] = new Word { l = new Label("word", root, 0.5f, TextAnchor.MiddleCenter, true) }; words[i].l.On(false); }
             cake = new Geo().Tube(Vector3.down * 0.22f, Vector3.zero, 0.17f, 0.25f, 10, Art.Inked(new Color32(190, 120, 70, 255))).Ball(Vector3.up * 0.08f, new Vector3(0.29f, 0.2f, 0.29f), Quaternion.identity, Art.Inked(new Color32(255, 140, 190, 255))).Ball(Vector3.up * 0.31f, Vector3.one * 0.07f, Quaternion.identity, Art.Inked(Red)).Bake("cupcake");
-            kit = new Geo().Box(Vector3.zero, new Vector3(0.6f, 0.45f, 0.4f), Art.Inked(White)).Box(Vector3.zero, new Vector3(0.34f, 0.12f, 0.42f), Art.Glow(Green)).Box(Vector3.zero, new Vector3(0.12f, 0.34f, 0.42f), Art.Glow(Green)).Bake("medkit"); m.onBlockBroke += OnBlock; Fx.OnWord += OnWord;
+            kit = new Geo().Box(Vector3.zero, new Vector3(0.6f, 0.45f, 0.4f), Art.Inked(White)).Box(Vector3.zero, new Vector3(0.34f, 0.12f, 0.42f), Art.Glow(Green)).Box(Vector3.zero, new Vector3(0.12f, 0.34f, 0.42f), Art.Glow(Green)).Bake("medkit"); m.onBlockBroke += OnBlock; m.onPound += OnPound; Fx.OnWord += OnWord;
         }
-        public void Dispose() { Fx.OnWord -= OnWord; m.onBlockBroke -= OnBlock; Art.Kill(go); Art.Kill(solidMesh); Art.Kill(flatMesh); Art.Kill(looseMesh); Art.Kill(cake); Art.Kill(kit); foreach (var p in pages) Art.Kill(p.mesh); }
+        public void Dispose() { Fx.OnWord -= OnWord; m.onBlockBroke -= OnBlock; m.onPound -= OnPound; Art.Kill(go); Art.Kill(solidMesh); Art.Kill(flatMesh); Art.Kill(looseMesh); Art.Kill(cake); Art.Kill(kit); foreach (var s in swordMesh.Values) Art.Kill(s); foreach (var p in pages) Art.Kill(p.mesh); }
 
         // ---------------------------------------------------------------- things that pop
         void OnBlock(Col c) => Burst(c.Center, new Color32(230, 230, 240, 255), 6, 7, 0.22f);
@@ -40,7 +40,32 @@ namespace Ricochet
             eye = cam.position; right = cam.right; up = cam.up; solid.Clear(); flat.Clear(); float now = m.now; var P = m.player;
             foreach (var kv in people) kv.Value.Follow(kv.Key, now, dt, eye); foreach (var f in m.fighters) if (f != P && f.Alive) Bar(f);
             legs.root.SetActive(P.Alive); Vector3 hf = P.HeadFlat(); legs.root.transform.SetPositionAndRotation(P.pos - hf * 0.12f, Quaternion.LookRotation(hf)); legs.root.transform.localScale = new Vector3(1, Mathf.Clamp(P.height / 1.75f, 0.6f, 1.1f), 1); legs.Animate(dt, P.state == MoveState.Slide || P.surfing || P.state == MoveState.Grind ? 0 : P.vel.FlatLen(), P.vel.y, P.Grounded || P.state == MoveState.Grind, 0, false, false);
-            Hands(dt); Shots(); Loot(now); Rings(); Extras(now); Bits(dt); Words(now); solid.Push(solidMesh); flat.Push(flatMesh);
+            Shadows(); Hands(dt); Shots(); Loot(now); Rings(); Extras(now); Waves(); Bits(dt); Words(now); solid.Push(solidMesh); flat.Push(flatMesh);
+        }
+
+        // ---------------------------------------------------------------- a soft blob under everything that floats or runs: the cheapest depth cue there is
+        readonly Dictionary<object, (float t, float y, Vector3 at)> floor = new Dictionary<object, (float, float, Vector3)>(); float swept;
+        void Shadows()
+        {
+            foreach (var f in m.fighters) if (f.Alive) Blob(f, f.pos + Vector3.up * 0.4f, f.radius * f.scale * 1.7f, 14); foreach (var k in m.pickups) if (m.now >= k.readyAt) Blob(k, k.pos, 0.55f, 4); foreach (var b in m.world.bodies) if (!b.anchor) Blob(b, b.pos, b.radius * 1.5f, 8);
+            foreach (var p in m.shots) if (p.Radius > 0.2f && p.state != ProjState.Dead) Blob(p, p.pos, p.Radius * 1.4f, 7); if (m.now < swept) return; swept = m.now + 5; stale.Clear(); foreach (var kv in floor) if (m.now - kv.Value.t > 3) stale.Add(kv.Key); foreach (var k in stale) floor.Remove(k);
+        }
+        readonly List<object> stale = new List<object>();
+        void Blob(object who, Vector3 p, float r, float reach)
+        {
+            float dist = (p - eye).sqrMagnitude; if (dist > 3600) return;   // the floor below is remembered for a moment, so this costs a few rays a frame, not fifty
+            if (!floor.TryGetValue(who, out var f) || m.now > f.t || (f.at - p).sqrMagnitude > 0.25f) { bool hit = m.world.phys.Raycast(p, Vector3.down, reach, SimWorld.SolidFilter, out _, out float d, 0.4f); if (hit) { float lo = d - 0.4f, hi = d; for (int i = 0; i < 5; i++) { float mid = (lo + hi) * 0.5f; if (m.world.phys.Overlap(p + Vector3.down * mid, 0.02f, SimWorld.SolidFilter, out _)) hi = mid; else lo = mid; } d = lo; } f = (m.now + (dist < 400 ? 0.05f : 0.3f), hit ? p.y - d : -1e6f, p); floor[who] = f; }
+            float up = p.y - f.y; if (up > reach) return; float k = 1 - up / reach; r *= 0.8f + 0.4f * (1 - k); Vector3 c = new Vector3(p.x, f.y + 0.04f, p.z); Color32 ink = new Color32(14, 8, 40, (byte)(150 * k)); flat.Blot(c, Vector3.right * r, Vector3.forward * r, ink, 12); flat.Blot(c, Vector3.right * (r * 0.72f), Vector3.forward * (r * 0.72f), ink, 10);
+        }
+        readonly List<(Vector3 p, float r, float t)> waves = new List<(Vector3, float, float)>();
+        void OnPound(float r) { waves.Add((m.player.pos + Vector3.up * 0.12f, r, m.now)); Burst(m.player.pos + Vector3.up * 0.2f, new Color32(255, 230, 170, 255), 26, 11, 0.16f); }
+        void Waves()
+        {
+            for (int i = waves.Count - 1; i >= 0; i--)
+            {
+                var (c, R, t0) = waves[i]; float t = (m.now - t0) / 0.45f; if (t > 1) { waves.RemoveAt(i); continue; } float r = R * (1 - (1 - t) * (1 - t)), w = 0.9f * (1 - t) + 0.1f, h = 0.7f * (1 - t); Color32 a = Art.A(Gold, 0.85f * (1 - t));
+                for (int q = 0; q < 28; q++) { float g = q * Mathf.PI / 14, k = g + Mathf.PI / 14; Vector3 x = new Vector3(Mathf.Cos(g), 0, Mathf.Sin(g)), y = new Vector3(Mathf.Cos(k), 0, Mathf.Sin(k)); int n = flat.Count; flat.Quad(c + x * (r - w), c + x * r, c + y * r, c + y * (r - w), Vector3.up, a); flat.c[n] = flat.c[n + 3] = Art.A(Gold, 0); n = flat.Count; flat.Quad(c + x * r, c + x * r + Vector3.up * h, c + y * r + Vector3.up * h, c + y * r, Vector3.up, a); flat.c[n + 1] = flat.c[n + 2] = Art.A(White, 0); }
+            }
         }
 
         void Bar(Fighter f)
@@ -59,15 +84,33 @@ namespace Ricochet
             }
             var hand = m.right; var g = m.arsenal.current; if (g != gunShown) { gunShown = g; Art.Kill(gunGo); gunGo = null; if (g != null) { gunGo = Art.Prop("my gun", root, FighterView.GunMesh(g)); FighterView.TintGun(gunGo, g); } }
             if (gunGo != null) { gunGo.SetActive(!hand.Holding); if (hand.input.trigger.Pressed) recoil = 1; gunGo.transform.SetPositionAndRotation(hand.pos + hand.Fwd * (0.02f - recoil * 0.05f), hand.rot * Quaternion.Euler(-recoil * 9, 0, 0)); }
-            var L = m.left; if (L.blade != bladeShown) { bladeShown = L.blade; Art.Kill(bladeGo); bladeGo = bladeShown == null ? null : Art.Prop("my blade", root, BladeMesh(bladeShown)); } if (bladeGo != null) { bladeGo.SetActive(!L.Holding); bladeGo.transform.SetPositionAndRotation(L.pos, L.rot); if (L.vel.magnitude > 2.2f && !L.Holding) Swoosh(L); else swoosh.Clear(); }
+            var L = m.left; if (L.blade != bladeShown) { bladeShown = L.blade; Art.Kill(bladeGo); bladeGo = bladeShown == null ? null : Art.Prop("my blade", root, BladeMesh(bladeShown)); } if (bladeGo != null) { bladeGo.SetActive(!L.Holding); bladeGo.transform.SetPositionAndRotation(L.pos, L.rot); if (L.swing > 2.2f && !L.Holding) Swoosh(L); else swoosh.Clear(); }
             float orb = m.arsenal.OrbCharge; if (orb > 0) { solid.Ball(m.arsenal.muzzle + m.arsenal.aim * 0.12f, Vector3.one * (0.04f + orb * 0.14f), hand.rot, Art.Glow(m.Gun("orb").shotColor)); }
         }
         readonly List<(Vector3 a, Vector3 b)> swoosh = new List<(Vector3, Vector3)>();
-        void Swoosh(HandSim h) { swoosh.Add((h.pos + h.Fwd * 0.25f, h.Tip)); if (swoosh.Count > 9) swoosh.RemoveAt(0); for (int i = 1; i < swoosh.Count; i++) flat.Quad(swoosh[i - 1].a, swoosh[i - 1].b, swoosh[i].b, swoosh[i].a, Vector3.up, Art.A(h.blade.color, 0.08f * i)); }
+        void Swoosh(HandSim h) { swoosh.Add((h.pos + h.Fwd * 0.25f, h.Tip)); if (swoosh.Count > 12) swoosh.RemoveAt(0); Color32 c = h.Charged ? Gold : h.blade.color; for (int i = 1; i < swoosh.Count; i++) { float a = 0.75f * i / swoosh.Count; int k = flat.Count; flat.Quad(swoosh[i - 1].a, swoosh[i - 1].b, swoosh[i].b, swoosh[i].a, Vector3.up, Art.A(c, a)); flat.c[k] = flat.c[k + 3] = Art.A(c, 0); Vector3 e = (swoosh[i].b - swoosh[i].a) * 0.05f, d = (swoosh[i - 1].b - swoosh[i - 1].a) * 0.05f; flat.Quad(swoosh[i - 1].b - d, swoosh[i - 1].b, swoosh[i].b, swoosh[i].b - e, Vector3.up, Art.A(White, a)); } }
+        /// <summary>Real sword shapes: a ground edge on both sides, a wrapped grip, a guard and a pommel.</summary>
         public static Mesh BladeMesh(Blade b)
         {
-            var g = new Geo(); float L = b.len * 1.25f * b.reach; bool glow = b.id == "zapsaber" || b.id == "flamebrand"; Color32 c = glow ? Art.Glow(b.color, 0.9f, true) : Art.Inked(b.color), k = Art.Inked(b.guard); g.Tube(Vector3.back * 0.09f, Vector3.forward * 0.07f, 0.017f, 0.019f, 6, k);
-            if (b.head) { g.Tube(Vector3.forward * 0.05f, Vector3.forward * L, 0.018f, 0.018f, 6, k); g.Box(Vector3.forward * L, new Vector3(0.15f, 0.36f, 0.17f), c); } else { g.Box(Vector3.forward * 0.08f, new Vector3(0.03f, 0.15f + b.width, 0.025f), k); g.Box(Vector3.forward * (0.09f + L * 0.45f), new Vector3(0.014f, b.width, L * 0.9f), c); g.Tube(Vector3.forward * (0.08f + L * 0.9f), Vector3.forward * (L + 0.08f), b.width * 0.45f, 0, 4, c, false); } return g.Bake("blade");
+            var g = new Geo(); float L = b.len * 1.25f * b.reach, W = b.width; bool glow = b.id == "zapsaber" || b.id == "flamebrand", big = b.id == "greatsword"; Color32 c = Art.Inked(b.color), k = Art.Inked(b.guard), wrap = Art.Inked(new Color32(52, 40, 62, 255)), steel = Art.Inked(new Color32(238, 244, 252, 255)); float grip = big ? 0.15f : 0.1f;
+            g.Tube(Vector3.back * grip, Vector3.forward * 0.06f, 0.016f, 0.018f, 8, wrap); for (int i = 0; i < 4; i++) { float z = -grip + 0.02f + i * (grip + 0.03f) / 4; g.Tube(Vector3.forward * z, Vector3.forward * (z + 0.012f), 0.021f, 0.021f, 8, k); } g.Ball(Vector3.back * (grip + 0.012f), Vector3.one * 0.026f, Quaternion.identity, k);
+            if (b.head)
+            {
+                g.Tube(Vector3.forward * 0.05f, Vector3.forward * L, 0.018f, 0.018f, 8, wrap); Vector3 m = Vector3.forward * L; g.Box(m, new Vector3(0.13f, 0.24f, 0.15f), c); foreach (float s in new[] { -1f, 1f }) { g.Tube(m + Vector3.up * (s * 0.11f), m + Vector3.up * (s * 0.17f), 0.07f, 0.1f, 8, k); g.Tube(m + Vector3.up * (s * 0.17f), m + Vector3.up * (s * 0.21f), 0.1f, 0.092f, 8, steel); } g.Box(m, new Vector3(0.14f, 0.05f, 0.16f), Art.Glow(new Color32(255, 170, 60, 255), 0.8f)); return g.Bake("blade");
+            }
+            if (b.id == "katana") g.Tube(Vector3.forward * 0.06f, Vector3.forward * 0.075f, 0.05f, 0.05f, 12, k); else { g.Box(Vector3.forward * 0.075f, new Vector3(0.032f, 0.13f + W, 0.026f), k); foreach (float s in new[] { -1f, 1f }) g.Ball(new Vector3(0, s * (0.065f + W * 0.5f), 0.08f), Vector3.one * 0.022f, Quaternion.identity, k); }
+            if (b.id == "zapsaber") { g.Tube(Vector3.forward * 0.09f, Vector3.forward * L, 0.013f, 0.011f, 8, Art.Glow(White, 1)); g.Tube(Vector3.forward * 0.09f, Vector3.forward * (L + 0.05f), 0.024f, 0.012f, 8, Art.Glow(b.color, 0.9f, true)); foreach (float z in new[] { 0.12f, 0.2f }) g.Torus(Vector3.forward * z, Vector3.forward, 0.032f, 0.007f, 12, 5, k); return g.Bake("blade"); }
+            const int N = 9; float T = Mathf.Max(0.008f, W * 0.14f), bend = b.id == "katana" ? 0.09f : 0; Color32 edge = glow ? Art.Glow(new Color32(255, 226, 120, 255), 0.95f, true) : steel; if (glow) c = Art.Glow(b.color, 0.75f, true);
+            Vector3 At(float t, float y, float x) => new Vector3(x, y + bend * t * t, 0.085f + (L - 0.085f) * t); float Wid(float t) => t >= 1 ? 0 : W * 0.5f * (b.id == "katana" ? t > 0.86f ? (1 - t) / 0.14f : 1 : b.id == "flamebrand" ? (1 + 0.28f * Mathf.Sin(t * 19)) * Mathf.Min(1, (1 - t) * 5) : Mathf.Lerp(1, 0.72f, t) * Mathf.Min(1, (1 - t) * 7));
+            for (int i = 0; i < N * 2; i++)
+            {
+                float t0 = i / (float)(N * 2), t1 = (i + 1) / (float)(N * 2), w0 = Wid(t0), w1 = Wid(t1), x0 = T * Mathf.Min(1, w0 / (W * 0.25f)), x1 = T * Mathf.Min(1, w1 / (W * 0.25f)); foreach (float s in new[] { -1f, 1f }) foreach (float u in new[] { -1f, 1f })
+                {   // spine -> bevel -> cutting edge
+                    void Face(float ya, float yb, float fa, float fb, Color32 q) { Vector3 A = At(t0, u * w0 * ya, s * x0 * fa), B = At(t0, u * w0 * yb, s * x0 * fb), C = At(t1, u * w1 * yb, s * x1 * fb), D = At(t1, u * w1 * ya, s * x1 * fa); Vector3 n = new Vector3(s, u * (fa - fb) * T / Mathf.Max(0.002f, W * 0.5f * (yb - ya)), 0).normalized; if (s * u > 0) g.Quad(A, B, C, D, n, q); else g.Quad(D, C, B, A, n, q); }
+                    Face(0, 0.55f, 1, 0.8f, c); Face(0.55f, 1, 0.8f, 0, edge);
+                }
+            }
+            if (big) g.Box(new Vector3(0, 0, 0.085f + L * 0.3f), new Vector3(T * 2.3f, W * 0.16f, L * 0.55f), k); return g.Bake("blade");
         }
 
         void Shots()
@@ -88,17 +131,18 @@ namespace Ricochet
             }
         }
 
+        readonly Dictionary<Blade, Mesh> swordMesh = new Dictionary<Blade, Mesh>(); Mesh Sword(Blade b) { if (!swordMesh.TryGetValue(b, out var x)) swordMesh[b] = x = BladeMesh(b); return x; }
         void Loot(float now)
         {
             if (loot.Count != m.pickups.Count || m.pickups.Exists(k => !loot.ContainsKey(k)))
             {
                 gone2.Clear(); foreach (var kv in loot) if (!m.pickups.Contains(kv.Key)) gone2.Add(kv.Key); foreach (var k in gone2) { Art.Kill(loot[k].g); loot.Remove(k); }
-                foreach (var k in m.pickups) if (!loot.ContainsKey(k)) loot[k] = (Art.Prop("pickup", root, k.cupcake ? cake : k.medkit ? kit : FighterView.GunMesh(k.gun)), k.cupcake);
+                foreach (var k in m.pickups) if (!loot.ContainsKey(k)) loot[k] = (Art.Prop("pickup", root, k.cupcake ? cake : k.medkit ? kit : k.blade != null ? Sword(k.blade) : FighterView.GunMesh(k.gun)), k.cupcake);
             }
             foreach (var kv in loot)
             {
-                var k = kv.Key; var t = kv.Value.g.transform; bool on = now >= k.readyAt && (k.pos - eye).sqrMagnitude < 14400; if (kv.Value.g.activeSelf != on) kv.Value.g.SetActive(on); if (!on) continue; t.position = k.pos + Vector3.up * (0.25f + Mathf.Sin(now * 2 + k.pos.x) * 0.12f); t.rotation = Quaternion.Euler(0, now * 80, 0); t.localScale = Vector3.one * (k.gun != null && !k.medkit && !k.cupcake ? 2.4f : 1.3f);
-                Color32 c = k.medkit ? Green : k.cupcake ? new Color32(255, 122, 168, 255) : k.gun.color; Vector3 f = k.pos + Vector3.down * 0.55f; if (k.gun != null) FighterView.TintGun(kv.Value.g, k.gun); Beam(f, 2.2f, 0.42f, c, 0.28f);
+                var k = kv.Key; var t = kv.Value.g.transform; bool on = now >= k.readyAt && (k.blade == null || !m.swords.Contains(k.blade)) && (k.pos - eye).sqrMagnitude < 14400; if (kv.Value.g.activeSelf != on) kv.Value.g.SetActive(on); if (!on) continue; t.position = k.pos + Vector3.up * (0.25f + Mathf.Sin(now * 2 + k.pos.x) * 0.12f); t.rotation = k.blade != null ? Quaternion.Euler(0, now * 80, 0) * Quaternion.Euler(-68, 0, 0) : Quaternion.Euler(0, now * 80, 0); if (k.blade != null) t.position += t.rotation * Vector3.back * 0.4f; t.localScale = Vector3.one * (k.gun != null && !k.medkit && !k.cupcake ? 2.4f : 1.3f);
+                Color32 c = k.medkit ? Green : k.cupcake ? new Color32(255, 122, 168, 255) : k.blade != null ? k.blade.color : k.gun.color; Vector3 f = k.pos + Vector3.down * 0.55f; if (k.gun != null) FighterView.TintGun(kv.Value.g, k.gun); Beam(f, 2.2f, 0.42f, c, 0.28f);
             }
         }
         readonly List<Pickup> gone2 = new List<Pickup>();
@@ -113,7 +157,7 @@ namespace Ricochet
             foreach (var r in alive) { if (where.ContainsKey(r)) continue; Page p = pages.Find(x => x.rings.Count < 48); if (p == null) { p = new Page { mesh = new Mesh() }; p.mesh.MarkDynamic(); p.go = Art.Node("rings", root); Art.Show(p.go, p.mesh, Art.Spin); pages.Add(p); } p.rings.Add(r); p.dirty = true; where[r] = p; }
             foreach (var p in pages) if (p.dirty) { p.dirty = false; ringGeo.Clear(); foreach (var r in p.rings) RingAt(r); ringGeo.Push(p.mesh); }
         }
-        void RingAt(Ring r) { ringGeo.spin = new Vector4(r.pos.x, r.pos.y, r.pos.z, r.loose ? 9 : 3); ringGeo.Torus(r.pos, Vector3.forward, 0.27f, 0.055f, 10, 4, Art.Glow(Gold, 0.45f)); }
+        void RingAt(Ring r) { ringGeo.spin = new Vector4(r.pos.x, r.pos.y, r.pos.z, r.loose ? 9 : 3); ringGeo.Torus(r.pos, Vector3.forward, 0.27f, 0.058f, 14, 6, Art.Glow(Gold, 0.22f)); }
 
         // ---------------------------------------------------------------- ropes, portals, builds, storm, markers
         void Extras(float now)
@@ -136,7 +180,7 @@ namespace Ricochet
 
         void Bits(float dt)
         {
-            for (int i = bits.Count - 1; i >= 0; i--) { var b = bits[i]; b.life -= dt; if (b.life <= 0) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; } b.v += Vector3.down * (14 * dt); b.p += b.v * dt; bits[i] = b; float s = b.size * (b.life / b.max); flat.Quad(b.p, (right + up) * (s * 0.7f), (up - right) * (s * 0.7f), b.c); }
+            for (int i = bits.Count - 1; i >= 0; i--) { var b = bits[i]; b.life -= dt; if (b.life <= 0) { bits[i] = bits[bits.Count - 1]; bits.RemoveAt(bits.Count - 1); continue; } b.v += Vector3.down * (14 * dt); b.p += b.v * dt; bits[i] = b; float s = b.size * (b.life / b.max); float sp = b.v.magnitude, long2 = Mathf.Clamp(sp * 0.16f, 1, 3.2f), a = Mathf.Clamp01(b.life / b.max * 2); Vector3 d = sp > 0.5f ? b.v / sp : up, side = Vector3.Cross(d, (b.p - eye).normalized).normalized; if (side == Vector3.zero) side = right; flat.Blot(b.p, d * (s * 1.5f * long2), side * (s * 1.5f), b.c, 7, a); flat.Blot(b.p, d * (s * 0.7f * long2), side * (s * 0.6f), White, 6, a); }
         }
         void Words(float now)
         {

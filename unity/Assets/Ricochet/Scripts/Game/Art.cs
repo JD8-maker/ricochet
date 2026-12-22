@@ -7,7 +7,7 @@ namespace Ricochet
 {
     public static class Art
     {
-        public static Material Toon, Ink, Spin, Flat, FlatTop, Words, WordsTop, Sky, Vignette; public static Font Font;
+        public static Material Toon, World, Ink, Spin, Flat, FlatTop, Words, WordsTop, Sky, Vignette; public static Font Font;
         static readonly int SunDir = Shader.PropertyToID("_RcSunDir"), SkyCol = Shader.PropertyToID("_RcSky"), Ground = Shader.PropertyToID("_RcGround"), FogCol = Shader.PropertyToID("_RcFogCol"), FogId = Shader.PropertyToID("_RcFog"), MainTex = Shader.PropertyToID("_MainTex");
         static Vector4 fog;
 
@@ -15,6 +15,7 @@ namespace Ricochet
         public static void Init()
         {
             if (Toon != null) return; Toon = Mat("Toon"); Ink = Mat("Ink"); Spin = Mat("Spin"); Flat = Mat("Flat"); Words = Mat("Words"); Sky = Mat("Sky"); Vignette = Mat("Vignette");
+            World = new Material(Toon) { name = "RcWorld" }; World.SetFloat("_Gloss", 0.12f); World.SetFloat("_Detail", 1);   // the ground and buildings: matte, with wear and panel seams
             FlatTop = new Material(Flat) { renderQueue = 4000 }; FlatTop.SetFloat("_ZTest", (float)CompareFunction.Always); WordsTop = new Material(Words) { renderQueue = 4010 }; WordsTop.SetFloat("_ZTest", (float)CompareFunction.Always);
             Font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); BindFont(Font); Font.textureRebuilt += BindFont;   // the letter atlas is replaced when it grows
         }
@@ -37,6 +38,7 @@ namespace Ricochet
             var f = g.AddComponent<MeshFilter>(); f.sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterials = mats; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off; r.reflectionProbeUsage = ReflectionProbeUsage.Off; return r;
         }
         public static GameObject Prop(string n, Transform parent, Mesh m, bool ink = true) { var g = Node(n, parent); if (ink) Show(g, m, Toon, Ink); else Show(g, m, Toon); return g; }
+        public static GameObject Land(string n, Transform parent, Mesh m, bool ink) { var g = Node(n, parent); if (ink) Show(g, m, World, Ink); else Show(g, m, World); return g; }
         public static bool HasInk(in MeshData d) { foreach (var c in d.col) if (c.a >= 128) return true; return false; }
         public static Mesh Build(in MeshData d, string name = "rc")
         {
@@ -89,6 +91,11 @@ namespace Ricochet
             Face(m + x, z, y, x, col); Face(m - x, -z, y, -x, col); Face(m + y, x, z, y, col); Face(m - y, x, -z, -y, col); Face(m + z, -x, y, z, col); Face(m - z, x, y, -z, col); return this;
         }
         void Face(Vector3 m, Vector3 r, Vector3 u, Vector3 nn, Color32 col) => Quad(m - r - u, m - r + u, m + r + u, m + r - u, nn.normalized, col);
+        /// <summary>Soft round blot that fades to nothing at the edge: shadows, sparks, glows.</summary>
+        public Geo Blot(Vector3 mid, Vector3 x, Vector3 y, Color32 col, int seg = 10, float alpha = 1)
+        {
+            int k = v.Count; Vector3 nn = Vector3.up; P(mid, nn, new Color32(col.r, col.g, col.b, (byte)(col.a * alpha))); var o = new Color32(col.r, col.g, col.b, 0); for (int q = 0; q <= seg; q++) { float g = q * Mathf.PI * 2 / seg; P(mid + x * Mathf.Cos(g) + y * Mathf.Sin(g), nn, o); } for (int q = 1; q <= seg; q++) { i.Add(k); i.Add(k + q); i.Add(k + q + 1); } return this;
+        }
         /// <summary>Cylinder or cone between two points.</summary>
         public Geo Tube(Vector3 a, Vector3 b, float ra, float rb, int seg, Color32 col, bool caps = true)
         {
@@ -104,7 +111,7 @@ namespace Ricochet
             for (int a = 0; a <= seg; a++) { float g = a * Mathf.PI * 2 / seg; Vector3 o = s * Mathf.Cos(g) + t * Mathf.Sin(g); for (int b = 0; b <= side; b++) { float h = b * Mathf.PI * 2 / side; Vector3 nn = o * Mathf.Cos(h) + axis * Mathf.Sin(h); P(m + o * R + nn * r, nn, col); } }
             for (int a = 0; a < seg; a++) for (int b = 0; b < side; b++) { int j = k + a * (side + 1) + b, u = j + side + 1; i.Add(j); i.Add(j + 1); i.Add(u); i.Add(u); i.Add(j + 1); i.Add(u + 1); } return this;
         }
-        static void MakeUnit() { const int A = 8, B = 5; var l = new List<Vector3>(); var x = new List<int>(); for (int b = 0; b <= B; b++) for (int a = 0; a <= A; a++) { float t = b * Mathf.PI / B, p = a * Mathf.PI * 2 / A; l.Add(new Vector3(Mathf.Sin(t) * Mathf.Cos(p), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Sin(p))); } for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) { int j = b * (A + 1) + a, u = j + A + 1; x.Add(j); x.Add(j + 1); x.Add(u); x.Add(u); x.Add(j + 1); x.Add(u + 1); } unit = l.ToArray(); unitIdx = x.ToArray(); }
+        static void MakeUnit() { const int A = 12, B = 8; var l = new List<Vector3>(); var x = new List<int>(); for (int b = 0; b <= B; b++) for (int a = 0; a <= A; a++) { float t = b * Mathf.PI / B, p = a * Mathf.PI * 2 / A; l.Add(new Vector3(Mathf.Sin(t) * Mathf.Cos(p), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Sin(p))); } for (int b = 0; b < B; b++) for (int a = 0; a < A; a++) { int j = b * (A + 1) + a, u = j + A + 1; x.Add(j); x.Add(j + 1); x.Add(u); x.Add(u); x.Add(j + 1); x.Add(u + 1); } unit = l.ToArray(); unitIdx = x.ToArray(); }
         public Geo Ball(Vector3 m, Vector3 r, Quaternion q, Color32 col)
         {
             if (unit == null) MakeUnit(); int k = v.Count; foreach (var u in unit) P(m + q * Vector3.Scale(u, r), q * u, col); foreach (int j in unitIdx) i.Add(k + j); return this;
