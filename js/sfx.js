@@ -69,6 +69,11 @@ const recipes = {
   block: (v) => { tone('square', 900, 650, 0.1, 0.12 * v); noise(0.06, 0.2 * v, 5000); },
   ringout: (v) => { tone('square', 900, 110, 0.7, 0.15 * v); tone('square', 450, 60, 0.7, 0.08 * v); },
   overdrive: (v) => [523, 659, 784, 1047].forEach((f, i) => tone('square', f, f, 0.12, 0.1 * v, i * 0.08)),
+  draw: (v) => { noise(0.09, 0.3 * v, 3200, 1.2); tone('square', 420, 980, 0.07, 0.08 * v, 0.03); },
+  stow: (v) => { noise(0.08, 0.25 * v, 1600, 1); tone('square', 700, 300, 0.07, 0.08 * v, 0.03); },
+  hum: (v) => { tone('sawtooth', 92, 150, 0.3, 0.14 * v); tone('triangle', 186, 310, 0.26, 0.12 * v); },
+  ignite: (v) => { noise(0.25, 0.3 * v, 4200, 1); tone('sawtooth', 60, 120, 0.5, 0.18 * v); },
+  rifle: (v) => { noise(0.07, 0.5 * v, 2400, 0.8); tone('square', 420, 90, 0.06, 0.14 * v); },
   grab: (v) => tone('triangle', 300, 200, 0.08, 0.15 * v),
   // the OOMPH: sub drop + chest-thump + crunchy air
   oomph: (v) => { tone('sine', 110, 28, 0.7, 0.9 * v); tone('triangle', 220, 50, 0.35, 0.35 * v); noise(0.45, 0.55 * v, 700, 0.5); noise(0.12, 0.35 * v, 4000, 2); },
@@ -93,7 +98,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }

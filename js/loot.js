@@ -1,14 +1,15 @@
 // LOOT BOXES. They turn up around the map and drop out of people you K.O. Touch one, punch one or shoot one and 2 to 4 things
 // come flying out. Pure luck, always free: nothing here is ever sold, and the odds are printed on the site.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import * as P from './physics.js?v=12250417';
-import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12250417';
-import { fighters, hitHooks, stun } from './combat.js?v=12250417';
-import { makeBody, ENV } from './world.js?v=12250417';
-import { active } from './projectiles.js?v=12250417';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12250417';
-import { impact } from './fx.js?v=12250417';
-import { play } from './sfx.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import * as P from './physics.js?v=12250900';
+import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12250900';
+import { fighters, hitHooks, stun } from './combat.js?v=12250900';
+import { makeBody, ENV } from './world.js?v=12250900';
+import { active } from './projectiles.js?v=12250900';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12250900';
+import { SHIELD_FINDS } from './shields.js?v=12250900';
+import { impact } from './fx.js?v=12250900';
+import { play } from './sfx.js?v=12250900';
 
 export const TIERS = [
   { name: 'COMMON', color: 0x7fd8ff }, { name: 'RARE', color: 0x5bff7a }, { name: 'EPIC', color: 0xb45bff }, { name: 'LEGENDARY', color: 0xffc524 },
@@ -32,6 +33,7 @@ export const ITEMS = [
   { id: 'lint', t: 0, name: 'POCKET LINT (+1 HP)', go: (g) => heal(g.player, 1) },
   { id: 'gun', t: 1, name: 'A GUN', ok: (g) => guns(g).length > 0, go: (g, at, now) => { const id = pick(guns(g)); if (!id) return; g.weapons.grant(id, now); return g.weaponTable[id].name; } },
   { id: 'blade', t: 1, name: 'A SWORD', ok: (g) => blades(g).length > 0, go: (g) => { const id = pick(blades(g)); if (!id) return; g.swords.grant(id); return BLADES[id].name; } },
+  { id: 'shield', t: 1, name: 'A SHIELD', ok: (g) => SHIELD_FINDS.some((id) => !g.shields.owned.has(id)), go: (g) => g.shields.grant(pick(SHIELD_FINDS.filter((id) => !g.shields.owned.has(id)))) },
   { id: 'meal', t: 1, name: 'WHOLE PIZZA +50 HP', go: (g) => heal(g.player, 50) },
   { id: 'bomb', t: 1, name: 'OH NO, A BOMB', go: (g, at) => g.loot.boom(at) },
   { id: 'double', t: 2, name: 'DOUBLE DAMAGE 12s', go: (g, at, now) => { g.player.lootMul = 2; g.loot.mulT = now + 12; } },

@@ -1,8 +1,8 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12250417';
-import { dressSword } from './bladeart.js?v=12250417';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12250900';
+import { dressSword } from './bladeart.js?v=12250900';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250900';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -104,6 +104,7 @@ export class Body {
         sword.userData.B = B; dressSword(sword, B);
       }
       sword.position.copy(i ? R : L);
+      if (B && B.glow === 2) sword.scale.y = Math.max(0.12, Math.min(1, (g.now - g.swords.drawT) / 0.2)); else sword.scale.y = 1;
       if (sword.visible) sword.quaternion.setFromUnitVectors(UP, hand.forward(tmp).normalize());
     }
     const od = g.overdrive.active;

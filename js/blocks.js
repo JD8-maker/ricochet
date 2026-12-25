@@ -4,14 +4,14 @@
 // anything no longer connected to the base breaks loose and FALLS (it hurts to be under it). Blow out a level's
 // walls and everything above it comes down.
 // Drawing: one InstancedMesh per tower (cheap on Quest); a dead block is just scaled to zero.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import * as P from './physics.js?v=12250417';
-import { toon } from './gfx.js?v=12250417';
-import { GRAVITY, ENV, makeBody } from './world.js?v=12250417';
-import { hooks } from './projectiles.js?v=12250417';
-import { fighters } from './combat.js?v=12250417';
-import { impact } from './fx.js?v=12250417';
-import { play } from './sfx.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import * as P from './physics.js?v=12250900';
+import { toon } from './gfx.js?v=12250900';
+import { GRAVITY, ENV, makeBody } from './world.js?v=12250900';
+import { hooks } from './projectiles.js?v=12250900';
+import { fighters } from './combat.js?v=12250900';
+import { impact } from './fx.js?v=12250900';
+import { play } from './sfx.js?v=12250900';
 
 export const TEAM_COLORS = [0xff3b3b, 0x3b7bff, 0x3bdc5a, 0xffd23a, 0xa45cff, 0xff8a1a, 0x2ee6e6, 0xff5fc8];
 export const TEAM_NAMES = ['RED', 'BLUE', 'GREEN', 'YELLOW', 'PURPLE', 'ORANGE', 'CYAN', 'PINK'];

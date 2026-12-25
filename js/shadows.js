@@ -1,9 +1,9 @@
 // Soft blob shadows under fighters, props and pickups. One draw call. The floor under each thing is remembered for a
 // moment, so this costs a few floor checks a frame instead of fifty.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import * as P from './physics.js?v=12250417';
-import { bodies } from './world.js?v=12250417';
-import { fighters } from './combat.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import * as P from './physics.js?v=12250900';
+import { bodies } from './world.js?v=12250900';
+import { fighters } from './combat.js?v=12250900';
 
 const N = 96, FAR = 55, UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _eye = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _col = new THREE.Color();

@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import * as P from './physics.js?v=12250417';
-import { GEO, mesh, setColor } from './gfx.js?v=12250417';
-import { homingTargets, bodies } from './world.js?v=12250417';
-import { fighters } from './combat.js?v=12250417';
-import { impact } from './fx.js?v=12250417';
-import { play } from './sfx.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import * as P from './physics.js?v=12250900';
+import { GEO, mesh, setColor } from './gfx.js?v=12250900';
+import { homingTargets, bodies } from './world.js?v=12250900';
+import { fighters } from './combat.js?v=12250900';
+import { impact } from './fx.js?v=12250900';
+import { play } from './sfx.js?v=12250900';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -52,6 +52,25 @@ export const SWARM = {
   name: 'Swarm Missile', speed: 26, gravity: 0, radius: 0.1, lifetime: 2.6, maxBounces: 0, restitution: 0, mass: 'medium',
   damage: 4, base: 4, growth: 5, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
   cooldown: 0.3, catchBonus: 0.1, maxHold: 4, color: 0xff6bd5, trail: 0.22, explode: 1.6,
+};
+
+// AR-10PIN: straight, fast, honest bullets.
+export const RIFLE = {
+  name: 'Rifle Round', speed: 95, gravity: 0, radius: 0.05, lifetime: 1.1, maxBounces: 2, restitution: 0.95, mass: 'light',
+  damage: 2.7, base: 1.6, growth: 2, knockbackScale: 0, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: false,
+  cooldown: 0.1, catchBonus: 0, maxHold: 4, color: 0xffd86b, trail: 0.12,
+};
+// BAZOOKA: slow, fat, drops a little, removes a room.
+export const SHELL = {
+  name: 'Bazooka Shell', speed: 23, gravity: 5, radius: 0.27, lifetime: 5, maxBounces: 0, restitution: 0, mass: 'heavy', nose: true, shape: 'rocket',
+  damage: 18, base: 14, growth: 14, canCatch: true, canReflect: true, canCharge: false, canRide: false, homable: true,
+  cooldown: 0.3, catchBonus: 0.3, maxHold: 4, color: 0x8fae3f, trail: 0.4, explode: 7, selfKick: 25,
+};
+// RODEO: a rocket with you sat on it. Steer it, then jump off before it finds something.
+export const RODEO = {
+  name: 'Rodeo Rocket', speed: 30, gravity: 0, radius: 0.36, lifetime: 3, maxBounces: 0, restitution: 0, mass: 'heavy', fly: true, nose: true, shape: 'rocket', rodeo: true,
+  damage: 16, base: 13, growth: 12, canCatch: true, canReflect: true, canCharge: false, canRide: true, homable: false,
+  cooldown: 0.2, catchBonus: 0.12, maxHold: 4, rideSpeed: 29, rideMax: 7, steer: 3.2, color: 0xee1068, trail: 0.5, explode: 6, selfKick: 17,
 };
 
 // Rockets: splash knockback on everyone in range, INCLUDING the shooter (rocket jump), who takes no damage.
@@ -173,10 +192,11 @@ export const SHAPES = {   // projectiles that aren't just a ball. All about 1 un
   bottle: lathe([[0, -0.75], [0.4, -0.75], [0.42, -0.1], [0.36, 0.1], [0.14, 0.4], [0.13, 0.85], [0.19, 0.87], [0.19, 0.98], [0, 1]], 12),
   ball: new THREE.SphereGeometry(0.5, 22, 16), disco: new THREE.IcosahedronGeometry(0.5, 2),
   hive: lathe([[0, -0.55], [0.26, -0.5], [0.3, -0.34], [0.44, -0.3], [0.46, -0.06], [0.52, 0], [0.48, 0.22], [0.36, 0.26], [0.32, 0.42], [0.12, 0.5], [0, 0.55]], 14),
+  rocket: lathe([[0, -0.9], [0.22, -0.9], [0.3, -0.7], [0.5, -0.95], [0.5, -0.6], [0.32, -0.4], [0.36, 0], [0.34, 0.4], [0.2, 0.75], [0, 0.95]], 12),
   pin: lathe([[0, -0.5], [0.09, -0.5], [0.15, -0.3], [0.155, -0.16], [0.12, 0.06], [0.065, 0.2], [0.062, 0.27], [0.085, 0.37], [0.075, 0.45], [0.04, 0.49], [0, 0.5]], 16),
 };
 // world hooks (destructible blocks listen here): explode(center, radius, projectile), hitBlock(block, damage, projectile)
-export const hooks = { explode: [], hitBlock: null, hitFighter: null, bounce: null, burst: null, noise: null, plow: null };
+export const hooks = { explode: [], hitBlock: null, hitFighter: null, bounce: null, burst: null, noise: null, plow: null, shield: null };
 
 /** Explode Early keeps native blast sizes; other rounds scale by heft, damage, charge, and ricochets. */
 export function earlyDetonationRadius(p) {
@@ -217,6 +237,7 @@ const pool = [];
 let scene;
 
 const TRAIL_N = 10;
+const _noseUp = new THREE.Vector3(0, 1, 0);
 class Projectile {
   constructor() {
     this.pos = new THREE.Vector3(); this.prev = new THREE.Vector3(); this.vel = new THREE.Vector3();
@@ -287,7 +308,7 @@ class Projectile {
     if (this.state !== 'flying') return;
     this.age += dt; this.air += dt;
     const ridden = this.ridden;
-    if (ridden) this.rideTime += dt;
+    if (ridden) { this.rideTime += dt; if (this.cfg.rodeo) this.age = 0; }
     if ((!ridden && this.age > this.cfg.lifetime) || this.rideTime > (this.cfg.rideMax || 99)) { this.pop(); return; }
     if (this.pos.lengthSq() > 400 * 400) { this.despawn(); return; }
     if (this.vortex) { this.tickVortex(dt, now); return; }
@@ -320,6 +341,7 @@ class Projectile {
     }
     if (this.state !== 'flying') return;
     this.mesh.position.copy(this.pos);
+    if (this.cfg.nose && this.vel.lengthSq() > 1) this.mesh.quaternion.setFromUnitVectors(_noseUp, _v.copy(this.vel).normalize());
     if (this.cfg.tumble) { const v = Math.hypot(this.vel.x, this.vel.z); this.mesh.rotation.set(this.mesh.rotation.x - this.cfg.tumble * dt * Math.min(2, v / 14 + 0.2), Math.atan2(-this.vel.x, -this.vel.z), 0, 'YXZ'); }
     if (this.deck) this.syncDeck();
     if (this.cfg.fly && ridden && !this.seek && this.rider.surfing && this.rider.board === this) {   // glue the rider on while it climbs and dives
@@ -336,6 +358,7 @@ class Projectile {
   }
 
   checkFighters() {
+    if (hooks.shield && hooks.shield(this)) return true;
     for (const f of fighters) {
       if (f.team === this.team) continue; // never hits its own team (shooter, rider)
       if (P.capsulePointDist(f.feet(), f.radius, f.height, this.pos) < this.radius) {
@@ -362,6 +385,7 @@ class Projectile {
     if (!hit) return;
     if (this.cfg.vortex) { this.startVortex(); return; }
     if (this.cfg.burst) { hooks.burst(this, null); this.despawn(); return; }
+    if (this.cfg.rodeo && this.ridden && hit.n.y > 0.6) { this.pos.addScaledVector(hit.n, hit.depth + 0.01); if (this.vel.y < 2) this.vel.y = 2; return; }   // skims the floor, only walls and people set it off
     if (this.cfg.explode && !this.cfg.fuse) { explode(this); this.despawn(); return; }
     const col = hit.col, n = _n.copy(hit.n);
     if (col.tags.block && hooks.hitBlock && !this.cfg.fuse) hooks.hitBlock(col.tags.block, this.cfg.damage * (this.damageMul || 1), this);

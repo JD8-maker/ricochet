@@ -2,7 +2,7 @@
 // scheduler queues 16th notes a little ahead of time; drums, bass, pads, arpeggios and a wandering lead melody are
 // layered by INTENSITY (0..1): calm in the menu, full band in a match, everything (lead + extra hats) during
 // Overdrive / a close brawl / a running clock.
-import { audioCtx, audioOut } from './sfx.js?v=12250417';
+import { audioCtx, audioOut } from './sfx.js?v=12250900';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // chord = semitone offsets from the song root

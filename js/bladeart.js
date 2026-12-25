@@ -1,7 +1,7 @@
 // Real sword shapes, shared by the one in your hand and the ones floating around the map.
 // Built along +Y with the hand at the origin: bevelled blade, cutting edge, guard, wrapped grip, pommel.
-import * as THREE from '../vendor/three.module.min.js?v=12250417';
-import { GEO, toonVC, outlineMat } from './gfx.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250900';
+import { GEO, toonVC, outlineMat } from './gfx.js?v=12250900';
 
 const cache = new Map(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -26,7 +26,7 @@ class Bag {
 
 function shape(B) {
   let r = cache.get(B); if (r) return r;
-  const s = new Bag(), lit = new Bag(), id = B.name, big = id === 'GREATSWORD', katana = id === 'KATANA', flame = id === 'FLAMEBRAND', zap = id === 'ZAP SABER';
+  const s = new Bag(), lit = new Bag(), id = B.name, slab = id === 'LANE BREAKER', big = id === 'GREATSWORD' || slab, katana = id === 'KATANA', flame = id === 'FLAMEBRAND', zap = id === 'ZAP SABER' || id === 'GLOWSTICK';
   const wrap = 0x34283e, steel = 0xeef4fc, grip = big ? 0.22 : 0.15, top = 0.08 + B.len, y0 = 0.09, L = top - y0;
   s.geo(GEO.limb, wrap, 0.036, grip + 0.06, 0.036, 0, 0.06 - (grip + 0.06) / 2, 0);
   for (let i = 0; i < 5; i++) s.geo(GEO.limb, B.guard, 0.042, 0.012, 0.042, 0, 0.04 - i * (grip + 0.02) / 5, 0);
@@ -43,7 +43,7 @@ function shape(B) {
       for (const y of [0.115, 0.15]) s.geo(GEO.limb, B.guard, 0.052, 0.014, 0.052, 0, y, 0);
     } else {
       const N = 18, bag = flame ? lit : s, face = B.color, edge = flame ? 0xffe278 : steel, T = Math.max(0.009, B.w * 0.15), bend = katana ? 0.075 : 0;
-      const wid = (t) => t >= 1 ? 0 : B.w * 0.5 * (katana ? (t > 0.86 ? (1 - t) / 0.14 : 1) : flame ? (1 + 0.28 * Math.sin(t * 19)) * Math.min(1, (1 - t) * 5) : (1 - 0.28 * t) * Math.min(1, (1 - t) * 7));
+      const wid = (t) => t >= 1 ? 0 : B.w * 0.5 * (slab ? (t > 0.84 ? (1 - t) / 0.16 : 1) : katana ? (t > 0.86 ? (1 - t) / 0.14 : 1) : flame ? (1 + 0.28 * Math.sin(t * 19)) * Math.min(1, (1 - t) * 5) : (1 - 0.28 * t) * Math.min(1, (1 - t) * 7));
       const at = (t, u, z) => new THREE.Vector3(u + bend * t * t, y0 + L * t, z);
       for (let i = 0; i < N; i++) {
         const t0 = i / N, t1 = (i + 1) / N, w0 = wid(t0), w1 = wid(t1), z0 = T * Math.min(1, w0 / (B.w * 0.25)), z1 = T * Math.min(1, w1 / (B.w * 0.25));
@@ -52,7 +52,8 @@ function shape(B) {
           bag.quad(at(t0, u * w0 * a, z * z0 * fa), at(t0, u * w0 * b, z * z0 * fb), at(t1, u * w1 * b, z * z1 * fb), at(t1, u * w1 * a, z * z1 * fa), n, col);
         }
       }
-      if (big) s.geo(GEO.box, B.guard, B.w * 0.18, L * 0.55, T * 2.3, 0, y0 + L * 0.3, 0);
+      if (slab) { for (const [u, y] of [[-0.035, 0.3], [0.035, 0.3], [0, 0.22]]) s.geo(GEO.limb, 0x120a26, 0.045, T * 2.3, 0.045, u, y0 + y, 0, Math.PI / 2); for (const t of [0.72, 0.78]) s.geo(GEO.box, 0xee1068, B.w * 0.98, 0.03, T * 1.7, 0, y0 + L * t, 0); }   // finger holes and a pin's stripes
+      else if (big) s.geo(GEO.box, B.guard, B.w * 0.18, L * 0.55, T * 2.3, 0, y0 + L * 0.3, 0);
     }
   }
   r = { solid: s.build(), lit: lit.p.length ? lit.build() : null }; cache.set(B, r); return r;
