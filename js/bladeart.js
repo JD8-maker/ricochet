@@ -1,7 +1,7 @@
 // Real sword shapes, shared by the one in your hand and the ones floating around the map.
 // Built along +Y with the hand at the origin: bevelled blade, cutting edge, guard, wrapped grip, pommel.
-import * as THREE from '../vendor/three.module.min.js?v=12252307';
-import { GEO, toonVC, outlineMat } from './gfx.js?v=12252307';
+import * as THREE from '../vendor/three.module.min.js?v=12252308';
+import { GEO, toonVC, outlineMat } from './gfx.js?v=12252308';
 
 const cache = new Map(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });

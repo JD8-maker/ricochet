@@ -1,9 +1,9 @@
 // PARTY TRICKS: shield surfing, going huge, paint that does things, taunts, and the bowling scoresheet at the end.
-import * as THREE from '../vendor/three.module.min.js?v=12252307';
-import * as P from './physics.js?v=12252307';
-import { fighters, hitHooks } from './combat.js?v=12252307';
-import { impact } from './fx.js?v=12252307';
-import { play } from './sfx.js?v=12252307';
+import * as THREE from '../vendor/three.module.min.js?v=12252308';
+import * as P from './physics.js?v=12252308';
+import { fighters, hitHooks } from './combat.js?v=12252308';
+import { impact } from './fx.js?v=12252308';
+import { play } from './sfx.js?v=12252308';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), BIG = 1.6, HOT = [0xee1068, 0xffc524, 0x39e6ff, 0x5bff7a];
 const TAUNTS = ['FINGER GUNS!', 'MOONWALK!', 'GUTTER DANCE!', 'KISS THE PINS!'];
@@ -26,7 +26,7 @@ export class Party {
     if (f.health <= 0 && !f.isMimic && this.st.lastF !== f) { this.st.lastF = f; this.st.lastT = g.now; this.st.kos++; this.st.frames.push(f.koBy); }
   }
   /** Which cartoon goes with this K.O. */
-  toon(f, now) { const k = f && now - (f.koT ?? -9) < 1.5 ? f.koBy : 'fall'; return { blade: 'sliced', gun: 'shot', boom: 'kaboom', fall: 'byebye' }[k] || 'ko'; }
+  toon(f, now) { if (!f) return 'ko'; const k = now - (f.koT ?? -9) < 1.5 ? f.koBy : 'fall'; return { blade: 'sliced', gun: 'shot', boom: 'kaboom', fall: 'byebye' }[k] || 'ko'; }
 
   // ---------------------------------------------------------------- HUGE
   get huge() { return this.game.now < this.hugeT; }
