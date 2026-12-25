@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import * as P from './physics.js?v=12250340';
-import { GEO, mesh, setColor } from './gfx.js?v=12250340';
-import { homingTargets, bodies } from './world.js?v=12250340';
-import { fighters } from './combat.js?v=12250340';
-import { impact } from './fx.js?v=12250340';
-import { play } from './sfx.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import * as P from './physics.js?v=12250353';
+import { GEO, mesh, setColor } from './gfx.js?v=12250353';
+import { homingTargets, bodies } from './world.js?v=12250353';
+import { fighters } from './combat.js?v=12250353';
+import { impact } from './fx.js?v=12250353';
+import { play } from './sfx.js?v=12250353';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -372,11 +372,12 @@ class Projectile {
     }
     if (body && !body.anchor) body.vel.addScaledVector(this.vel, impactMass(this.cfg) / body.mass * 3);
     const tr = col.tags.trampoline;
-    if (tr || this.bounces < (this.owner && this.owner.isPlayer && this.cfg.maxBounces < 3 ? 3 : this.cfg.maxBounces)) {   // your bullets always get three walls
+    if (tr || (col.tags.mirror && this.bounces < 14 && !this.cfg.explode) || this.bounces < (this.owner && this.owner.isPlayer && this.cfg.maxBounces < 3 ? 3 : this.cfg.maxBounces)) {   // your bullets always get three walls
       this.pos.addScaledVector(n, hit.depth + 0.01);
       if (hooks.bounce) hooks.bounce(this, col, n);
       if (this.cfg.plow && !tr && n.y > 0.7) { const vn = this.vel.dot(n); if (vn < 0) this.vel.addScaledVector(n, vn < -5 ? -vn * 1.35 : -vn); if (vn < -5) play('thunk', this.pos, 0.5); return; }   // it rolls, it doesn't skip
       if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.owner && this.owner.isPlayer && !this.cfg.fuse ? Math.max(0.92, this.cfg.restitution) : this.cfg.restitution);
+      if (col.tags.mirror) { this.vel.multiplyScalar(1.12).clampLength(0, 90); this.age = Math.max(0, this.age - 0.35); }   // mirrors: nothing lost, a bit gained
       if (this.cfg.maxSpeed) this.vel.clampLength(0, this.cfg.maxSpeed);
       if (this.cfg.bounceGain) setColor(this.mesh, this.cfg.color, Math.min(1, 0.35 + this.bounces * 0.1));
       this.bounces++;

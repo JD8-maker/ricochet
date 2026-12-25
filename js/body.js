@@ -1,8 +1,8 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12250340';
-import { dressSword } from './bladeart.js?v=12250340';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12250353';
+import { dressSword } from './bladeart.js?v=12250353';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250353';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -83,6 +83,7 @@ export class Body {
 
     neck.copy(hp).addScaledVector(UP, -0.2).addScaledVector(fwd, -0.08);
     pelvis.copy(neck).addScaledVector(UP, -0.55); pelvis.y = Math.max(pelvis.y, pl.pos.y + 0.45);
+    if (pl.crawling) { neck.addScaledVector(fwd, -0.4).addScaledVector(UP, -0.05); pelvis.copy(neck).addScaledVector(fwd, -0.75); pelvis.y = pl.pos.y + 0.35; }   // flat out behind you, not in your face
     const st = this.style || { torso: 'capsule', tScale: [0.34, 0.3, 0.34], armThick: 0.05, legThick: 0.07 };
     if (st.torso === 'capsule') { span(this.torso, pelvis, neck, 0.17); this.torso.scale.set(st.tScale[0], st.tScale[1], st.tScale[2]); }
     else { this.torso.rotation.set(0, this.yaw, 0); this.torso.scale.set(st.tScale[0], st.tScale[1], st.tScale[2]); }

@@ -1,9 +1,9 @@
 // OUTFITS. Play well in a match and your fighter changes clothes on the spot, and keeps the outfit for good.
 // Style points come from K.O.s, ricochets, combos, tricks, dunks and strikes. Looks only: no outfit changes a single stat.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import { impact } from './fx.js?v=12250340';
-import { play } from './sfx.js?v=12250340';
-import { hitHooks } from './combat.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import { impact } from './fx.js?v=12250353';
+import { play } from './sfx.js?v=12250353';
+import { hitHooks } from './combat.js?v=12250353';
 
 // maps = the stages that hand this one out first. hat = what goes on your head (built in characters.js)
 export const OUTFITS = [
@@ -13,11 +13,11 @@ export const OUTFITS = [
   { id: 'snow', name: 'SNOW DAY', maps: ['ice', 'cloudline'], hat: 'beanie', c: { body: 0xbfe6ff, accent: 0x3a6ab8, shoe: 0x6b4a34, glove: 0xee3048, extra: 0xffffff, extra2: 0xee3048 } },
   { id: 'lava', name: 'LAVA LAMP', maps: ['volcano'], hat: 'flame', c: { body: 0xff4a1a, accent: 0x4a1020, shoe: 0xffb31a, glove: 0xffc524, extra: 0xffe14d, extra2: 0x7a1030 } },
   { id: 'astro', name: 'ASTRONAUT', maps: ['space', 'reactor'], hat: 'antenna', c: { body: 0xe8ecf4, accent: 0xff7a1a, shoe: 0xc8ccd8, glove: 0xff7a1a, extra: 0x39e6ff, extra2: 0x3a4a6a } },
-  { id: 'scuba', name: 'DEEP END', maps: ['tidal', 'lagoon', 'rapids'], hat: 'snorkel', c: { body: 0x0f6a8a, accent: 0x18242e, shoe: 0xffe14d, glove: 0xffe14d, extra: 0x5bffd8, extra2: 0xffe14d } },
+  { id: 'scuba', name: 'DEEP END', maps: ['aero', 'tidal', 'lagoon', 'rapids'], hat: 'snorkel', c: { body: 0x0f6a8a, accent: 0x18242e, shoe: 0xffe14d, glove: 0xffe14d, extra: 0x5bffd8, extra2: 0xffe14d } },
   { id: 'garden', name: 'GREEN THUMB', maps: ['glasshouse', 'sky'], hat: 'flower', c: { body: 0x4fae4a, accent: 0x7a5030, shoe: 0x5a3a24, glove: 0xffc8dc, extra: 0xff7ab8, extra2: 0xffe14d } },
-  { id: 'tilt', name: 'TILT', maps: ['pinball', 'rail'], hat: 'antenna', c: { body: 0x2a0a6e, accent: 0x39e6ff, shoe: 0xff3df2, glove: 0x5bff7a, extra: 0xff3df2, extra2: 0xffe14d } },
+  { id: 'tilt', name: 'TILT', maps: ['laser', 'pinball', 'rail'], hat: 'antenna', c: { body: 0x2a0a6e, accent: 0x39e6ff, shoe: 0xff3df2, glove: 0x5bff7a, extra: 0xff3df2, extra2: 0xffe14d } },
   { id: 'worker', name: 'HARD HAT', maps: ['shipyard', 'downtown', 'spires', 'causeway'], hat: 'hardhat', c: { body: 0xffa21a, accent: 0x2a3a5a, shoe: 0x6b4a24, glove: 0xf0e0c0, extra: 0xe8ff3a, extra2: 0xd8dde6 } },
-  { id: 'party', name: 'BIRTHDAY MENACE', maps: ['megamix', 'overpass'], hat: 'party', c: { body: 0xff8ad8, accent: 0x5bffd8, shoe: 0xffe14d, glove: 0xffffff, extra: 0x8a5bff, extra2: 0xff5a5a } },
+  { id: 'party', name: 'BIRTHDAY MENACE', maps: ['couch', 'megamix', 'overpass'], hat: 'party', c: { body: 0xff8ad8, accent: 0x5bffd8, shoe: 0xffe14d, glove: 0xffffff, extra: 0x8a5bff, extra2: 0xff5a5a } },
   { id: 'night', name: 'NIGHT SHIFT', maps: ['city'], hat: 'beanie', c: { body: 0x34408a, accent: 0x5b50ff, shoe: 0x39e6ff, glove: 0x39e6ff, extra: 0x39e6ff, extra2: 0x5b50ff } },
   { id: 'gold', name: 'SOLID GOLD', maps: [], hat: 'crown', c: { body: 0xffc524, accent: 0xd8901a, shoe: 0xfff0b0, glove: 0xffe88a, extra: 0xffffff, extra2: 0xee1068 } },
 ];

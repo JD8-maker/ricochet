@@ -6,21 +6,24 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import * as P from './physics.js?v=12250340';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250340';
-import { applySky } from './sky.js?v=12250340';
-import { tvMaterial } from './screens.js?v=12250340';
-import { carpet } from './uistyle.js?v=12250340';
-import { rackPins, pinSpots } from './lanes.js?v=12250340';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin } from './venues.js?v=12250340';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import * as P from './physics.js?v=12250353';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250353';
+import { applySky } from './sky.js?v=12250353';
+import { tvMaterial } from './screens.js?v=12250353';
+import { carpet } from './uistyle.js?v=12250353';
+import { rackPins, pinSpots } from './lanes.js?v=12250353';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12250353';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250353';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250340';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250353';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
   { id: 'lanes', name: 'COSMIC LANES', blurb: 'giant bowling alley · 30 real pins · black light', sky: 'lanes', spawn: [0, 0.1, 16], dummy: [0, 0.1, -8], fog: [140, 520], killY: -36 },
+  { id: 'couch', name: 'LOST IN THE COUCH', blurb: 'fall between the cushions · there is another couch in there', sky: 'lamplight', spawn: [0, 0.1, 7], dummy: [18, 0.1, 0], fog: [55, 175], killY: -40 },
+  { id: 'laser', name: 'TAG, YOU\'RE TOAST', blurb: 'laser tag maze · mirror walls · hack the beacons', sky: 'blacklight', spawn: [0, 0.1, 33], dummy: [0, 0.1, -33], fog: [50, 190], killY: -36, starter: 'blaster' },
+  { id: 'aero', name: 'BUBBLE BATH BEACH', blurb: 'pool party · swim · waterslides · ride the bubbles', sky: 'aero', spawn: [0, 0.1, 24], dummy: [0, 0.1, -32], fog: [220, 700], killY: -40 },
   { id: 'casino', name: 'HIGH ROLLER HEAVEN', blurb: 'pull the giant slots · ride the roulette wheel · rob the vault', sky: 'vegas', spawn: [0, 0.1, 30], dummy: [0, 0.1, 12], fog: [140, 520], killY: -36 },
   { id: 'airhead', name: 'AIRHEAD ARENA', blurb: 'trampoline park · dunk yourself · foam pit', sky: 'bubblegum', spawn: [0, 1.1, 30], dummy: [0, 1.1, -30], fog: [170, 560], killY: -36 },
   { id: 'sky', name: 'CORKSCREW HEAVEN', blurb: '48 spiralling islands · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
@@ -62,14 +65,14 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetBlocks(); raceCourse = null; spires = [];
+  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
-  if (!['lanes', 'park', 'casino', 'airhead'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
+  if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
@@ -959,6 +962,120 @@ function buildAirhead(scene) {
   for (const s of [-1, 1]) makeRail(scene, [[s * 38, 3, 36], [s * 40, 12, 14], [s * 38, 15, -14], [s * 24, 14, -36], [s * 8, 11.4, cz + 12]], s > 0 ? CY : PINK, { posts: false });
   dashRing(scene, V3(0, 14, 22), V3(0, 0, -1), 32); dashRing(scene, V3(0, 14, -22), V3(0, 0, 1), 32); bumperChain(scene, [[-14, 15, 0], [-7, 18, 5], [7, 18, 5], [14, 15, 0]]); building(scene, 37, 53, 14, 12, 2, 0xff8ad8, { trim: CREAM, y0: -0.4 }); slab(scene, V3(37, -0.9, 52), V3(18, 1, 23), IND); sign(scene, 'SOCKS €4', V3(37, 11, 60), '#ffc524', 1.4);
   seaAndClouds(scene, 900, 130, { sea: 0x5ad0ff, cloud: 0xffe0f4, seaY: -36 });
+}
+// ------------------------------------------------------------ TAG, YOU'RE TOAST
+// Laser tag. A dark maze of mirror walls: bullets bounce off them forever and get faster doing it. Catwalks over the top, a tower
+// in the middle, and six beacons. Light them all and everyone else's vest shorts out.
+function buildLaser(scene) {
+  const PINK = 0xee1068, CY = 0x39e6ff, LIME = 0x5bff7a, GOLD = 0xffc524, VIO = 0x8a5bff, INK = 0x120a30, neon = [PINK, CY, LIME, GOLD, VIO], N = 7, C10 = 10, H = 4.4, half = N * C10 / 2;
+  slab(scene, V3(0, -1, 0), V3(78, 2, 78), 0x140a38); carpetFloor(scene, 0, 0.02, 0, 76, 76);
+  const strip = (x, y, z, sx, sy, sz, c) => { const m = mesh(GEO.box, c, { parent: scene, emissive: 1, outline: false }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); };
+  const mirror = (x, z, w, d, h, c) => { const col = slab(scene, V3(x, h / 2, z), V3(w, h, d), 0x4a4ab8); col.tags.mirror = true; col.tags.wallrun = true; strip(x, h + 0.04, z, w + 0.12, 0.12, d + 0.12, c); strip(x, 0.12, z, w + 0.12, 0.1, d + 0.12, c); if (w > d) for (const s of [-1, 1]) strip(x + s * w * 0.18, h * 0.55, z, 0.1, h * 0.5, d + 0.06, 0xcfd8ff); else for (const s of [-1, 1]) strip(x, h * 0.55, z + s * d * 0.18, w + 0.06, h * 0.5, 0.1, 0xcfd8ff); };
+  for (const [x, z, w, d] of [[0, -38.5, 78, 1], [0, 38.5, 78, 1], [-38.5, 0, 1, 78], [38.5, 0, 1, 78]]) mirror(x, z, w, d, 9, VIO);
+  // the maze: walk every cell so nothing is ever sealed off, then knock out half of what's left so it flows
+  const R = rng(1997), seen = new Set(['3,6']), open = new Set(), path = [[3, 6]], key = (a, b, c, d) => a < c || b < d ? `${a},${b}|${c},${d}` : `${c},${d}|${a},${b}`;
+  while (path.length) { const [i, j] = path[path.length - 1], nx = [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !seen.has(a + ',' + b)); if (!nx.length) { path.pop(); continue; } const [a, b] = nx[Math.floor(R() * nx.length)]; seen.add(a + ',' + b); open.add(key(i, j, a, b)); path.push([a, b]); }
+  let k = 0; const mid = (i, j) => i === 3 && j === 3; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (const [a, b] of [[i + 1, j], [i, j + 1]]) { if (a >= N || b >= N || open.has(key(i, j, a, b)) || mid(i, j) || mid(a, b) || R() < 0.2) continue; const x = -half + (i + 0.5) * C10, z = -half + (j + 0.5) * C10, c = neon[k++ % 5]; if (a > i) mirror(x + 5, z, 0.6, 7.4, H, c); else mirror(x, z + 5, 7.4, 0.6, H, c); }
+  // tower in the middle, catwalks out to four corner decks, pads up from the floor
+  column(scene, 0, 0, 3, 0, 8, 0x2a2466, { geo: GEO.cyl, tags: { mirror: true } }); column(scene, 0, 0, 4.4, 8, 8.6, VIO, { geo: GEO.cyl, wallrun: false, emissive: 0.3 }); for (const s of [-1, 1]) { slab(scene, V3(s * 13.4, 8.3, 0), V3(18.4, 0.5, 3), 0x3a2f8a); slab(scene, V3(0, 8.3, s * 13.4), V3(3, 0.5, 18.4), 0x3a2f8a); for (const q of [-1, 1]) { strip(s * 13.4, 8.6, q * 1.45, 18.4, 0.1, 0.12, CY); strip(q * 1.45, 8.6, s * 13.4, 0.12, 0.1, 18.4, PINK); } slab(scene, V3(s * 25, 8.3, 0), V3(6, 0.5, 6), VIO); slab(scene, V3(0, 8.3, s * 25), V3(6, 0.5, 6), VIO); launchPad(scene, V3(s * 30, 0, s * 10), V3(s * 25, 8.7, 0), 3); launchPad(scene, V3(s * -10, 0, s * 30), V3(0, 8.7, s * 25), 3); }
+  for (const [x, z] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) makeRail(scene, [[x * 25, 9.8, z * 3], [x * 31, 9.4, z * 22], [x * 22, 8.8, z * 32], [x * 6, 9.6, z * 27]], x * z > 0 ? LIME : GOLD, { posts: false });
+  // beacons on the outer walls and one at the top
+  for (const [p, n] of [[V3(-37.4, 3, -20), V3(1, 0, 0)], [V3(37.4, 3, 20), V3(-1, 0, 0)], [V3(20, 3, -37.4), V3(0, 0, 1)], [V3(-20, 3, 37.4), V3(0, 0, -1)], [V3(0, 11, 0), V3(0, 0, 1)]]) beacon(scene, p, n);
+  tv(scene, V3(0, 21, -42), 20); sign(scene, 'TAG, YOU\'RE TOAST', V3(0, 32, -42), '#5bff7a', 4.5); sign(scene, 'SHOOT THE WALLS', V3(0, 6.6, 26), '#39e6ff', 1.2); dashRing(scene, V3(0, 12, 20), V3(0, 0, -1), 30); makeTrampoline(scene, scene, V3(-30, 0, -30), PINK, { launchSpeed: 20 }); makeTrampoline(scene, scene, V3(30, 0, 30), CY, { launchSpeed: 20 });
+  seaAndClouds(scene, 900, 130, { sea: 0x080020, cloud: 0x1a0a4a, seaY: -36 });
+}
+// ------------------------------------------------------------ BUBBLE BATH BEACH
+// The future as promised by a 2007 desktop: glass, grass, goldfish and very clean water. You can swim in it. Two waterslides,
+// diving boards, a giant duck you can shove, and bubbles that carry you up when you pop them.
+function buildAero(scene) {
+  const WHITE = 0xf6fdff, AQUA = 0x2ad0f0, LIME = 0x8ae02a, SKYB = 0x2a9af8, ORANGE = 0xff9a1a, GRASS = 0x62c83a, D = 5.2;
+  const glass = new THREE.MeshPhongMaterial({ color: 0x8aeeff, transparent: true, opacity: 0.42, shininess: 120, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false }), wm = water(0x18b8ee); wm.transparent = true; wm.opacity = 0.62; wm.depthWrite = false; wm.side = THREE.DoubleSide;
+  // deck around the pool, tiled basin inside
+  slab(scene, V3(0, -1, 27), V3(84, 2, 30), WHITE); slab(scene, V3(0, -1, -31), V3(84, 2, 26), WHITE); for (const s of [-1, 1]) slab(scene, V3(s * 33, -1, -3), V3(18, 2, 30), WHITE);
+  slab(scene, V3(0, -D - 0.5, -3), V3(50, 1, 32), 0x9ae8ff); for (const s of [-1, 1]) { slab(scene, V3(s * 24.5, -D / 2 - 1, -3), V3(1, D, 30), 0x5ad0f8); slab(scene, V3(0, -D / 2 - 1, -3 + s * 15.5), V3(50, D, 1), 0x5ad0f8); } for (let i = -3; i <= 3; i++) { const m = mesh(GEO.box, 0x2a8ae8, { parent: scene, outline: false }); m.scale.set(0.5, 0.04, 28); m.position.set(i * 6.5, -D + 0.03, -3); }
+  waterPool(scene, 0, -3, 48, 30, -0.35, D, wm); goldfish(scene, 26, [0xff7a1a, 0xffa21a, 0xffffff, 0xff5a2a, 0xffd23a]);
+  for (const [x, z, w, d] of [[0, 12.3, 49, 0.6], [0, -18.3, 49, 0.6], [-24.3, -3, 0.6, 31], [24.3, -3, 0.6, 31]]) slab(scene, V3(x, 0.06, z), V3(w, 0.14, d), AQUA);
+  // grass hills at the corners: glossy, round, perfect
+  for (const [x, z, r] of [[-37, 37, 9], [38, 36, 10], [-39, -38, 11], [40, -39, 8]]) { const m = mesh(GEO.sphere, GRASS, { parent: scene }); m.scale.set(r * 2, r * 0.9, r * 2); m.position.set(x, 0, z); P.addCyl(x, z, r * 0.72, -1, r * 0.3); P.addCyl(x, z, r * 0.4, 0, r * 0.43); for (let i = 0; i < 4; i++) { const a = i * 1.8 + x, f = mesh(GEO.sphere, i % 2 ? 0xffffff : 0xffd23a, { parent: scene, emissive: 0.2 }); f.scale.setScalar(0.5); f.position.set(x + Math.cos(a) * r * 0.62, r * 0.36, z + Math.sin(a) * r * 0.62); } }
+  // glass towers + wind turbines on the horizon side, all walkable tops
+  for (const [x, z, r, h, c] of [[-30, -30, 4.5, 22, AQUA], [30, -30, 4.5, 28, LIME], [0, -42, 3.4, 16, SKYB]]) { column(scene, x, z, r, 0, h, WHITE, { geo: GEO.cyl }); for (let y = 2; y < h - 1; y += 2.6) { const b = mesh(GEO.cyl, c, { parent: scene, outline: false, emissive: 0.25 }); b.scale.set(r * 2.04, 1.5, r * 2.04); b.position.set(x, y, z); } column(scene, x, z, r + 1.6, h, h + 0.7, c, { geo: GEO.cyl, wallrun: false }); launchPad(scene, V3(x * 0.75 + (x ? 0 : 7), 0, z + 9), V3(x, h + 0.8, z), 4); }
+  for (const [x, z, h] of [[-54, -48, 30], [-62, -14, 36], [58, -50, 34]]) { column(scene, x, z, 0.9, -20, h, WHITE, { geo: GEO.cyl }); const hub = new THREE.Group(); hub.position.set(x, h, z + 1.4); hub.userData.keep = true; scene.add(hub); for (let i = 0; i < 3; i++) { const a = i * 2.094, m = mesh(GEO.box, WHITE, { parent: hub }); m.scale.set(1.1, 12, 0.25); m.position.set(Math.sin(a) * 6.4, Math.cos(a) * 6.4, 0); m.rotation.z = -a; } const n = mesh(GEO.sphere, AQUA, { parent: hub }); n.scale.setScalar(2); spinners.push({ obj: hub, axis: 'z', speed: 0.9 }); }
+  // waterslides: a grind rail inside a clear tube, top of the towers down into the pool
+  for (const [pts, c] of [[[[-30, 24, -26], [-39, 20, -12], [-37, 15.5, 6], [-27, 11, 9], [-22, 8, -2], [-28, 5.4, -11], [-24, 3, -14], [-13, 1.1, -8]], ORANGE], [[[30, 30, -26], [40, 25, -10], [37, 20, 9], [24, 16, 12], [18, 12.5, 0], [27, 9, -11], [26, 5, -3], [13, 1.1, -2]], 0xff5ac8]]) { makeRail(scene, pts, c, { posts: false }); const curve = new THREE.CatmullRomCurve3(pts.map((p) => V3(p[0], p[1] + 0.95, p[2]))), t = new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 1.75, 12, false), glass); t.userData.keep = true; t.renderOrder = 2; scene.add(t); }
+  // diving boards, the duck, rafts, beach balls
+  for (const s of [-1, 1]) { slab(scene, V3(s * 9, 1.6, 15.5), V3(1.6, 3.2, 1.6), AQUA); slab(scene, V3(s * 9, 3.4, 12.6), V3(1.8, 0.3, 7), WHITE); makeTrampoline(scene, scene, V3(s * 9, 3.55, 9.9), ORANGE, { launchSpeed: 22 }); }
+  { const mv = floater(scene, V3(-3, 0.1, -9), V3(7, 1.6, 7), 0xffd21f, { mass: 24, spring: 0.35 }); scene.remove(mv.obj); const g = new THREE.Group(); g.position.set(-3, 0.1, -9); scene.add(g); mv.obj = g; const a = (geo, c, sx, sy, sz, x, y, z, rx = 0) => { const m = mesh(geo, c, { parent: g }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.x = rx; }; a(GEO.torus, 0xffd21f, 7.4, 7.4, 7, 0, 0, 0, Math.PI / 2); a(GEO.sphere, 0xffd21f, 4.4, 3.4, 4.6, 0, 1, -2.9); a(GEO.sphere, 0xffd21f, 3.6, 3.4, 3.6, 0, 3.1, -3); a(GEO.sphere, 0xff7a1a, 1.8, 0.7, 1.6, 0, 2.7, -4.9); for (const s of [-1, 1]) { a(GEO.sphere, 0x101018, 0.5, 0.6, 0.35, s * 0.85, 3.6, -4.4); a(GEO.sphere, 0xffffff, 0.18, 0.18, 0.1, s * 0.8, 3.75, -4.6); } a(GEO.cone, 0xffd21f, 2, 2, 1.2, 0, 1.1, 3.6, 0.7); }
+  for (const [x, z, c] of [[12, 4, 0xff5ac8], [-15, 5, LIME], [15, -13, ORANGE]]) drifter(scene, V3(x, -0.15, z), V3(4.4, 0.6, 3), V3(z * 0.25, 0, x * -0.2), 12, c); for (let i = 0; i < 6; i++) makeBody(scene, 'ball', V3(-10 + i * 4, 1, 18), 1.3, [0xff4a5a, 0xffffff, SKYB, 0xffd21f, LIME, 0xff5ac8][i], { mass: 1.5, bounce: 0.8 });
+  // loungers, parasols, the bar
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = s * 32, z = 14 + i * 5.5; slab(scene, V3(x, 0.4, z), V3(4, 0.4, 1.5), i % 2 ? AQUA : LIME); const b = mesh(GEO.box, WHITE, { parent: scene }); b.scale.set(0.3, 1.5, 1.5); b.position.set(x + s * 2, 1.1, z); b.rotation.z = -s * 0.5; if (i % 2) { const p = mesh(GEO.cyl, WHITE, { parent: scene }); p.scale.set(0.15, 5, 0.15); p.position.set(x, 2.5, z + 2.7); const u = mesh(GEO.cone, s > 0 ? ORANGE : 0xff5ac8, { parent: scene }); u.scale.set(5, 1.3, 5); u.position.set(x, 5.3, z + 2.7); P.addCyl(x, z + 2.7, 2.2, 4.8, 5.3); } }
+  building(scene, 0, 37, 20, 9, 2, WHITE, { trim: AQUA }); sign(scene, 'POOL PARTY', V3(0, 13, 36), '#ff5ac8', 3); tv(scene, V3(0, 25, -46), 20); sign(scene, 'BUBBLE BATH BEACH', V3(0, 36, -46), '#39e6ff', 4.5);
+  // bubbles: a staircase of them up each side and a cloud over the pool
+  const R = rng(2007), list = []; for (let i = 0; i < 26; i++) { const a = i * 0.7, r = 8 + (i % 5) * 3.4; list.push([Math.cos(a) * r, 5 + i * 0.75, -3 + Math.sin(a) * r, 1.1 + R() * 0.9]); } for (const s of [-1, 1]) for (let i = 0; i < 5; i++) list.push([s * (20 + i * 2.6), 3 + i * 3.6, 20 - i * 9, 1.5]); bubbleField(scene, list);
+  dashRing(scene, V3(0, 9, 16), V3(0, -0.25, -1), 30); boostPad(scene, V3(0, 0.12, 19), V3(0, 0, -1), { speed: 28, w: 4, l: 4 }); seaAndClouds(scene, 900, 140, { sea: 0x18b4e0, cloud: 0xffffff, seaY: -20 });
+}
+// ------------------------------------------------------------ LOST IN THE COUCH
+// You are two inches tall and you have dropped something. Three places, 130 m apart, that you only ever reach through a couch:
+//   1 THE LIVING ROOM   a couch the size of a building, a coffee table, a telly, a cat you should not wake
+//   2 THE CREASES       endless buttoned corridors under the cushions, full of what everybody lost. There is a couch in the middle
+//   3 COUCHLAND         couches all the way up. Crawl into the top one and you fall out of the living room ceiling. Go again
+function aCouch(scene, x, y, z, s, color, { deco = false, hollow = false, rx = 0, ry = 0, trim = 0xffc524 } = {}) {   // seat top at y, faces +z
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rx, ry, 0); scene.add(g); const box = (cx, cy, cz, sx, sy, sz, c) => { const m = mesh(GEO.box, c, { parent: g }); m.scale.set(sx * s, sy * s, sz * s); m.position.set(cx * s, cy * s, cz * s); if (!deco) P.addBox(V3(x + (cx - sx / 2) * s, y + (cy - sy / 2) * s, z + (cz - sz / 2) * s), V3(x + (cx + sx / 2) * s, y + (cy + sy / 2) * s, z + (cz + sz / 2) * s)); };
+  if (hollow) {   // ripped open at the front: get on your belly and crawl in. There is a smaller couch in there, obviously
+    box(0, -1.13, 0.5, 6, 0.06, 3.6, 0x3a2030); box(0, -0.75, -1.2, 6, 0.7, 0.2, color); for (const q of [-1, 1]) { box(q * 2.9, -0.75, 0, 0.2, 0.7, 2.6, color); box(q * 1.85, -0.75, 1.2, 2.3, 0.7, 0.2, color); const f = mesh(GEO.cone, color, { parent: g }); f.scale.set(0.4 * s, 0.35 * s, 0.1 * s); f.rotation.z = Math.PI; f.position.set(q * 0.4 * s, -0.5 * s, 1.3 * s); }
+    const glow = mesh(GEO.sphere, 0xffe8a0, { parent: g, emissive: 1, outline: false }); glow.scale.set(1.3 * s, 0.5 * s, 0.06 * s); glow.position.set(0, -0.78 * s, -1.09 * s); aCouch(scene, x, y - 0.83 * s, z - 0.72 * s, s * 0.14, trim, { deco: true, trim: color }); crawlSpaces.push([x - 3 * s, y - 1.3 * s, z - 1.3 * s, x + 3 * s, y - 0.6 * s, z + 1.3 * s + 0.9]);
+  } else box(0, -0.75, 0, 6, 0.7, 2.6, color); for (const q of [-1, 1]) { box(q * 1.32, -0.2, 0.05, 2.36, 0.4, 2.5, color); box(q * 3, 0.1, 0, 0.7, 1.9, 2.7, color); box(q * 1.32, 0.85, -1.15, 2.4, 1.6, 0.6, color); const p = mesh(GEO.box, trim, { parent: g }); p.scale.set(0.85 * s, 0.85 * s, 0.3 * s); p.position.set(q * 2 * s, 0.45 * s, -0.65 * s); p.rotation.set(-0.3, 0, q * 0.3); for (const k of [-1, 1]) { const f = mesh(GEO.cyl, 0x6b3d20, { parent: g }); f.scale.set(0.25 * s, 0.35 * s, 0.25 * s); f.position.set(q * 2.7 * s, -1.25 * s, k * s); } } return g;
+}
+function buildCouch(scene) {
+  const X1 = 130, X2 = -130, PLUM = 0x8a2a5a, GOLD = 0xffc524, PINK = 0xee1068, CREAM = 0xf8f4e6, WOOD = 0x8a5228, F = -14;
+  const seat = cloth('tuft', '#c2407a', '#7a1f4a', 5), base = cloth('tuft', '#a83468', '#6a1a40', 6), paper = cloth('stripe', '#e8c88a', '#d8a85a', 14), rug = cloth('rug', '#3a7a8a', '#f0d8a0', 9), wood = cloth('stripe', '#a5683a', '#935a30', 9);
+  // --- 1: the living room
+  sew(scene, wood, [[-60, F - 2, -44, 60, F, 62]]); sew(scene, rug, [[-34, F, 14.5, 34, F + 0.3, 50]]); sew(scene, paper, [[-61, F, -46, 61, 46, -44], [-62, F, -46, -60, 46, 64], [60, F, -46, 62, 46, 64], [-61, F, 62, 61, 46, 64]]); sew(scene, cloth('check', '#fff6e0', '#f4e4c0', 20), [[-62, 46, -46, 62, 47, 64]]);
+  sew(scene, seat, [[-31, -5, -12, -11.2, 0, 13], [-9.4, -5, -12, 9.4, 0, 13], [11.2, -5, -12, 31, 0, 13]]);   // three cushions, two cracks
+  sew(scene, base, [[-31, F + 1.5, -20, -2, -9, 13], [2, F + 1.5, -20, 31, -9, 13], [-2, F + 1.5, -20, 2, -9, -3.4], [-2, F + 1.5, 4.5, 2, -9, 13], [-31, -9, -20, 31, 13, -12], [-39, F + 1.4, -20, -31, 6, 14], [31, F + 1.4, -20, 39, 6, 14], [-31, -9, 11.6, 31, -5, 13]]);
+  // INSIDE the couch: foam tunnels you crawl through, a hollow in the middle with the rip that goes deeper. Two ways in: fall between
+  // the cushions, or crawl underneath and let a broken spring throw you up through the lining
+  { const foam = cloth('tuft', '#e0a850', '#9a6424', 3), f0 = -9, top = -7.5, up = -5, b = [[-6, f0, 5, 6, up, 11.6]], coil = (x, z, n, r) => { for (let i = 0; i < n; i++) { const m = mesh(GEO.torus, 0xcfd6e4, { parent: scene }); m.scale.set(r, r, r); m.rotation.x = Math.PI / 2 + 0.12; m.position.set(x, f0 + 0.2 + i * 0.42, z); } P.addCyl(x, z, r * 0.5, f0, f0 + n * 0.42); };
+    for (const s of [-1, 1]) { const m = (x0, y0, z0, x1, y1, z1) => b.push([Math.min(s * x0, s * x1), y0, z0, Math.max(s * x0, s * x1), y1, z1]); m(6, f0, -12, 9.4, up, -3.2); m(6, f0, -0.8, 9.4, up, 11.6); m(6, top, -3.2, 9.4, up, -0.8); m(11.2, top, -12, 31, up, 11.6); m(14, f0, -9, 28, top, -1.5); m(14, f0, 1.5, 28, top, 9);
+      const z = (x0, z0, x1, z1) => crawlSpaces.push([Math.min(s * x0, s * x1), f0 - 0.4, z0, Math.max(s * x0, s * x1), top - 0.1, z1]); z(5, -3.4, 10, -0.6); z(10.5, -12, 31, 11.6); makeTrampoline(scene, scene, V3(s * 10.3, f0, 9.6), 0xcfd6e4, { launchSpeed: 27 }); for (const [x, q] of [[4.6, -10], [4.8, 3.6]]) coil(s * x, q, 9, 1.5);
+      lostThing(scene, V3(s * 29.5, -8.2, s * 10), 'gift'); lostThing(scene, V3(s * 29.5, -8.2, -10.4 * s), 'coin'); lostThing(scene, V3(s * 21, -8.2, 0), 'coin'); for (const [x, q] of [[21, -10.6], [21, 10.3], [29.6, 0], [12.6, 0]]) { const l = mesh(GEO.sphere, 0xfff0a8, { parent: scene, emissive: 1, outline: false }); l.scale.set(0.5, 0.16, 0.5); l.position.set(s * x, top - 0.05, q); } }
+    sew(scene, foam, b); launchPad(scene, V3(0, F - 0.22, 2.6), V3(0, -8.9, -6), 1.2); crawlSpaces.push([-31, F - 0.5, -20, 31, F + 1, 13.9]);
+    const rip = mesh(GEO.sphere, 0xffe8a0, { parent: scene, emissive: 1, outline: false }); rip.scale.set(1.5, 3.4, 0.2); rip.position.set(0, -7.1, -11.9); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const t = mesh(GEO.cone, GOLD, { parent: scene }); t.scale.set(0.3, 0.6, 0.2); t.rotation.z = s * 1.57; t.position.set(s * (0.95 - Math.abs(i - 2.5) * 0.17), -8.5 + i * 0.55, -11.75); }
+    sign(scene, 'DEEPER', V3(0, -5.7, -11), '#ffffff', 0.6); layers.push({ x: 0, box: [-31, -9.6, -12, 31, -5, 11.7], exits: [V3(-3, -8.9, -4), V3(3, -8.9, -4), V3(-3, -8.9, 0)] }); }
+  for (const [x, c, r] of [[-22, GOLD, 0.2], [21, 0x39c8b8, -0.2]]) { const p = mesh(GEO.box, c, { parent: scene }); p.scale.set(9, 9, 3); p.position.set(x, 4.2, -9.6); p.rotation.set(-0.35, 0, r); makeTrampoline(scene, scene, V3(x, 0, -4), c, { launchSpeed: 25 }); }
+  sign(scene, '↓ DO NOT ↓', V3(-10.3, 5, 3), '#ff5a5a', 1.4); sign(scene, '↓ REACH IN ↓', V3(10.3, 5, 3), '#39e6ff', 1.4);
+  // coffee table: mugs, a magazine, a remote the size of a bus
+  slab(scene, V3(0, -5, 34), V3(44, 1.4, 16), WOOD); for (const [x, z] of [[-20, 28], [20, 28], [-20, 40], [20, 40]]) slab(scene, V3(x, -9.8, z), V3(1.8, 8.4, 1.8), WOOD);
+  for (const [x, c] of [[-15, PINK], [-9, 0x39a8e6]]) { column(scene, x, 36, 2.1, -4.3, 0.6, c, { geo: GEO.cyl }); const t = mesh(GEO.torus, c, { parent: scene }); t.scale.set(3, 3, 3); t.position.set(x + 2.4, -1.9, 36); const b = mesh(GEO.cyl, 0x3a1a0c, { parent: scene, outline: false }); b.scale.set(3.7, 0.1, 3.7); b.position.set(x, 0.62, 36); }
+  slab(scene, V3(10, -3.8, 33), V3(4.4, 1, 12), 0x23202c); for (let i = 0; i < 12; i++) { const m = mesh(GEO.cyl, i ? [0xd8dde6, 0xd8dde6, GOLD, 0x39c8b8][i % 4] : 0xff2a2a, { parent: scene }); m.scale.set(0.9, 0.35, 0.9); m.position.set(8.8 + (i % 3) * 1.2, -3.2, 28.8 + Math.floor(i / 3) * 2); } slab(scene, V3(-1, -4.1, 33), V3(8, 0.4, 11), CREAM);
+  tv(scene, V3(0, 15, 60.5), 40, Math.PI); slab(scene, V3(0, -8, 57), V3(50, 12, 6), 0x5a3420);
+  // the lamp, the bricks you will step on, and the cat
+  column(scene, -48, -30, 1, F, 26, GOLD, { geo: GEO.cyl }); { const m = mesh(GEO.cone, 0xffe8b0, { parent: scene, emissive: 0.7 }); m.scale.set(22, 15, 22); m.position.set(-48, 29, -30); P.addCyl(-48, -30, 6, 26, 33); }
+  for (const [x, z, c, h] of [[-42, 18, 0xe8343b, 2.6], [-38, 25, 0x2f7fe0, 2.6], [-41, 21.5, GOLD, 5.2], [40, 20, 0x35b04a, 2.6], [44, 28, 0xe8343b, 5.2]]) { slab(scene, V3(x, F + h / 2, z), V3(6, h, 4), c); for (const a of [-1.8, 0, 1.8]) for (const b of [-1, 1]) { const m = mesh(GEO.cyl, c, { parent: scene }); m.scale.set(1.2, 0.5, 1.2); m.position.set(x + a, F + h + 0.2, z + b); } }
+  { const c = 0xf0963a, d = 0xc86a1a, a = (geo, col, sx, sy, sz, x, y, z, rz = 0) => { const m = mesh(geo, col, { parent: scene }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.z = rz; }; a(GEO.sphere, c, 20, 11, 10, 16, 17, -16); a(GEO.sphere, c, 9, 8, 8, 26, 17.5, -13.6); for (const s of [-1, 1]) { a(GEO.cone, d, 2.8, 3.4, 2, 26 + s * 2.6, 22, -13.6, -s * 0.25); a(GEO.box, 0x3a1a0c, 1.6, 0.22, 0.2, 26 + s * 1.7, 18, -9.7, s * 0.2); } a(GEO.sphere, 0xff8aa0, 0.9, 0.6, 0.6, 26, 16.8, -9.5); for (let i = 0; i < 4; i++) a(GEO.torus, d, 11 - Math.abs(i - 1.5) * 1.2, 11 - Math.abs(i - 1.5) * 1.2, 2, 10 + i * 3.6, 17, -16); for (let i = 0; i < 8; i++) a(GEO.sphere, i % 2 ? d : c, 2.2, 2.2, 2.2, 6.4 - i * 1.3, 14.6 + Math.sin(i * 0.8) * 0.5, -11.8 + Math.sin(i * 0.5)); P.addSphere(V3(14, 16, -16), 5.4); P.addSphere(V3(20, 16, -16), 5.2); P.addSphere(V3(26, 17.5, -13.6), 4.1); sign(scene, 'z z z', V3(30, 24, -12), '#ffffff', 2); }
+  for (const s of [-1, 1]) { launchPad(scene, V3(s * 26, F + 0.3, 24), V3(s * 22, 0.1, 6), 5); launchPad(scene, V3(s * 27, 0, 9), V3(s * 14, -4.2, 31), 7); launchPad(scene, V3(s * 28, 0, -6), V3(s * 8, 13.1, -16), 5); } launchPad(scene, V3(0, F + 0.3, 22), V3(0, 0.1, 6), 5); launchPad(scene, V3(18, -4.3, 38), V3(6, 0.1, 6), 7);
+  makeRail(scene, [[-35, 7.4, 10], [-44, 16, -6], [-28, 21, -14], [0, 17, -16], [10, 26, 10], [35, 20, 26], [35, 7.4, 8]], GOLD, { posts: false }); dashRing(scene, V3(0, 5, 18), V3(0, -0.05, 1), 28);
+  // --- 2: the creases. Mustard, buttoned, humming
+  const W = 64, H = 8, m0 = cloth('tuft', '#c89a2e', '#7a5a14', 4), m1 = cloth('tuft', '#a87c22', '#64480e', 6), R = rng(404), walls = [], h2 = W / 2;
+  sew(scene, m1, [[X1 - h2, -1, -h2, X1 + h2, 0, h2], [X1 - h2, H, -h2, X1 + h2, H + 1, h2]]); walls.push([X1 - h2 - 1, 0, -h2, X1 - h2, H, h2], [X1 + h2, 0, -h2, X1 + h2 + 1, H, h2], [X1 - h2, 0, -h2 - 1, X1 + h2, H, -h2], [X1 - h2, 0, h2, X1 + h2, H, h2 + 1]);
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { if (Math.abs(i) < 2 && Math.abs(j) < 2) continue; const x = X1 + i * 8, z = j * 8, r = R(); if (i === 0 && j === 3) continue; if (r < 0.3) walls.push([x - 4, 0, z - 0.6, x + 2.6, H, z + 0.6]); else if (r < 0.6) walls.push([x - 0.6, 0, z - 4, x + 0.6, H, z + 2.6]); else if (r < 0.78) walls.push([x - 1.2, 0, z - 1.2, x + 1.2, H, z + 1.2]); }
+  sew(scene, m0, walls); for (let i = 0; i < 9; i++) { const m = mesh(GEO.box, 0xfff2b8, { parent: scene, emissive: 1, outline: false }); m.scale.set(5, 0.12, 1.4); m.position.set(X1 + ((i % 3) - 1) * 20, H - 0.05, (Math.floor(i / 3) - 1) * 20); }
+  aCouch(scene, X1, 2.5, 0, 2.15, PLUM, { hollow: true }); sign(scene, 'CRAWL IN', V3(X1, 6.9, 1), '#ffffff', 1.1);
+  { const prop = (geo, c, sx, sy, sz, x, y, z, rx = 0, rz = 0) => { const m = mesh(geo, c, { parent: scene }); m.scale.set(sx, sy, sz); m.position.set(X1 + x, y, z); m.rotation.set(rx, 0, rz); }; for (let i = 0; i < 16; i++) { const a = R() * 6.28, r = 11 + R() * 18, x = Math.cos(a) * r, z = Math.sin(a) * r; if (i % 4 === 0) prop(GEO.cyl, i % 8 ? 0xc87a3a : 0xd8dde6, 3, 0.3, 3, x, 0.16, z); else if (i % 4 === 1) for (let k = 0; k < 4; k++) prop(GEO.sphere, 0xfff4c8, 0.8, 0.7, 0.8, x + (k % 2) * 0.55, 0.4 + (k > 1) * 0.35, z + (k % 3) * 0.4); else if (i % 4 === 2) { prop(GEO.cyl, [PINK, 0x39a8e6, 0x35b04a][i % 3], 0.6, 4.4, 0.6, x, 0.32, z, Math.PI / 2, a); } else prop(GEO.sphere, 0x9a9088, 1.6, 1, 1.5, x, 0.35, z); } }
+  for (const [x, z] of [[-22, -22], [22, 22]]) { makeTrampoline(scene, scene, V3(X1 + x, 0, z), 0xd8dde6, { launchSpeed: 13 }); }
+  for (let i = 0; i < 5; i++) makeBody(scene, 'ball', V3(X1 - 16 + i * 8, 1.5, 12 * (i % 2 ? 1 : -1)), 1.6, 0x8a8078, { mass: 1, bounce: 0.6 });   // lint
+  [['coin', -26, 26], ['gift', 26, -26], ['coin', 26, 8], ['gift', -26, -8], ['coin', -10, -26], ['gift', 10, 26]].forEach(([k, x, z]) => lostThing(scene, V3(X1 + x, 1.3, z), k));
+  // --- 3: couchland
+  sew(scene, cloth('check', '#f8f4e6', '#ee1068', 8), [[X2 - 14, -1.5, -14, X2 + 14, 0, 14]]); const cols = [0x39c8b8, GOLD, 0x8a5bff, 0xff7a1a, PINK, 0x35b04a, 0x2f7fe0];
+  for (let i = 0; i < 13; i++) { const a = i * 0.72 + 0.6, r = 19 + (i % 3) * 2, s = 1.15 + (i % 4) * 0.4; aCouch(scene, X2 + Math.cos(a) * r, 2.4 + i * 2.5, Math.sin(a) * r, s, cols[i % 7], { trim: cols[(i + 3) % 7] }); }
+  aCouch(scene, X2, 36, 0, 2.2, PLUM, { trim: GOLD, hollow: true }); sign(scene, 'ONE MORE COUCH', V3(X2, 42.5, 0), '#ffc524', 2);
+  for (let i = 0; i < 12; i++) { const a = i * 2.1, r = 30 + (i % 4) * 7; aCouch(scene, X2 + Math.cos(a) * r, 4 + (i * 7.7) % 46, Math.sin(a) * r, 0.7 + (i % 5) * 0.7, cols[(i * 3) % 7], { deco: true, rx: (i % 3) * 2.1 + 0.6, ry: i * 1.3 }); }
+  column(scene, X2 - 8, 8, 2.6, 0, 3.6, CREAM, { geo: GEO.cyl }); { const m = mesh(GEO.torus, CREAM, { parent: scene }); m.scale.setScalar(3); m.position.set(X2 - 11, 1.8, 8); const t = mesh(GEO.cyl, 0xb05a1a, { parent: scene, outline: false }); t.scale.set(4.6, 0.1, 4.6); t.position.set(X2 - 8, 3.62, 8); }
+  makeTrampoline(scene, scene, V3(X2 + 8, 0, -8), GOLD, { launchSpeed: 27 }); launchPad(scene, V3(X2 + 9, 0, 8), V3(X2 + 17, 5.4, 11), 5); makeTrampoline(scene, scene, V3(X2 - 6, 0, -6), PINK, { launchSpeed: 34 }); bumperChain(scene, [[X2 - 6, 17, -6], [X2 - 3, 22, -4], [X2 + 3, 27, -3], [X2 + 4, 32, 2]]); makeRail(scene, [[X2 + 12, 1.4, 0], [X2 + 13, 9, 12], [X2 - 9, 17, 12], [X2 - 13, 25, -7], [X2 + 5, 33, -10], [X2 + 5, 37.4, 1]], 0x39e6ff, { posts: false });
+  [['coin', 0, 9], ['gift', -11, -2], ['coin', 11, -3], ['gift', 3, -11]].forEach(([k, x, z]) => lostThing(scene, V3(X2 + x, 1.3, z), k));
+  // --- the way through
+  crack(V3(0, -7.9, -11.6), 1.5, V3(X1 + 3, 5.5, 26), V3(0, -2, -4), 'THE CREASES', 'YOU ARE INSIDE THE COUCH. THERE IS A COUCH IN HERE');
+  crack(V3(X1, 0.7, -1.7), 1.3, V3(X2, 9, 6), V3(0, 4, 0), 'A COUCH IN A COUCH', 'DEPTH #. IT KEEPS GOING. CLIMB'); crack(V3(X2, 34.2, -1.7), 1.3, V3(0, 34, 4), V3(0, -6, 0), 'BACK ON THE COUCH', 'DEPTH #. +30 HP. NOBODY WILL BELIEVE YOU', true);
+  layers.push({ x: 0, exits: [V3(-10.3, 1, 4), V3(10.3, 1, 4), V3(0, 0.3, 0)] }, { x: X1, exits: [V3(X1 + 5, 0.4, 25), V3(X1 - 7, 0.4, 7), V3(X1 + 7, 0.4, -8)] }, { x: X2, exits: [V3(X2 + 6, 0.4, 3), V3(X2 - 4, 0.4, 4), V3(X2, 0.4, -10)] });
 }
 function buildClose(scene) {
   const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];

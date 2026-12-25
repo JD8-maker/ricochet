@@ -1,9 +1,9 @@
 // THE ALLEY TV. You know the cartoon that plays over the lane when you bowl a strike? That. Tiny canvas (256x192), 15 fps,
 // lathe-turned pins, a chrome ball and spinning gold letters, all faked in 2D so it costs nothing on a headset.
 // screens.play('strike') pops a TV up in the corner of your view. The same picture is on the big TVs in the maps.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import { drawLogo } from './logo.js?v=12250340';
-import { play as sfx } from './sfx.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import { drawLogo } from './logo.js?v=12250353';
+import { play as sfx } from './sfx.js?v=12250353';
 
 const W = 256, H = 192, FPS = 15, TAU = Math.PI * 2;
 const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;

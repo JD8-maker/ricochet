@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import * as P from './physics.js?v=12250340';
-import { stun } from './combat.js?v=12250340';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250340';
-import { CHARS } from './characters.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import * as P from './physics.js?v=12250353';
+import { stun } from './combat.js?v=12250353';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250353';
+import { CHARS } from './characters.js?v=12250353';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -81,6 +81,7 @@ export class Player {
     this.jumped = false;
     this.jumpHeld = f.jump.held;
     if (f.jump.pressed) this.t.jumpPressed = now;
+    if (this.crawling) f.flip.pressed = false;   // no backflips on your belly
     if (f.flip.pressed) this.t.flipPressed = now;
 
     this.roomscale(head);
@@ -740,7 +741,12 @@ export class Player {
       this.rig.position.sub(v3);
     }
     const headLocalY = v1.y - this.pos.y;
-    this.height = Math.min(2.1, Math.max(1.0, headLocalY + 0.1));
+    // CRAWL: tight spaces lower you onto your belly. If you already ducked for real in the headset, it moves you less or not at all
+    if (this.crawling || this.crawl > 0) {
+      const tall = headLocalY - this.rig.position.y, want = this.crawling ? Math.max(0, tall - 0.78) : 0;
+      this.crawl = (this.crawl || 0) + Math.max(-0.09, Math.min(0.09, want - (this.crawl || 0))); this.rig.position.y = -this.crawl;
+    }
+    this.height = Math.min(2.1, Math.max(this.crawling ? 0.85 : 1.0, headLocalY + 0.1));
   }
 
   wishDir(move, head) {

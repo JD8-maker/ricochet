@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import { LIGHTS } from './world.js?v=12250340';
-import { GFX } from './gfx.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import { LIGHTS } from './world.js?v=12250353';
+import { GFX } from './gfx.js?v=12250353';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -51,6 +51,21 @@ export const SKIES = {
   bubblegum: {
     top: 0x3a7dff, horizon: 0xffb8e6, bottom: 0x8ad8ff, sun: { dir: [0.4, 0.5, -0.7], color: 0xfff4c0, size: 0.04, glow: 0.5 },
     stars: 0, fx: 0, puffs: 0.8, hemi: [0xffffff, 0xc8a0e8, 1.4], light: [0xfffaf0, 2.2], cloud: 0xffe0f4, sea: 0x5ad0ff,
+  },
+  // inside the couch: lamplight that goes on too long
+  lamplight: {
+    top: 0x3a1450, horizon: 0xffb46a, bottom: 0x5a2a3a, sun: { dir: [-0.5, 0.35, -0.7], color: 0xffe0a0, size: 0.07, glow: 0.9 },
+    stars: 400, fx: 0, hemi: [0xffeccc, 0x8a5a4a, 1.45], light: [0xfff0d0, 1.9], cloud: 0xff9ab0, sea: 0x5a2a4a,
+  },
+  // laser tag: pitch dark with a violet floor glow
+  blacklight: {
+    top: 0x030010, horizon: 0x24086a, bottom: 0x080020, sun: { dir: [0, 0.9, -0.3], color: 0x5b50ff, size: 0.01, glow: 0.1 },
+    stars: 300, fx: 0, hemi: [0x8a7aff, 0x3a0a6a, 0.85], light: [0xb0a0ff, 0.9], cloud: 0x1a0a4a, sea: 0x080020,
+  },
+  // Frutiger Aero: the sky from every 2007 desktop
+  aero: {
+    top: 0x0a6ee0, horizon: 0xc4f6ff, bottom: 0x3ad0e8, sun: { dir: [0.45, 0.55, -0.6], color: 0xfffbe0, size: 0.05, glow: 1.0 },
+    stars: 0, fx: 0, puffs: 1.0, hemi: [0xffffff, 0x8adf9a, 1.45], light: [0xfffdf0, 2.4], cloud: 0xffffff, sea: 0x18b4e0,
   },
   // deep space: black, purple nebula, a giant ringed planet, dust floating past
   cosmos: {

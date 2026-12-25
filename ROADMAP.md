@@ -8,11 +8,10 @@ tests; that needs a person wearing one.
 - HIGH ROLLER HEAVEN (casino), AIRHEAD ARENA (trampoline park)
 - LUCKY, TRIXIE, TENPIN, MOREL
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
+- TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Outfits earned in the middle of a match by playing well
 
 ## Next: maps
-- [ ] Laser tag: dark maze, mirror walls that never stop a bullet
-- [ ] Bubble / water map with a pool party (Frutiger Aero look: gloss, bubbles, clean water)
 - [ ] Haunted theme park: rollercoaster, ghost train, ferris wheel
 - [ ] Smashable walls, windows and bridges (one map first, check the frame rate)
 - [ ] Map disasters mid-match

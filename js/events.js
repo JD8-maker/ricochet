@@ -4,12 +4,12 @@
 //   GREASE FIRE     every floor turns to ice         BOUNCE HOUSE the floor bounces you back up
 //   INFINITE NITRO  boost never runs out             RECOIL x3    every gun kicks three times as hard
 //   METEOR SHOWER   rockets rain from the sky near every fighter. Keep moving.
-import * as THREE from '../vendor/three.module.min.js?v=12250340';
-import { ENV } from './world.js?v=12250340';
-import { fighters } from './combat.js?v=12250340';
-import { spawn, ROCKET } from './projectiles.js?v=12250340';
-import { play } from './sfx.js?v=12250340';
-import { getCpuLevel } from './dummy.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250353';
+import { ENV } from './world.js?v=12250353';
+import { fighters } from './combat.js?v=12250353';
+import { spawn, ROCKET } from './projectiles.js?v=12250353';
+import { play } from './sfx.js?v=12250353';
+import { getCpuLevel } from './dummy.js?v=12250353';
 
 const METEOR = { ...ROCKET, name: 'Meteor', speed: 30, radius: 0.35, explode: 4.2, color: 0xff7a1a, homable: false, canCatch: true, lifetime: 5 };
 export const EVENTS = [
