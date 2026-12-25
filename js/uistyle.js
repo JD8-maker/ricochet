@@ -1,6 +1,25 @@
 // Turn-of-the-millennium arcade HUD look: deep navy panels, diagonal speed stripes, slanted yellow/red bars,
 // hazard chevrons, clipped corners, fat italic type with hard drop shadows. Shared by every canvas panel.
-export const UI = { navy: '#0a1440', navy2: '#050a22', blue: '#1e5bff', yellow: '#ffd21f', red: '#ff2a3a', white: '#ffffff', ink: '#050814' };
+export const UI = { navy: '#23106e', navy2: '#0a0428', blue: '#5b50ff', yellow: '#ffc524', red: '#ee1068', white: '#f8f4e6', ink: '#05031a' };   // colours come straight off the logo
+
+/** Black-light bowling carpet: squiggles, rings and triangles thrown around (same place every time). */
+export function carpet(x, w, h, { n = 60, size = 26, alpha = 0.16, seed = 1 } = {}) {
+  const r = (i) => { const v = Math.sin((i + seed) * 127.1) * 43758.5453; return v - Math.floor(v); };
+  x.save(); x.globalAlpha = alpha; x.lineWidth = size * 0.22; x.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    x.save(); x.translate(r(i) * w, r(i + 500) * h); x.rotate(r(i + 900) * 6.283); const s = size * (0.7 + r(i + 77) * 0.8); x.strokeStyle = x.fillStyle = ['#ee1068', '#ffc524', '#39e6ff', '#5bff7a', '#b06bff', '#ff8a1a'][i % 6]; x.beginPath();
+    if (i % 4 === 0) { for (let k = 0; k < 6; k++) x.lineTo((k - 2.5) * s * 0.4, k % 2 ? s * 0.28 : -s * 0.28); x.stroke(); }
+    else if (i % 4 === 1) { x.arc(0, 0, s * 0.42, 0, Math.PI * 2); x.stroke(); }
+    else if (i % 4 === 2) { x.moveTo(0, -s * 0.5); x.lineTo(s * 0.5, s * 0.4); x.lineTo(-s * 0.5, s * 0.4); x.closePath(); x.fill(); }
+    else { for (let k = 0; k <= 24; k++) { const a = k * 0.42; x.lineTo(Math.cos(a) * s * 0.026 * k, Math.sin(a) * s * 0.026 * k); } x.stroke(); }
+    x.restore();
+  }
+  x.restore();
+}
+/** 90s chrome lettering: bright top, colour, hard horizon line, bright bounce, colour. */
+export function chrome(x, y0, y1, color) {
+  const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, '#ffffff'); g.addColorStop(0.34, color); g.addColorStop(0.5, color); g.addColorStop(0.53, 'rgba(20,4,60,0.55)'); g.addColorStop(0.56, '#ffffff'); g.addColorStop(0.74, color); g.addColorStop(1, color); return g;
+}
 
 // clipped-corner panel path
 export function cutPath(x, px, py, w, h, c = 28) {
@@ -15,7 +34,8 @@ export function panel(x, w, h, accent = UI.yellow, { alpha = 0.96, header = 0 } 
   g.addColorStop(0, UI.navy); g.addColorStop(1, UI.navy2);
   x.globalAlpha = alpha; x.fillStyle = g; x.fillRect(0, 0, w, h); x.globalAlpha = 1;
   // speed stripes
-  x.globalAlpha = 0.07; x.fillStyle = '#7fb0ff';
+  carpet(x, w, h, { n: Math.round(w * h / 26000), size: Math.min(44, w * 0.03 + 8), alpha: 0.13 });
+  x.globalAlpha = 0.05; x.fillStyle = '#b0a6ff';
   for (let i = -12; i < w / 40 + 12; i++) { x.beginPath(); x.moveTo(i * 60, 0); x.lineTo(i * 60 + 22, 0); x.lineTo(i * 60 + 22 - h * 0.6, h); x.lineTo(i * 60 - h * 0.6, h); x.fill(); }
   x.globalAlpha = 1;
   // slanted accent band across the top (and the header block if asked)
@@ -57,6 +77,10 @@ export function headline(x, text, px, py, size, color = UI.white, { align = 'lef
   x.lineJoin = 'round'; x.lineWidth = Math.max(3, size * 0.16); x.strokeStyle = stroke;
   x.fillStyle = stroke; x.strokeText(text, px + d, py + d, maxW); x.fillText(text, px + d, py + d, maxW);
   x.strokeText(text, px, py, maxW);
-  x.fillStyle = color; x.fillText(text, px, py, maxW);
+  if (size >= 30) {   // extruded + chrome, like the letters on the alley TV
+    for (let i = Math.round(d * 1.4); i > 0; i--) { x.fillStyle = i % 2 ? '#ee1068' : '#b00c5a'; x.fillText(text, px + i * 0.7, py + i * 0.7, maxW); }
+    x.fillStyle = color; x.fillText(text, px, py, maxW); x.fillStyle = chrome(x, py - size * 0.42, py + size * 0.42, color);
+  } else x.fillStyle = color;
+  x.fillText(text, px, py, maxW);
   x.restore();
 }

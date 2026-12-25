@@ -3,10 +3,10 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221300';
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
-import { BLADES } from './blades.js?v=12221300';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
+import { BLADES } from './blades.js?v=12250324';
 const COMFORT_NAMES = ['COMFY', 'NORMAL', 'FULL SEND'];
 const COMFORT_DESC = ['big tunnel, no spins, floor ring, speed cap', 'medium tunnel, no view spins', 'light tunnel, real flips, no limits'];
 
@@ -16,6 +16,7 @@ const OPTS = [
   { id: 'comfort', name: 'COMFORT', desc: '', color: 0x4dffd2 },
   { id: 'turn', name: 'TURNING', desc: '', color: 0x4dffd2 },
   { id: 'gfx', name: 'GRAPHICS', desc: '', color: 0x4dffd2 },
+  { id: 'tv', name: 'ALLEY TV', desc: '', color: 0xffc524 },
   { id: 'restart', name: 'RESTART', desc: 'same map, fresh start', color: 0xffaa22 },
   { id: 'quit', name: 'QUIT TO MENU', desc: 'back to the select screen', color: 0xff4d6d },
 ];
@@ -74,10 +75,10 @@ export class Pause {
       bar(x, on ? 20 : 34, y, CW - 54, h, on ? UI.yellow : '#000', on);
       x.textAlign = 'left'; x.fillStyle = on ? '#14081e' : '#ffffff'; x.font = 'italic 900 46px \"Arial Black\", Impact, sans-serif';
       const B = BLADES[this.game.swords.current];
-      const label = o.id === 'blade' ? 'L: ' + B.name : o.id === 'comfort' ? COMFORT_NAMES[st.comfort ?? 0] : o.id === 'turn' ? (st.snapTurn ? 'SNAP TURN' : 'SMOOTH TURN') : o.id === 'gfx' ? 'LOOKS: ' + st.gfx.toUpperCase() : o.name;
+      const label = o.id === 'blade' ? 'L: ' + B.name : o.id === 'comfort' ? COMFORT_NAMES[st.comfort ?? 0] : o.id === 'turn' ? (st.snapTurn ? 'SNAP TURN' : 'SMOOTH TURN') : o.id === 'gfx' ? 'LOOKS: ' + st.gfx.toUpperCase() : o.id === 'tv' ? 'ALLEY TV: ' + (st.tv === false ? 'OFF' : 'ON') : o.name;
       x.fillText((on ? '▶ ' : '') + label, 44, y + h / 2 + 2);
       x.textAlign = 'right'; x.fillStyle = on ? '#14081e' : '#b8a8e8'; x.font = '600 22px system-ui, sans-serif';
-      const d = o.id === 'blade' ? (B.desc || 'punch stuff') + (this.game.swords.owned.size > 1 ? ' · A = swap' : ' · go find a sword') : o.id === 'comfort' ? COMFORT_DESC[st.comfort ?? 0] + ' · A' : o.id === 'turn' ? (st.snapTurn ? 'easiest on the stomach' : 'smoother, spicier') + ' · A' : o.id === 'gfx' ? { auto: 'pretty until it lags', pretty: 'always pretty', fast: 'plain, best frame rate' }[st.gfx] + ' · A' : o.desc;
+      const d = o.id === 'tv' ? 'the little K.O. cartoons in the corner · A' : o.id === 'blade' ? (B.desc || 'punch stuff') + (this.game.swords.owned.size > 1 ? ' · A = swap' : ' · go find a sword') : o.id === 'comfort' ? COMFORT_DESC[st.comfort ?? 0] + ' · A' : o.id === 'turn' ? (st.snapTurn ? 'easiest on the stomach' : 'smoother, spicier') + ' · A' : o.id === 'gfx' ? { auto: 'pretty until it lags', pretty: 'always pretty', fast: 'plain, best frame rate' }[st.gfx] + ' · A' : o.desc;
       x.fillText(d, CW - 44, y + h / 2 + 2);
     });
     this.tex.needsUpdate = true;
@@ -148,6 +149,7 @@ export class Pause {
     play('ui', null, 0.7);
     if (OPTS[this.hi].id === 'blade') { this.cycleBlade(1); return null; }
     if (OPTS[this.hi].id === 'comfort') { g.applyComfort && g.applyComfort(((g.settings.comfort ?? 0) + 1) % 3); return null; }
+    if (OPTS[this.hi].id === 'tv') { g.settings.tv = g.settings.tv === false; try { localStorage.setItem('ricochet.tv', g.settings.tv ? '1' : '0'); } catch (e) {} return null; }
     if (OPTS[this.hi].id === 'gfx') { g.applyGfx({ auto: 'pretty', pretty: 'fast', fast: 'auto' }[g.settings.gfx]); return null; }
     if (OPTS[this.hi].id === 'turn') {
       g.settings.snapTurn = !g.settings.snapTurn;

@@ -5,28 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RICOCHET</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #73c7ff; font-family: system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #160a44; font-family: system-ui, sans-serif; }
   canvas { display: block; }
   #overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  #card { pointer-events: auto; background: rgba(18, 13, 28, 0.88); color: #fff; padding: 28px 34px; border-radius: 22px; max-width: 560px; max-height: 90vh; overflow-y: auto;
-          border: 4px solid #120d1c; box-shadow: 8px 8px 0 #ff4da6; }
+  #card { pointer-events: auto; background: rgba(14, 6, 44, 0.92); color: #fff; padding: 28px 34px; border-radius: 22px; max-width: 560px; max-height: 90vh; overflow-y: auto;
+          border: 4px solid #05031a; box-shadow: 8px 8px 0 #ee1068; }
   #overlay.mini { align-items: flex-start; justify-content: flex-start; }
   #overlay.mini #card { transform: scale(0.55); transform-origin: top left; opacity: 0.85; }
-  h1 { margin: 0; font: 900 64px Impact, "Arial Black", sans-serif; letter-spacing: 2px; color: #ffd91a;
-       text-shadow: 4px 4px 0 #ff4da6, -2px -2px 0 #120d1c, 2px -2px 0 #120d1c, -2px 2px 0 #120d1c; }
-  .tag { font: 900 20px Impact, sans-serif; color: #33ccff; margin-bottom: 14px; letter-spacing: 3px; }
-  #enter-vr { font: 900 30px Impact, sans-serif; padding: 14px 36px; border-radius: 14px; border: 4px solid #120d1c; cursor: pointer;
-              background: #4dff73; color: #120d1c; box-shadow: 5px 5px 0 #120d1c; margin: 8px 0 12px; }
+  h1 { margin: 0; font: 900 64px Impact, "Arial Black", sans-serif; letter-spacing: 2px; color: #ffc524;
+       text-shadow: 4px 4px 0 #ee1068, -2px -2px 0 #05031a, 2px -2px 0 #05031a, -2px 2px 0 #05031a; }
+  .tag { font: 900 20px Impact, sans-serif; color: #8f88ff; margin-bottom: 14px; letter-spacing: 3px; }
+  #enter-vr { font: 900 30px Impact, sans-serif; padding: 14px 36px; border-radius: 14px; border: 4px solid #05031a; cursor: pointer;
+              background: #ffc524; color: #05031a; box-shadow: 5px 5px 0 #05031a; margin: 8px 0 12px; }
   #enter-vr:disabled { background: #888; }
   #status { font-size: 14px; opacity: 0.85; margin-bottom: 10px; }
   details { font-size: 14px; line-height: 1.5; }
-  summary { cursor: pointer; font-weight: 700; color: #ffd91a; }
+  summary { cursor: pointer; font-weight: 700; color: #ffc524; }
   table { border-collapse: collapse; margin-top: 6px; }
   td { padding: 2px 10px 2px 0; vertical-align: top; }
-  td:first-child { color: #33ccff; font-weight: 700; white-space: nowrap; }
+  td:first-child { color: #8f88ff; font-weight: 700; white-space: nowrap; }
   .opts { margin-top: 10px; font-size: 14px; display: flex; gap: 18px; align-items: center; }
   .chars { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
-  .chars button { font: 900 18px Impact, sans-serif; padding: 8px 14px; border-radius: 10px; border: 3px solid #120d1c; cursor: pointer; background: #ddd; }
+  .chars button { font: 900 18px Impact, sans-serif; padding: 8px 14px; border-radius: 10px; border: 3px solid #05031a; cursor: pointer; background: #ddd; }
   .chars button.on { background: #4dff66; transform: scale(1.08); }
   .chars small { display: block; font: 600 11px sans-serif; }
 </style>
@@ -35,7 +35,7 @@
 <div id="overlay">
   <div id="card">
     <canvas id="logo" width="1000" height="360" style="width:100%;max-width:520px;height:auto;display:block;margin:-6px auto 0"></canvas>
-    <div class="tag">PROTOTYPE 0.3 · build <span id="build">12221300</span></div>
+    <div class="tag">COSMIC LANES UPDATE · build <span id="build">12250324</span></div>
     <button id="enter-vr" disabled>CHECKING VR…</button>
     <div id="status"></div>
     <details open>
@@ -66,6 +66,10 @@
         <tr><td>NEW STAGES</td><td>RAINBOW RAPIDS: start on a crystal spire and ride a rainbow sky-highway corkscrewing down through dash-ring chains, rails and a loop, then launch pads take you back up. REACTOR CORE: a round arena built for boss fights, with coolant pillars, a catwalk ring, dash rings and a boost pinwheel.</td></tr>
         <tr><td>CYCLONE</td><td>The boost TORNADO (hold dash + click slide) now leaves a twister behind for 2 seconds. It sucks rivals in, spins and lifts them, chips them as combo hits, then flings everyone out.</td></tr>
         <tr><td>SPEED COMBAT</td><td>HOMING CHAIN: land a homing attack with another rival within 14 m and homing recharges almost instantly, up to x5. AIR HANG: hit a juggled rival in the air and you both float so the combo keeps going. FINISHER: every 5th hit of a combo launches hard with bullet time. PARRY: dash right before a CPU punch lands for no damage, a stunned attacker and bullet time. COUNTER!</td></tr>
+        <tr><td>GRAVEYARD SHIFT</td><td>New mode: endless waves of fungus zombies in league shirts, on any stage. 3 lives. SHAMBLERS are slow, SPRINTERS leap, LISTENERS are blind but hear guns and sprinting (walk, or throw something to distract them), PUFFBALLS lob spores you can catch and throw back. Every 5th wave the HEADPIN turns up in armour: explosions, fire or a bowling ball crack it. Zombies drop power-up pins.</td></tr>
+        <tr><td>COSMIC LANES</td><td>New stage: a bowling alley for giants. Three working lanes with real pins. Bowl them, shoot them, or throw yourself. Knock all ten down for a STRIKE: HP and boost.</td></tr>
+        <tr><td>8 NEW GUNS</td><td>MOLOTOV (sets the floor on fire), BOWLER (a rolling bowling ball), STORMER (lightning that jumps between people), FREEZER (hold it on someone, then shatter them), DISCO (a mirror ball that lasers the room), SHRINKER, BEEHIVE, AIRHORN (blasts bullets back where they came from).</td></tr>
+        <tr><td>ALLEY TV</td><td>K.O.s now play a 90s bowling-screen cartoon. Get several in a row for DOUBLE, TURKEY and beyond. Turn it off in the pause menu.</td></tr>
         <tr><td>MEGAMIX</td><td>Every stage stitched into one map: a reactor hub plus 16 themed districts linked by rails, dash rings and launch pads. Play BATTLE ROYALE with up to 32 real CPUs, each dropping into a random district. After 40 seconds a purple storm shrinks toward the hub (6 HP/s outside it). In every royale and team match, CPUs and guns are now scattered randomly around the map.</td></tr>
         <tr><td>DOWNTOWN DASH</td><td>New 360 m city with 12 buildings you can walk into. Doors on the ground floor, windows you can dive out of upstairs, and launch pads in each stairwell that throw you up a floor. Rooftop grind rails link the skyline. There's also a boost tunnel and a plaza with a loop. The MEGAMIX city district now has real buildings too.</td></tr>
         <tr><td>HEALTH, NOT STOCKS</td><td>Falling off costs 35 HP instead of a stock. Rings heal you, and getting hit knocks rings out of you.</td></tr>
@@ -86,7 +90,7 @@
         <tr><td>SKY DUEL</td><td>Homing-attack, grapple or YANK someone who is also in the air and you both hang there trading hits. Land 6 = SKY SMASH (it goes where you swing). See a red "!" = hit them first to interrupt, dash to slip it, or put both fists up to block (desktop: hold C). Blast them into a wall = WALL SPLAT.</td></tr>
         <tr><td>MAKER GUNS</td><td>WAVEBOARD (fires a board and you are on it: look up to climb), YANKER (rips them to you), BRICKLAYER (aim level = wall, up = floating step, at your feet = springboard, or a panic platform if you are falling).</td></tr>
         <tr><td>TURTLE + BEAN</td><td>TURTLE starts with the MAGNUM and BOMB and his shell stops most of what hits his back. BEAN cannot be shot mid-dash and cupcakes drop nearby: +25 HP and full boost.</td></tr>
-        <tr><td>STORY + EXPLORE</td><td>EXPLORE mode: no enemies, all guns, 5 shards and one hidden story tape per stage (22 total). Tapes unlock each fighter's story in the STORY LOG on the menu. New here? Pick TUTORIAL.</td></tr>
+        <tr><td>STORY + EXPLORE</td><td>EXPLORE mode: no enemies, all guns, 5 shards and one hidden story tape per stage (one on every stage). Tapes unlock each fighter's story in the STORY LOG on the menu. New here? Pick TUTORIAL.</td></tr>
         <tr><td>MORE GUNS</td><td>FLAMER (full-auto short-range fire), SLUGGER (point-blank truck-hit slug), MAGNUM (6-shot hand cannon, 1 ricochet), SAWBLADE (saw that pings off walls 6 times and slices through everyone).</td></tr>
         <tr><td>SPIRE SIEGE</td><td>On TOPPLE TOWERS every team gets a block tower over the void with a SPAWN CORE on its first floor. Blast out a level and everything above it falls; some falling blocks break into loose scrap. Grab scraps with a grip and release to throw them for a heavy hit. Smash every enemy core to win. Health depletes from hits; grab glowing medkits to recover. Use the BOMB (gun 9): lob it at walls, or drop it at your feet to BOMB JUMP</td></tr>
         <tr><td>MAKO</td><td>Click slide in the air while pushing a direction to spend boost on a forward TIDE SURGE. Stick still = normal ground pound.</td></tr>
@@ -129,6 +133,6 @@
     </div>
   </div>
 </div>
-<script type="module" src="js/main.js?v=12221300"></script>
+<script type="module" src="js/main.js?v=12250324"></script>
 </body>
 </html>

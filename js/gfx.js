@@ -1,5 +1,5 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
 
 // three bands with SOFT edges
 const ramp = new Uint8Array(96 * 4), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -24,6 +24,10 @@ const LIGHT = `if (rcHi > 0.5) {
   #if NUM_HEMI_LIGHTS > 0
     float rcR = 1.0 - clamp(dot(normal, rcV), 0.0, 1.0);
     outgoingLight += hemisphereLights[0].skyColor * (rcR * rcR * rcR * RC_GLOSS * rcDull * 0.2);
+    // fake raytracing, 1996 edition: the whole world reflects a bright sky, a hard horizon and a dark checkered floor
+    vec3 rcQ = reflect(-rcV, normal) * mat3(viewMatrix); float rcS = smoothstep(-0.02, 0.05, rcQ.y) * (1.0 - 0.75 * smoothstep(0.02, 0.85, rcQ.y));
+    vec2 rcF = rcQ.xz / max(0.08, -rcQ.y) * 1.6; float rcK = step(0.0, sin(rcF.x * 3.1416) * sin(rcF.y * 3.1416)) * step(rcQ.y, -0.22) * smoothstep(0.7, 0.2, fwidth(rcF.x) + fwidth(rcF.y));
+    outgoingLight = mix(outgoingLight, outgoingLight * 0.55 + hemisphereLights[0].skyColor * (0.62 * rcS + 0.12 * rcK), RC_GLOSS * rcDull * (0.1 + 0.42 * rcR));
   #endif
 }
 #include <opaque_fragment>`;
@@ -31,7 +35,8 @@ const WEAR = `#include <color_fragment>
 if (rcHi > 0.5) {
   float rcDist = length(vViewPosition); vec3 rcW = cameraPosition - vViewPosition * mat3(viewMatrix), rcA = abs(normalize(vNormal) * mat3(viewMatrix));
   vec2 rcU = rcA.y > 0.6 ? rcW.xz : rcA.x > rcA.z ? rcW.zy : rcW.xy;
-  diffuseColor.rgb *= 0.8 + 0.36 * (rcNoise(rcU * 0.23) * 0.6 + (rcDist < 45.0 ? mix(rcNoise(rcU * 1.3), 0.5, rcDist / 45.0) : 0.5) * 0.4);
+  if (rcA.y > 0.9) { vec2 rcC = floor(rcU / 4.0); diffuseColor.rgb *= 1.0 + (mod(rcC.x + rcC.y, 2.0) - 0.5) * 0.2 * clamp(1.0 - rcDist / 110.0, 0.0, 1.0); }   // checkerboard floors, obviously
+  diffuseColor.rgb *= 0.88 + 0.22 * (rcNoise(rcU * 0.23) * 0.6 + (rcDist < 45.0 ? mix(rcNoise(rcU * 1.3), 0.5, rcDist / 45.0) : 0.5) * 0.4);
   vec2 rcG = (0.5 - abs(fract(rcU / 4.0) - 0.5)) * 4.0; float rcE = 0.012 + rcDist * 0.0016;
   diffuseColor.rgb *= 1.0 - (1.0 - smoothstep(rcE, rcE * 2.2, min(rcG.x, rcG.y))) * 0.34 * clamp(1.0 - rcDist / 70.0, 0.0, 1.0) * step(0.985, max(rcA.x, max(rcA.y, rcA.z)));
 }`;
@@ -153,7 +158,10 @@ export function textTexture(text, color = '#fff', fontPx = 96, stroke = true) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (stroke) { const d = fontPx * 0.07; ctx.lineJoin = 'round'; ctx.lineWidth = fontPx * 0.18; ctx.strokeStyle = '#050814'; ctx.fillStyle = '#050814';
     ctx.strokeText(text, w / 2 + d, c.height / 2 + d); ctx.fillText(text, w / 2 + d, c.height / 2 + d); ctx.strokeText(text, w / 2, c.height / 2); }
-  ctx.fillStyle = color; ctx.fillText(text, w / 2, c.height / 2);
+  { const cy = c.height / 2, n = Math.max(2, Math.round(fontPx * 0.06)); for (let i = n; i > 0; i--) { ctx.fillStyle = '#c40d5c'; ctx.fillText(text, w / 2 + i * 0.8, cy + i * 0.8); }
+    ctx.fillStyle = color; ctx.fillText(text, w / 2, cy);
+    const g = ctx.createLinearGradient(0, cy - fontPx * 0.42, 0, cy + fontPx * 0.42); for (const [k, v] of [[0, 'rgba(255,255,255,0.95)'], [0.3, 'rgba(255,255,255,0.1)'], [0.5, 'rgba(255,255,255,0)'], [0.53, 'rgba(20,4,60,0.5)'], [0.57, 'rgba(255,255,255,0.8)'], [0.8, 'rgba(255,255,255,0)']]) g.addColorStop(k, v);
+    ctx.fillStyle = g; ctx.fillText(text, w / 2, cy); }
   t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.userData.aspect = w / c.height;

@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import { impact } from './fx.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import { impact } from './fx.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
 
 export const fighters = [];
 export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel
@@ -20,6 +20,12 @@ export function applyHit(f, h) {
   if (h.source && h.source.team !== undefined && h.source.team === f.team) return;
   const hitTime = Number.isFinite(h.time) ? h.time : performance.now() / 1000;
   f.lastHitBy = h.source || null; f.lastHitAt = hitTime; f.lastHitAction = h.trajectoryAction || null;
+  if (h.dot) {   // standing in something nasty: steady HP loss, no launch, no combo, no guard
+    if (f.health <= 0) return;
+    f.health = Math.max(0, f.health - h.damage * 2 * (h.source?.dealMul ?? 1)); f.lastDamage = h.damage * 2; if (f.onHit) f.onHit(h, 0);
+    if (hitTime > (f.dotWordT || 0) || hitTime < (f.dotWordT || 0) - 5) { f.dotWordT = hitTime + 1.2; impact(h.point, h.kind === 'fire' ? 0xff7a1a : 0xb6ff4d, h.kind === 'fire' ? 'BURNING!' : 'GROSS!', 0.7); }
+    return;
+  }
   const guard = f.guard ? f.guard(h) : 1;
   if (f.health <= 0) return;
   // MELEE CLASH: two fighters land melee on each other within 0.18 s = blades clang, both get shoved apart, no damage.
@@ -37,7 +43,7 @@ export function applyHit(f, h) {
   if (h.melee && src) { src.lastMeleeOn = f; src.lastMeleeAt = hitTime; }
   // CLOSE-UP BONUS: melee hits 15% harder than bullets (was 25% + a heal: rushing was a free win)
   const closeUp = h.melee ? 1.15 : 1;
-  const dmg = Math.max(0, h.damage * guard * closeUp * (h.source?.duelMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
+  const dmg = Math.max(0, h.damage * guard * closeUp * (h.source?.duelMul ?? 1) * (h.source?.dealMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);
   f.lastDamage = dmg * 2;

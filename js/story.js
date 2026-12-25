@@ -1,12 +1,12 @@
 // Story + exploration: captions, rival intros, the hidden memory tapes + shards, EXPLORE mode, and the TUTORIAL.
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, hex } from './gfx.js?v=12221300';
-import { impact } from './fx.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
-import { CHARS } from './characters.js?v=12221300';
-import { fighters } from './combat.js?v=12221300';
-import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, hex } from './gfx.js?v=12250324';
+import { impact } from './fx.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
+import { CHARS } from './characters.js?v=12250324';
+import { fighters } from './combat.js?v=12250324';
+import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12250324';
 
 const KEY = 'ricochet.tapes';
 const load = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { return new Set(); } };
@@ -187,11 +187,11 @@ function wrap(x, text, w) {
 export function drawStoryPage(x, W, H, charId, portrait) {
   const c = CHARS.find((q) => q.id === charId) || CHARS[0], s = CAST[c.id], open = arcOpen(), col = colorOf(c.name);
   const T = (t, px, py, font, fill, mw = 900, lh = 0) => { x.font = font; x.fillStyle = fill; const ls = lh ? wrap(x, t, mw) : [t]; ls.forEach((l, i) => x.fillText(l, px, py + i * lh, mw)); return py + ls.length * lh; };
-  T('STORY LOG', 60, 96, 'italic 900 64px "Arial Black", Impact, sans-serif', '#ffd21f');
+  T('STORY LOG', 60, 96, 'italic 900 64px "Arial Black", Impact, sans-serif', '#ffc524');
   T(`${tapeCount()} / ${tapeTotal} tapes. Play EXPLORE on any stage to hunt them, or stumble on one mid-match.`, 480, 90, '600 24px system-ui, sans-serif', '#9fb8ff', 1050);
   let y = 150;
   for (const l of PREMISE) y = T(l, 60, y, '600 22px system-ui, sans-serif', '#e2ebff', 1900, 28);
-  x.fillStyle = '#0b1338'; x.beginPath(); x.roundRect(50, 280, 900, 850, 24); x.fill(); x.lineWidth = 5; x.strokeStyle = col; x.stroke();
+  x.fillStyle = '#120838'; x.beginPath(); x.roundRect(50, 280, 900, 850, 24); x.fill(); x.lineWidth = 5; x.strokeStyle = col; x.stroke();
   if (portrait) x.drawImage(portrait, 70, 300, 250, 361);
   if (s) {
     T(c.name, 345, 360, 'italic 900 60px "Arial Black", Impact, sans-serif', col, 580);

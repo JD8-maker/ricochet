@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import { LIGHTS } from './world.js?v=12221300';
-import { GFX } from './gfx.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import { LIGHTS } from './world.js?v=12250324';
+import { GFX } from './gfx.js?v=12250324';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -36,6 +36,11 @@ export const SKIES = {
   synth: {
     top: 0x12002e, horizon: 0xff3fa4, bottom: 0x2a0640, sun: { dir: [0, 0.12, -1], color: 0xffcf4d, size: 0.13, glow: 1.0 },
     stars: 900, fx: 0, hemi: [0xffb8f0, 0x3a1060, 1.15], light: [0xffb0d8, 2.0], cloud: 0x7a3aa8, sea: 0x2a0a4e,
+  },
+  // the bowling alley: black light, hot pink horizon, a ridiculous number of stars
+  lanes: {
+    top: 0x0a0428, horizon: 0xb0128f, bottom: 0x1a0850, sun: { dir: [0.35, 0.3, -0.9], color: 0xffc524, size: 0.06, glow: 0.5 },
+    stars: 1500, fx: 3, hemi: [0xd8c8ff, 0x5a1a8a, 1.35], light: [0xfff0ff, 2.0], cloud: 0x5b2bd6, sea: 0x2a0a6e,
   },
   // deep space: black, purple nebula, a giant ringed planet, dust floating past
   cosmos: {

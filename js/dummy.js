@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12221300';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12221300';
-import { makeHittable, ringOut } from './combat.js?v=12221300';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, active as projectiles } from './projectiles.js?v=12221300';
-import { GUN_VORTEX } from './weapons.js?v=12221300';
-import { impact } from './fx.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
-import { CAST } from './story-data.js?v=12221300';
-import { nearestRail, railPoint, pads } from './world.js?v=12221300';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12250324';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12250324';
+import { makeHittable, ringOut } from './combat.js?v=12250324';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, active as projectiles } from './projectiles.js?v=12250324';
+import { GUN_VORTEX } from './weapons.js?v=12250324';
+import { impact } from './fx.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
+import { CAST } from './story-data.js?v=12250324';
+import { nearestRail, railPoint, pads } from './world.js?v=12250324';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12250324';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -25,6 +25,7 @@ export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
   grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
   clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM, railmaker: SNIPE, portal: BOLT, flamer: FLAME, slugger: SLUG, magnum: MAG, sawblade: SAW, waveboard: SPINDRIVE, yanker: BOLT, bricklayer: BOLT,
+  molotov: MOLOTOV, bowler: BOWL, stormer: 'zap', freezer: FROST, disco: DISCO, shrinker: TINY, beehive: HIVE, airhorn: 'honk',
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
   const cfg = p.cfg;
@@ -361,7 +362,7 @@ export class Dummy {
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
     const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
-    const modesWithHealth = ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill'];
+    const modesWithHealth = ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'zombies'];
     const healthMode = modesWithHealth.includes(globalThis.RICOCHET?.modes?.mode) || !!globalThis.RICOCHET?.modes?.isSiege;
     const hp = Math.max(0, Math.ceil(this.health ?? 100));
     const damageLabel = healthMode ? `HP ${hp}` : `${Math.round(this.damage)}%`;
@@ -395,6 +396,10 @@ export class Dummy {
     this.nextFire = now + 3.5;
     const orb = forceOrb ?? (this.mode === 2 || (this.mode === 3 && this.shot % 2 === 1));
     this.shot++;
+    if (forceCfg === 'zap' || forceCfg === 'honk') {
+      const from = this.root.position.clone().setY(this.root.position.y + 1.4), to = this.target.pos.clone().setY(this.target.pos.y + 1).sub(from), G = globalThis.RICOCHET?.gadgets;
+      if (to.length() > (forceCfg === 'zap' ? 22 : 11) || !G) forceCfg = BOLT; else { if (forceCfg === 'zap') { G.zap(from, to.normalize(), this.team, this, now); play('zap', from, 0.8); } else G.honk(from, to.normalize(), this.team, this, now); return true; }
+    }
     const cfg = forceCfg || (orb ? ORB : BOLT);
     const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.root.quaternion);
     const muzzle = this.root.position.clone().setY(this.root.position.y + 1.4).addScaledVector(fwd, 0.5 + cfg.radius);
@@ -411,6 +416,8 @@ export class Dummy {
       play('punch', muzzle, 0.6);
       return true;
     }
+    if (cfg === FROST) { for (let i = 0; i < 6; i++) spawn(FROST, muzzle.clone(), dir.clone().add(_g.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.14)).normalize().multiplyScalar(speed), this.team, this, now); play('whoosh', muzzle, 0.6); return true; }
+    if (cfg.burst || cfg === BOMB) dir.y += Math.min(0.55, 0.012 * muzzle.distanceTo(this.target.pos) * cfg.gravity / 15);   // lob it, don't drop it on your own foot
     if (cfg === STING || cfg === SWARM) {     // bursts: a needle spray or a 3-missile volley that curves in
       const n = cfg === STING ? 6 : 3;
       for (let i = 0; i < n; i++) {

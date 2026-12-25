@@ -2,7 +2,7 @@
 // scheduler queues 16th notes a little ahead of time; drums, bass, pads, arpeggios and a wandering lead melody are
 // layered by INTENSITY (0..1): calm in the menu, full band in a match, everything (lead + extra hats) during
 // Overdrive / a close brawl / a running clock.
-import { audioCtx, audioOut } from './sfx.js?v=12221300';
+import { audioCtx, audioOut } from './sfx.js?v=12250324';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // chord = semitone offsets from the song root
@@ -13,6 +13,7 @@ const SONGS = {
   city:    { name: 'NEON INSOMNIA',       bpm: 124, root: 45, drums: 'four',  bass: 'pulse',  arp: 'fast', wave: 'sawtooth', pad: 'sawtooth', prog: [[0, 3, 7], [-4, 0, 3], [3, 7, 10], [-2, 2, 5]], scale: [0, 2, 3, 5, 7, 8, 10] },
   volcano: { name: 'MOSH PIT MELTDOWN',   bpm: 152, root: 40, drums: 'metal', bass: 'chug',   arp: 'fast', wave: 'sawtooth', pad: 'square',   prog: [[0, 7, 12], [1, 8, 13], [0, 7, 12], [-2, 5, 10]], scale: [0, 1, 3, 5, 7, 8, 10] },
   ice:     { name: 'BRAINFREEZE',         bpm: 110, root: 47, drums: 'break', bass: 'sub',    arp: 'bell', wave: 'triangle', pad: 'sine',     prog: [[0, 3, 7, 10], [5, 8, 12], [-4, 0, 3, 7], [-5, -1, 2, 7]], scale: [0, 2, 3, 5, 7, 8, 10] },
+  lanes:   { name: 'COSMIC BOWL \'96',     bpm: 134, root: 45, drums: 'four',  bass: 'octave', arp: 'fast', wave: 'square',   pad: 'sawtooth', prog: [[0, 3, 7, 10], [5, 8, 12], [-4, 0, 3, 7], [-2, 2, 5]], scale: [0, 2, 3, 5, 7, 8, 10] },
   space:   { name: 'ZERO-G DRIFT',        bpm: 92,  root: 43, drums: 'half',  bass: 'sub',    arp: 'bell', wave: 'sine',     pad: 'sawtooth', prog: [[0, 4, 7, 11, 18], [2, 6, 9, 14], [0, 4, 7, 11, 18], [2, 6, 9, 13]], scale: [0, 2, 4, 6, 7, 9, 11] },
 };
 

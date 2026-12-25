@@ -1,41 +1,44 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import { SwordRack } from './blades.js?v=12221300';
-import { Shadows } from './shadows.js?v=12221300';
-import { GFX } from './gfx.js?v=12221300';
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12221300';
-import { Events } from './events.js?v=12221300';
-import { Juice } from './juice.js?v=12221300';
-import { updateBlocks } from './blocks.js?v=12221300';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12221300';
-import { Rings } from './rings.js?v=12221300';
-import { Lobby } from './lobby.js?v=12221300';
-import { Player } from './player.js?v=12221300';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12221300';
-import { Hand } from './hands.js?v=12221300';
-import { Tricks } from './tricks.js?v=12221300';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12221300';
-import { Frontiers } from './frontiers.js?v=12221300';
-import { Commander } from './command.js?v=12221300';
-import { Pause } from './pause.js?v=12221300';
-import { CHARS } from './characters.js?v=12221300';
-import { updateSky } from './sky.js?v=12221300';
-import { ArmShot } from './armshot.js?v=12221300';
-import { drawLogo } from './logo.js?v=12221300';
-import { Music } from './music.js?v=12221300';
-import { Modes, GAME_MODES } from './modes.js?v=12221300';
-import { Weapons } from './weapons.js?v=12221300';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12221300';
-import { SkyDuel } from './skyduel.js?v=12221300';
-import { Story } from './story.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12221300';
-import { Body } from './body.js?v=12221300';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12221300';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12221300';
-import { initFx, updateFx, impact } from './fx.js?v=12221300';
-import { initAudio, play } from './sfx.js?v=12221300';
-import { GEO, mesh, setColor } from './gfx.js?v=12221300';
+import { SwordRack } from './blades.js?v=12250324';
+import { Shadows } from './shadows.js?v=12250324';
+import { GFX } from './gfx.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12250324';
+import { Events } from './events.js?v=12250324';
+import { Juice } from './juice.js?v=12250324';
+import { updateBlocks } from './blocks.js?v=12250324';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12250324';
+import { Rings } from './rings.js?v=12250324';
+import { Lobby } from './lobby.js?v=12250324';
+import { Player } from './player.js?v=12250324';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12250324';
+import { Hand } from './hands.js?v=12250324';
+import { Tricks } from './tricks.js?v=12250324';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12250324';
+import { Frontiers } from './frontiers.js?v=12250324';
+import { Commander } from './command.js?v=12250324';
+import { Pause } from './pause.js?v=12250324';
+import { CHARS } from './characters.js?v=12250324';
+import { updateSky } from './sky.js?v=12250324';
+import { ArmShot } from './armshot.js?v=12250324';
+import { drawLogo } from './logo.js?v=12250324';
+import { Music } from './music.js?v=12250324';
+import { Modes, GAME_MODES } from './modes.js?v=12250324';
+import { Weapons, WEAPONS } from './weapons.js?v=12250324';
+import { Gadgets } from './gadgets.js?v=12250324';
+import { Screens } from './screens.js?v=12250324';
+import { Lanes } from './lanes.js?v=12250324';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12250324';
+import { SkyDuel } from './skyduel.js?v=12250324';
+import { Story } from './story.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12250324';
+import { Body } from './body.js?v=12250324';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12250324';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12250324';
+import { initFx, updateFx, impact } from './fx.js?v=12250324';
+import { initAudio, play } from './sfx.js?v=12250324';
+import { GEO, mesh, setColor } from './gfx.js?v=12250324';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -115,6 +118,7 @@ const weapons = new Weapons(game, scene, right); game.weapons = weapons;
 // dual wield (menu option): the left hand gets its own copy of whatever gun the right hand has out
 const leftWeapons = new Weapons(game, scene, left); leftWeapons.follow = weapons; game.leftWeapons = leftWeapons;
 const leftBlaster = new Blaster(game, left);
+game.weaponTable = WEAPONS;
 const swords = new SwordRack(game, (B) => {   // swords work like guns: find them, keep them, swap them
   play(B.reach ? 'clang' : 'grab', left.worldPos(new THREE.Vector3()), 0.5); left.pulse(0.5, 50);
   impact(left.worldPos(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0)), B.color || 0xffffff, B.name, 0.45);
@@ -160,14 +164,17 @@ game.pickCharacter = pickCharacter;
 // ------------------------------------------------------------ selection screen + matches
 game.inLobby = true;
 const lobby = new Lobby(game, scene); game.lobby = lobby;
+const screens = new Screens(game, camera); game.screens = screens;
 const modes = new Modes(game, scene, camera); game.modes = modes;
+const gadgets = new Gadgets(game, scene); game.gadgets = gadgets;
+const lanes = new Lanes(game, scene); game.lanes = lanes;
 const events = new Events(game, modes); game.events = events;
 const story = new Story(game, scene, camera); game.story = story;
 hitHooks.push((f, h) => { if (h.source === player && h.melee) story.onEvent('landed'); });
 function teleport(p) { player.pos.copy(p); player.vel.set(0, 0, 0); player.state = 'air'; player.rig.position.set(0, 0, 0); player.rig.rotation.set(0, 0, 0); }
 function clearProjectiles() { for (const p of [...projectiles]) p.despawn(); if (game.frontiers) game.frontiers.clear(); if (game.duel) game.duel.clear(); if (game.weapons) game.weapons.clearGadgets(); }
 function enterLobby() {
-  modes.stop(); events.reset(); music.play('menu');
+  modes.stop(); events.reset(); music.play('menu'); screens.clear();
   game.inLobby = true; player.spawn.copy(lobby.spawn); teleport(lobby.spawn); clearProjectiles();
   lobby.charId = player.char.id; lobby.refresh();
 }
@@ -177,10 +184,11 @@ game.startMatch = (mapId) => {
   if (gm && gm.map) mapId = gm.map;   // SPIRE SIEGE always plays on TOPPLE TOWERS
   events.reset();
   if (mapId !== loadedMap) { loadMap(mapId, scene); loadedMap = mapId; }
+  screens.worldTvs = mapId !== 'park';
   const map = MAPS.find((m) => m.id === mapId);
   player.spawn.set(...map.spawn); dummy.spawn.set(...map.dummy);
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
-  clearProjectiles(); teleport(player.spawn); player.damage = 0; player.health = player.maxHealth || 100; player.rings = 0;
+  clearProjectiles(); screens.clear(); lanes.reset(); teleport(player.spawn); player.damage = 0; player.health = player.maxHealth || 100; player.rings = 0;
   game.inLobby = false;
   const selectedGunMode = ['map', 'all', 'off'].includes(game.settings.guns) ? game.settings.guns : 'map';
   game.settings.guns = selectedGunMode;
@@ -593,12 +601,12 @@ function loop() {
   if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
   wasOverdrive = overdrive.active;
   const wdt = now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
-  updateWorld(wdt, now);
+  game.worldDt = wdt; updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);
   modes.updateFighters(wdt, now);
   updateBlocks(wdt, now);
-  modes.tick(dt, now);
+  gadgets.tick(wdt, now); lanes.tick(wdt, now); modes.tick(dt, now); screens.tick(now);
   events.tick(dt, now);
   ram(now); grindFx(dt, now);
   if (!commander.menu) game.rings.tick(wdt, now);

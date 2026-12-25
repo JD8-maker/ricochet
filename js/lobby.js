@@ -3,18 +3,18 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12221300';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12221300';
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, hex } from './gfx.js?v=12221300';
-import { CHARS, buildFigure } from './characters.js?v=12221300';
-import { MAPS, loadMap } from './maps.js?v=12221300';
-import { updateSky, SKIES } from './sky.js?v=12221300';
-import { drawLogo } from './logo.js?v=12221300';
-import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
-import { GAME_MODES, bestText } from './modes.js?v=12221300';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12250324';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, hex } from './gfx.js?v=12250324';
+import { CHARS, buildFigure } from './characters.js?v=12250324';
+import { MAPS, loadMap } from './maps.js?v=12250324';
+import { updateSky, SKIES } from './sky.js?v=12250324';
+import { drawLogo, onLogo } from './logo.js?v=12250324';
+import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
+import { GAME_MODES, bestText } from './modes.js?v=12250324';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -61,7 +61,7 @@ export class Lobby {
       const dot = mesh(GEO.sphere, 0x4dffd2, { parent: scene, emissive: 1, outline: false }); dot.scale.setScalar(0.035); dot.visible = false;
       return { l, dot, wasBehind: false };
     });
-    this.refresh();
+    this.refresh(); onLogo(() => this.refresh());
   }
 
   // ---------------------------------------------------------------- offscreen renders -> canvases
@@ -100,7 +100,7 @@ export class Lobby {
       volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]],
       rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
-      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], causeway: [[250, 180, 270], [0, 18, 0]],
+      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], lanes: [[34, 26, 40], [0, 5, -20]], causeway: [[250, 180, 270], [0, 18, 0]],
       mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]],
       overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]], lagoon: [[110, 90, 140], [0, 0, 0]], rapids: [[120, 110, 140], [0, 30, 0]], reactor: [[70, 55, 80], [0, 4, 0]], megamix: [[320, 260, 360], [0, 0, 0]], downtown: [[220, 160, 260], [0, 10, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
@@ -131,22 +131,22 @@ export class Lobby {
     }
     x.restore();
 
-    drawLogo(x, 40, 6, 480, { t: now });
+    drawLogo(x, 44, 8, 430, { t: now });
     headline(x, 'BUILD YOUR FIGHT', 680, 92, 52, UI.yellow);
     x.fillStyle = '#9fb8ff'; x.font = '600 24px system-ui, sans-serif';
     x.fillText('Pick a fighter, stage and rules, then jump straight in.', 682, 151);
 
     {   // STORY LOG button
       const hov = this.hoverId === 'story', on = this.view === 'story';
-      card(x, 1640, 60, 368, 84, on ? '#ff7a6b' : hov ? '#ffffff' : '#ffd21f', hov ? '#3a64d8' : '#1f45c8', true);
+      card(x, 1640, 60, 368, 84, on ? '#ff7a6b' : hov ? '#ffffff' : '#ffc524', hov ? '#6a5fff' : '#4a3df0', true);
       x.fillStyle = '#ffffff'; x.font = 'italic 900 30px \"Arial Black\", Impact, sans-serif'; x.textAlign = 'center'; x.fillText(on ? '◀ BACK' : 'STORY LOG', 1824, 100);
       x.fillStyle = '#ffe17a'; x.font = '800 18px system-ui, sans-serif'; x.fillText(on ? 'to the fight' : `${tapeCount()} / ${tapeTotal} tapes found`, 1824, 128); x.textAlign = 'left';
     }
     if (this.view === 'story') {
-      x.fillStyle = '#0d1640'; x.fillRect(30, 30, 1560, 120); x.fillRect(30, 150, 1988, 1000);
+      x.fillStyle = '#130a3e'; x.fillRect(30, 30, 1560, 120); x.fillRect(30, 150, 1988, 1000);
       drawStoryPage(x, CW, CH, this.charId, this.portraits[this.charId]);
       R.push({ id: 'story', x: 1640, y: 60, w: 368, h: 84 });
-      ['◀', '▶'].forEach((t, i) => { const bx = 70 + i * 130; card(x, bx, 1062, 118, 56, '#ffd21f', '#1f45c8', this.hoverId === 'storychar:' + (i ? 1 : -1)); x.fillStyle = '#fff'; x.font = '900 28px system-ui, sans-serif'; x.fillText(t, bx + 44, 1100); R.push({ id: 'storychar:' + (i ? 1 : -1), x: bx, y: 1062, w: 118, h: 56 }); });
+      ['◀', '▶'].forEach((t, i) => { const bx = 70 + i * 130; card(x, bx, 1062, 118, 56, '#ffc524', '#4a3df0', this.hoverId === 'storychar:' + (i ? 1 : -1)); x.fillStyle = '#fff'; x.font = '900 28px system-ui, sans-serif'; x.fillText(t, bx + 44, 1100); R.push({ id: 'storychar:' + (i ? 1 : -1), x: bx, y: 1062, w: 118, h: 56 }); });
       this.rects = R; this.tex.needsUpdate = true; this.dirty = false; return;
     }
     R.push({ id: 'story', x: 1640, y: 60, w: 368, h: 84 });
@@ -156,7 +156,7 @@ export class Lobby {
       const cols = CHARS.length > 12 ? 5 : 4, cw = cols === 5 ? 194 : 242;
       const cx = 40 + (i % cols) * cw, cy = 195 + Math.floor(i / cols) * 117;
       const w = cw - 10, h = 109, id = 'char:' + c.id, sel = c.id === this.charId, hov = this.hoverId === id;
-      card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#3a64d8' : '#24357a', sel ? '#1f45c8' : '#0d1640', sel);
+      card(x, cx, cy, w, h, sel ? charColor(c) : hov ? '#6a5fff' : '#3a2a9a', sel ? '#4a3df0' : '#130a3e', sel);
       if (this.portraits[c.id]) x.drawImage(this.portraits[c.id], cx + 6, cy + 4, 70, 100);
       x.fillStyle = sel ? '#ffffff' : charColor(c); x.font = 'italic 900 28px \"Arial Black\", Impact, sans-serif';
       x.fillText(c.name, cx + 82, cy + 32, w - 88);
@@ -170,7 +170,7 @@ export class Lobby {
     // Selected fighter profile
     {
       const px = 1040, py = 195, w = 968, h = 440;
-      card(x, px, py, w, h, charColor(c0), '#0b1338', true);
+      card(x, px, py, w, h, charColor(c0), '#120838', true);
       x.fillStyle = 'rgba(15,10,28,0.45)'; x.beginPath(); x.roundRect(px + 8, py + 8, w - 16, h - 16, 18); x.fill();
       if (this.portraits[c0.id]) x.drawImage(this.portraits[c0.id], px + 20, py + 18, 280, 404);
       const tx = px + 320;
@@ -207,13 +207,13 @@ export class Lobby {
     x.fillStyle = '#9fb8ff'; x.font = '600 17px system-ui, sans-serif';
     x.fillText(forced ? 'This mode uses a fixed stage.' : 'Choose a stage · ' + (page + 1) + ' / ' + pageCount, 190, 697);
     if (forced) {
-      card(x, 1370, 670, 238, 40, '#24357a', '#0d1640', false);
+      card(x, 1370, 670, 238, 40, '#3a2a9a', '#130a3e', false);
       x.fillStyle = '#ffe17a'; x.font = '800 15px system-ui, sans-serif'; x.textAlign = 'center';
       x.fillText('LOCKED: ' + (MAPS[forcedIndex]?.name || forced).toUpperCase(), 1489, 695, 218); x.textAlign = 'left';
     } else {
       [['prev', 1390, '◀ PREV'], ['next', 1502, 'NEXT ▶']].forEach(([id, px, label]) => {
         const hov = this.hoverId === 'mapPage:' + id;
-        card(x, px, 670, 106, 40, hov ? '#3a64d8' : '#24357a', '#0d1640', false);
+        card(x, px, 670, 106, 40, hov ? '#6a5fff' : '#3a2a9a', '#130a3e', false);
         x.fillStyle = '#ffffff'; x.font = '900 15px system-ui, sans-serif'; x.textAlign = 'center';
         x.fillText(label, px + 53, 696); x.textAlign = 'left';
         R.push({ id: 'mapPage:' + id, x: px, y: 670, w: 106, h: 40 });
@@ -222,7 +222,7 @@ export class Lobby {
     MAPS.slice(page * perPage, page * perPage + perPage).forEach((m, i) => {
       const mx = 40 + i * 225, my = 716, w = 215, h = 224, id = 'map:' + m.id;
       const sel = forced ? m.id === forced : m.id === this.mapId, hov = this.hoverId === id;
-      card(x, mx, my, w, h, sel ? '#4dffd2' : hov ? '#3a64d8' : '#24357a', sel ? '#1f45c8' : '#0d1640', sel);
+      card(x, mx, my, w, h, sel ? '#4dffd2' : hov ? '#6a5fff' : '#3a2a9a', sel ? '#4a3df0' : '#130a3e', sel);
       const th = this.thumbs[m.id];
       if (th) x.drawImage(th, mx + 8, my + 8, w - 16, 104);
       else {
@@ -246,7 +246,7 @@ export class Lobby {
       ['opt:music', 'MUSIC', S.music !== false, this.game.music ? this.game.music.title.toLowerCase() : 'map soundtrack'],
       ['opt:events', 'EVENTS', S.events !== false, 'map-wide chaos during a match']].forEach(([id, label, on, sub], i) => {
       const oy = rowTop + i * rowStep, hov = this.hoverId === id;
-      card(x, ox, oy, ow, rowH, on ? '#4dff8a' : hov ? '#3a64d8' : '#24357a', on ? '#1d5a41' : '#0d1640', on);
+      card(x, ox, oy, ow, rowH, on ? '#4dff8a' : hov ? '#6a5fff' : '#3a2a9a', on ? '#1d5a41' : '#130a3e', on);
       x.fillStyle = on ? '#4dff8a' : '#5a4a8a'; x.beginPath(); x.roundRect(ox + 12, oy + 8, 48, 24, 12); x.fill();
       x.fillStyle = '#ffffff'; x.beginPath(); x.arc(on ? ox + 48 : ox + 24, oy + 20, 8, 0, Math.PI * 2); x.fill();
       x.font = 'italic 900 17px \"Arial Black\", Impact, sans-serif'; x.fillStyle = '#ffffff'; x.fillText(label, ox + 72, oy + 18);
@@ -258,13 +258,13 @@ export class Lobby {
       const cpuW = 190, countX = ox + 198, countW = ow - 198;
       const count = [4, 8, 12, 16, 24, 32].includes(Number(S.arenaPlayers)) ? Number(S.arenaPlayers) : 8;
       const cpuHover = this.hoverId === 'opt:cpu', countHover = this.hoverId === 'opt:arenaPlayers';
-      card(x, ox, oy, cpuW, 42, cpuHover ? '#ffffff' : col, '#0d1640', true);
+      card(x, ox, oy, cpuW, 42, cpuHover ? '#ffffff' : col, '#130a3e', true);
       x.fillStyle = col; x.beginPath(); x.roundRect(ox + 9, oy + 9, 42, 23, 11); x.fill();
       x.fillStyle = '#14081e'; x.font = '900 11px system-ui, sans-serif'; x.textAlign = 'center';
       x.fillText(['▮▯▯', '▮▮▯', '▮▮▮'][CPU_ORDER.indexOf(lv)], ox + 30, oy + 25); x.textAlign = 'left';
       x.fillStyle = '#ffffff'; x.font = 'italic 900 15px \"Arial Black\", Impact, sans-serif'; x.fillText('CPU ' + CPU_LEVELS[lv].name, ox + 58, oy + 20);
       x.fillStyle = '#a9c0ff'; x.font = '600 11px system-ui, sans-serif'; x.fillText({ easy: 'sparring', hard: 'leads + dodges', brutal: 'swats shots' }[lv], ox + 60, oy + 35, cpuW - 68);
-      card(x, countX, oy, countW, 42, countHover ? '#655329' : '#24357a', '#0d1640', true);
+      card(x, countX, oy, countW, 42, countHover ? '#655329' : '#3a2a9a', '#130a3e', true);
       x.fillStyle = '#ffffff'; x.font = 'italic 900 15px \"Arial Black\", Impact, sans-serif'; x.fillText('FIGHTERS: ' + count, countX + 9, oy + 20);
       x.fillStyle = '#a9c0ff'; x.font = '600 11px system-ui, sans-serif'; x.fillText('TEAM / ROYALE', countX + 11, oy + 35, countW - 18);
       R.push({ id: 'opt:cpu', x: ox, y: oy, w: cpuW, h: 42 });
@@ -275,7 +275,7 @@ export class Lobby {
       const label = { map: 'FIND ON MAP', all: 'ALL GUNS', off: 'NO GUNS' }[mode];
       const sub = { map: 'everyone starts unarmed', all: 'start with every weapon', off: 'no handheld guns' }[mode];
       const hov = this.hoverId === 'opt:guns';
-      card(x, ox, oy, ow, 42, hov ? '#665329' : '#24357a', '#0d1640', true);
+      card(x, ox, oy, ow, 42, hov ? '#665329' : '#3a2a9a', '#130a3e', true);
       x.fillStyle = '#ffe17a'; x.font = 'italic 900 17px \"Arial Black\", Impact, sans-serif'; x.fillText('GUNS: ' + label, ox + 12, oy + 20);
       x.fillStyle = '#a9c0ff'; x.font = '600 12px system-ui, sans-serif'; x.fillText(sub, ox + 14, oy + 36, ow - 28);
       R.push({ id: 'opt:guns', x: ox, y: oy, w: ow, h: 42 });
@@ -283,7 +283,7 @@ export class Lobby {
     {
       const oy = 958, hov = this.hoverId === 'opt:mode';
       const M = GAME_MODES.find((m) => m.id === (S.mode || 'shootout')) || GAME_MODES[0];
-      card(x, ox, oy, ow, 68, hov ? '#3a64d8' : '#4b3a68', '#0d1640', true);
+      card(x, ox, oy, ow, 68, hov ? '#6a5fff' : '#4b3a68', '#130a3e', true);
       x.fillStyle = '#ffe17a'; x.font = '900 15px system-ui, sans-serif'; x.fillText('MODE  ◀  CLICK TO CYCLE  ▶', ox + 14, oy + 21);
       x.fillStyle = '#ffffff'; x.font = 'italic 900 23px \"Arial Black\", Impact, sans-serif'; x.fillText(M.name, ox + 14, oy + 47, ow - 28);
       x.fillStyle = '#a9c0ff'; x.font = '600 13px system-ui, sans-serif'; wrapText(x, M.desc, ox + 14, oy + 64, ow - 28, 15);

@@ -60,6 +60,7 @@ export const TAPES = {
   tidal: ['MAKO', 'I found my wave. I put my hand in it. It pushed back.'],
   pinball: ['A CHILD', 'I did not let go! The string broke! Mister balloon, I did NOT let go!'],
   cloudline: ['SABLE', 'A scroll with arenas drawn on it. Older than the park. Older than electricity.'],
+  lanes: ['BRICK', 'I bowled a 300 here once. Then the pins stood back up on their own. I do not come here anymore.'],
   close: ['MARCUS', 'DJ, if you can hear me: same song. When it comes back on. Same song.'],
   causeway: ['TURTLE', 'Sheriff\'s log. Found crumbs. Heading east. Left half a cupcake on the rock. For evidence.'],
   mall: ['SPROING', 'the escalators work. nobody knows why. up up up. boing.'],

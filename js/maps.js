@@ -6,16 +6,20 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12221300';
-import { applySky } from './sky.js?v=12221300';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250324';
+import { applySky } from './sky.js?v=12250324';
+import { tvMaterial } from './screens.js?v=12250324';
+import { carpet } from './uistyle.js?v=12250324';
+import { rackPins, pinSpots } from './lanes.js?v=12250324';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250324';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12221300';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250324';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
+  { id: 'lanes', name: 'COSMIC LANES', blurb: 'giant bowling alley · 30 real pins · black light', sky: 'lanes', spawn: [0, 0.1, 16], dummy: [0, 0.1, -8], fog: [140, 520], killY: -36 },
   { id: 'sky', name: 'CORKSCREW HEAVEN', blurb: '48 spiralling islands · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
   { id: 'city', name: 'INSOMNIA HEIGHTS', blurb: '168 wall-run towers · midnight', sky: 'night', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
   { id: 'volcano', name: 'MAGMA MOSH PIT', blurb: 'lava yeets you · basalt forest', sky: 'inferno', spawn: [0, 6.1, 122], dummy: [0, 6.1, 136], fog: [120, 560] },
@@ -55,19 +59,21 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists(); resetBlocks(); raceCourse = null; spires = [];
+  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
+  if (map.id !== 'lanes' && map.id !== 'park') tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
   const dyn = new Set();
   for (const b of bodies) dyn.add(b.mesh);
   for (const m of movers) dyn.add(m.obj);
+  root.traverse((o) => { if (o.userData.keep) dyn.add(o); });   // textured things (TVs, carpet)
   for (const t of trampolines) dyn.add(t.vis);
   for (const g of gates) { dyn.add(g.ring); dyn.add(g.inner); }
   for (const m of blockMeshes) dyn.add(m);
@@ -842,6 +848,55 @@ function buildCloudline(scene) {
 
 // ------------------------------------------------------------ CLOSE QUARTERS
 // Low cover and short wall-run routes keep fights in reach while preserving plenty of room to dodge.
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+/** A big alley TV with a chunky bezel. Shows whatever screens.js is showing. */
+export function tv(scene, pos, w, ry = 0) {
+  const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = ry; scene.add(g); const h = w * 0.75, box = (sx, sy, sz, x, y, z, c, e = 0) => { const m = mesh(GEO.box, c, { parent: g, emissive: e }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); };
+  box(w * 1.12, h * 1.14, w * 0.1, 0, 0, -w * 0.06, 0x1a1038); box(w * 1.17, h * 0.03, w * 0.12, 0, h * 0.585, -w * 0.05, 0xee1068, 0.8); box(w * 1.17, h * 0.03, w * 0.12, 0, -h * 0.585, -w * 0.05, 0xffc524, 0.8);
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), tvMaterial); s.position.z = 0.02; s.userData.keep = true; g.add(s); return g;
+}
+let carpetMat = null;
+function carpetFloor(scene, x, y, z, w, d) {
+  if (!carpetMat) { const c = document.createElement('canvas'); c.width = c.height = 512; const q = c.getContext('2d'); q.fillStyle = '#160a44'; q.fillRect(0, 0, 512, 512); for (const [ox, oy] of [[0, 0], [512, 0], [-512, 0], [0, 512], [0, -512]]) { q.save(); q.translate(ox, oy); carpet(q, 512, 512, { n: 46, size: 40, alpha: 1, seed: 4 }); q.restore(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; carpetMat = new THREE.MeshBasicMaterial({ map: t }); }
+  const g = new THREE.PlaneGeometry(w, d), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 9, uv.getY(i) * d / 9);
+  const m = new THREE.Mesh(g, carpetMat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.userData.keep = true; scene.add(m);
+}
+// ------------------------------------------------------------ COSMIC LANES
+// A bowling alley for giants, adrift in black light. Three 60 m lanes with real pins, balconies down both sides, ball-return
+// rails, an arcade, a snack bar, and a TV the size of a house.
+function buildLanes(scene) {
+  const PINK = 0xee1068, YEL = 0xffc524, IND = 0x5b50ff, CY = 0x39e6ff, INK = 0x1a1038;
+  slab(scene, V3(0, -1, 0), V3(84, 2, 120), INK); carpetFloor(scene, 0, 0.02, 32, 83, 55); for (const s of [-1, 1]) carpetFloor(scene, s * 33.5, 0.02, -27, 16, 63);
+  for (let l = -1; l <= 1; l++) {   // lanes: glossy boards, arrows, neon gutters
+    const x = l * 16; for (let k = 0; k < 7; k++) { const b = mesh(GEO.box, k % 2 ? 0xe39a45 : 0xf2bb68, { parent: scene, outline: false }); b.scale.set(1.5, 0.06, 62); b.position.set(x + (k - 3) * 1.5, 0.03, -27); }
+    for (const s of [-1, 1]) { const g = mesh(GEO.box, 0x0a0428, { parent: scene, outline: false }); g.scale.set(2, 0.05, 62); g.position.set(x + s * 6.3, 0.025, -27); const n = mesh(GEO.box, [CY, PINK, YEL][l + 1], { parent: scene, emissive: 1, outline: false }); n.scale.set(0.22, 0.12, 62); n.position.set(x + s * 7.4, 0.06, -27); }
+    for (let k = -2; k <= 2; k++) { const a = mesh(GEO.cone, PINK, { parent: scene, outline: false, emissive: 0.4 }); a.scale.set(0.7, 1.6, 0.05); a.rotation.x = -Math.PI / 2; a.position.set(x + k * 1.6, 0.075, -6 - (2 - Math.abs(k)) * 1.8); }
+    rackPins(scene, x, -47); boostPad(scene, V3(x, 0.12, 0), V3(0, 0, -1), { speed: 34, w: 4, l: 5 });
+    tv(scene, V3(x, 9.2, -57.2), 12);
+  }
+  // pin deck back wall and the sign above it
+  wallrunWall(scene, V3(-42, 0, -60), V3(42, 17, -58), IND); for (let i = 0; i < 9; i++) { const s = mesh(GEO.sphere, [PINK, YEL, CY][i % 3], { parent: scene, emissive: 0.7 }); s.scale.setScalar(2); s.position.set(-36 + i * 9, 18, -59); }
+  tv(scene, V3(0, 31, -64), 30); sign(scene, 'COSMIC LANES', V3(0, 47, -64), '#ffc524', 7);
+  // balconies down both sides, with a ball-return rail along each edge
+  for (const s of [-1, 1]) {
+    slab(scene, V3(s * 37, 6.4, -20), V3(9, 0.8, 62), 0x3a2a9a); slab(scene, V3(s * 41.2, 8.6, -20), V3(0.6, 4, 62), PINK); for (let i = 0; i < 4; i++) column(scene, s * 34.5, -46 + i * 17, 0.8, 0, 6, [YEL, CY, PINK, YEL][i], { geo: GEO.cyl, emissive: 0.3 });
+    launchPad(scene, V3(s * 28, 0, 16), V3(s * 37, 6.8, 6), 3); makeRail(scene, [[s * 32, 8, 14], [s * 31.6, 8.6, -10], [s * 31.6, 8.6, -34], [s * 24, 5, -52], [s * 12, 6.4, -40], [s * 8, 3, -12], [s * 9, 1.4, 14]], s > 0 ? CY : PINK, { posts: false });
+    wallrunWall(scene, V3(s > 0 ? 40 : -42, 0, 12), V3(s > 0 ? 42 : -40, 8, 58), s > 0 ? 0x8a3bd6 : 0x19b8a6);
+    for (let i = 0; i < 5; i++) { const z = 22 + i * 5, c = [PINK, IND, YEL, CY, 0x5bff7a][i]; slab(scene, V3(s * 38.4, 1.3, z), V3(1.8, 2.6, 1.7), INK); const f = mesh(GEO.box, c, { parent: scene, emissive: 0.9, outline: false }); f.scale.set(0.08, 0.9, 1.3); f.position.set(s * 37.46, 1.7, z); const m = mesh(GEO.box, c, { parent: scene, emissive: 0.6 }); m.scale.set(1.9, 0.4, 1.75); m.position.set(s * 38.4, 2.8, z); }
+  }
+  // ball returns: hop-up blocks between the lanes with a rack of balls on top
+  for (const x of [-8, 8]) { slab(scene, V3(x, 0.7, 12), V3(3, 1.4, 6), 0xf8f4e6); for (let i = 0; i < 4; i++) { const b = mesh(GEO.sphere, [PINK, IND, CY, YEL][i], { parent: scene }); b.scale.setScalar(1.25); b.position.set(x, 1.95, 10 + i * 1.35); } }
+  // seats, score desks, the snack bar
+  for (const x of [-24, -16, 0, 16, 24]) { slab(scene, V3(x, 0.5, 26), V3(5, 1, 1.4), PINK); slab(scene, V3(x, 1.3, 27), V3(5, 1.6, 0.5), YEL); }
+  slab(scene, V3(0, 1.1, 48), V3(26, 2.2, 1.4), IND); slab(scene, V3(0, 2.35, 48), V3(27, 0.3, 2.2), 0xf8f4e6); slab(scene, V3(0, 7, 52), V3(30, 0.6, 12), PINK); for (const s of [-1, 1]) column(scene, s * 13.5, 47.5, 0.6, 0, 6.7, YEL, { geo: GEO.cyl, emissive: 0.3 });
+  sign(scene, 'SNACKS · SHOES · BAD DECISIONS', V3(0, 8.8, 46), '#39e6ff', 1.6); makeTrampoline(scene, scene, V3(0, 0, 40), YEL, { launchSpeed: 21 }); wallrunWall(scene, V3(-42, 0, 58), V3(42, 9, 60), IND);
+  // a lounge you can actually go inside, and a giant ball to run around
+  building(scene, 27, 46, 14, 14, 2, 0x5b2bd6, { trim: YEL }); const gb = mesh(GEO.sphere, 0x3b1fd0, { parent: scene }); gb.scale.setScalar(13); gb.position.set(-27, 6.2, 45); P.addSphere(V3(-27, 6.2, 45), 6.5); for (const [a, b] of [[-0.12, 0.2], [0.12, 0.2], [0, 0.0]]) { const h = mesh(GEO.sphere, 0x05031a, { parent: scene, outline: false }); h.scale.setScalar(1.8); h.position.set(-27 + a * 12, 10.6 + b * 6, 45 - 4.4 + b * 4 - 0.4); }
+  drifter(scene, V3(0, 7.5, -22), V3(8, 0.7, 5), V3(17, 0, 0), 11, YEL); dashRing(scene, V3(0, 12, 8), V3(0, -0.05, -1), 34); speedGate(scene, V3(-16, 3, -18), V3(0, 0, 1), 3); speedGate(scene, V3(16, 3, -18), V3(0, 0, 1), 3); bumperChain(scene, [[-12, 6, 30], [-6, 9, 34], [6, 9, 34], [12, 6, 30]]);
+  for (let i = 0; i < 5; i++) makeBody(scene, 'ball', V3(-6 + i * 3, 0.6, 20), 1.1, [PINK, IND, CY, YEL, 0x5bff7a][i], { mass: 12, bounce: 0.3 });
+  seaAndClouds(scene, 900, 130, { sea: 0x2a0a6e, cloud: 0x5b2bd6, seaY: -36 });
+}
 function buildClose(scene) {
   const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];
   island(scene, 0, 0, 0, 34, 0x39465f);

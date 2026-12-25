@@ -11,23 +11,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12221300';
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12221300';
-import { dressSword } from './bladeart.js?v=12221300';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12221300';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12221300';
-import { impact } from './fx.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12221300';
-import { CHARS, buildFigure } from './characters.js?v=12221300';
-import { Dummy, getCpuLevel } from './dummy.js?v=12221300';
-import { Boss } from './boss.js?v=12221300';
-import { Siege } from './siege.js?v=12221300';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12221300';
-import { SLOTS, WEAPONS } from './weapons.js?v=12221300';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12221300';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12250324';
+import { dressSword } from './bladeart.js?v=12250324';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12250324';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12250324';
+import { impact } from './fx.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12250324';
+import { CHARS, buildFigure } from './characters.js?v=12250324';
+import { Dummy, getCpuLevel } from './dummy.js?v=12250324';
+import { Boss } from './boss.js?v=12250324';
+import { Siege } from './siege.js?v=12250324';
+import { Horde } from './zombies.js?v=12250324';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12250324';
+import { SLOTS, WEAPONS } from './weapons.js?v=12250324';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12250324';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -42,6 +43,7 @@ export const GAME_MODES = [
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
   { id: 'laststand', name: 'LAST STAND', desc: '100 HP · medkits · survive 60 seconds of rising bullet rain' },
   { id: 'combo', name: 'COMBO RUSH', desc: '60 seconds · chain target smashes for points' },
+  { id: 'zombies', name: 'GRAVEYARD SHIFT', desc: 'endless waves of fungus bowlers · 3 lives · boss every 5th · any stage' },
   { id: 'hill', name: 'HILL CLASH', desc: '100 HP · medkits · capture the moving zone · first to 20 points' },
   { id: 'targets', name: 'TARGET SMASH', desc: 'break every target, fast' },
   { id: 'rings', name: 'RING RUSH', desc: 'fly the ring course, fast' },
@@ -57,7 +59,7 @@ const fmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')
 const bestKey = (mode, map) => `ricochet.best.${mode}.${map}`;
 const getBest = (mode, map) => { try { const v = parseFloat(localStorage.getItem(bestKey(mode, map))); return isFinite(v) ? v : null; } catch (e) { return null; } };
 const setBest = (mode, map, t) => { try { localStorage.setItem(bestKey(mode, map), String(t)); } catch (e) {} };
-export function bestText(mode, map) { const v = getBest(mode, map); return v === null ? '' : mode === 'combo' ? 'best ' + Math.round(v) + ' pts' : 'best ' + fmt(v); }
+export function bestText(mode, map) { const v = getBest(mode, map); return v === null ? '' : mode === 'combo' ? 'best ' + Math.round(v) + ' pts' : mode === 'zombies' ? 'best: wave ' + Math.round(v) : 'best ' + fmt(v); }
 const STYLE_KEY = (map) => `ricochet.style.${map}`;
 const getStyleBest = (map) => { try { const v = parseInt(localStorage.getItem(STYLE_KEY(map)), 10); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } };
 const setStyleBest = (map, score) => { try { localStorage.setItem(STYLE_KEY(map), String(score)); } catch (e) {} };
@@ -118,7 +120,7 @@ export class Modes {
     const cone = mesh(GEO.cone, 0xffe14d, { parent: this.arrow, emissive: 0.8 }); cone.scale.set(0.05, 0.12, 0.05); cone.rotation.x = Math.PI / 2;
     this.lastStatus = '';
     this.siege = new Siege(game, scene, this);
-    this.boss = new Boss(scene);
+    this.boss = new Boss(scene); this.horde = new Horde(game, scene, this);
     this.extraDummies = [new Dummy(scene, game.dummy.spawn, game.player), new Dummy(scene, game.dummy.spawn, game.player)];
     for (const cpu of this.extraDummies) { cpu.active = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); }
     this.arenaRoster = []; this.arenaStocks = new Map();
@@ -127,7 +129,7 @@ export class Modes {
   get dummyActive() { return this.mode === 'free' || this.mode === 'tutorial' || this.isBrawl || this.isArena || this.mode === 'hill'; }
   get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
   get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
-  get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'boss'].includes(this.mode) || this.isSiege; }
+  get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'boss', 'zombies'].includes(this.mode) || this.isSiege; }
   get lives() { return this.mode === 'sudden' || this.mode === 'sword' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
@@ -162,6 +164,7 @@ export class Modes {
       this.comboSpawns = this.spots(48, 7, this.bigMap() ? 150 : 30, 1.6);
       this.comboSpawnIdx = 0;
     }
+    if (mode === 'zombies') { this.horde.level = getCpuLevel(); this.horde.start(); if (gunMode === 'map') { g.weapons.grant('molotov', g.now || 0); g.weapons.grant('magnum', g.now || 0); } }
     if (mode === 'hill') this.spawnHill();
     if (mode === 'rings') this.spawnRings();
     if (mode === 'race') this.spawnRace();
@@ -276,7 +279,7 @@ export class Modes {
     for (const f of this.arenaRoster || []) if (f.teamRing) {
       f.root.remove(f.teamRing); f.teamRing.geometry.dispose(); f.teamRing.material.dispose(); f.teamRing = null;
     }
-    this.siege.stop();
+    this.siege.stop(); if (this.horde) this.horde.stop();
     if (this.boss) this.boss.stop();
     this.stormWarned = false; if (this.stormWall) this.stormWall.visible = false;
     for (const cpu of this.extraDummies || []) { cpu.active = false; cpu.arenaOut = false; cpu.root.visible = false; cpu.root.position.set(0, -900, 0); cpu.vel.set(0, 0, 0); cpu.teamName = ''; const i = fighters.indexOf(cpu); if (i >= 0) fighters.splice(i, 1); } this.game.dummy.teamName = '';
@@ -325,7 +328,7 @@ export class Modes {
   }
   bigMap() { return this.map !== 'park'; }
 
-  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
+  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, lanes: 48, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
   /** Random solid-ground spawn points around the map (shuffled fresh every match). */
   randomSpawns(n) {
     const pts = this.spots(n * 2, 6, this.mapRange(), 0.3).filter((q) => P.raycast(q.clone().setY(q.y + 0.5), new THREE.Vector3(0, -1, 0), 3, (c) => !c.tags.projectile && !c.tags.lava, 0.3));
@@ -335,7 +338,7 @@ export class Modes {
 
   spawnGunPickups() {
     // Every gun type is always available, with duplicates so the lobby's weapon hunt doesn't feel sparse.
-    const copies = this.map === 'park' || this.map === 'close' ? 2 : 3;
+    const copies = this.map === 'park' || this.map === 'close' ? 1 : 2;   // 30 kinds of gun: two of each is plenty
     const range = this.mapRange();
     const total = SLOTS.length * copies;
     const points = this.spots(total, this.bigMap() ? 9 : 4.5, range, 1.8);
@@ -385,7 +388,7 @@ export class Modes {
 
   spawnHealingPickups() {
     const count = Math.min(6, Math.max(3, Math.ceil((Number(this.game.settings.arenaPlayers) || 8) / 6)));
-    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
+    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, lanes: 44, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
     const points = this.spots(count, 14, range, 1.05);
     const origin = this.game.player.spawn;
     for (let i = points.length; i < count; i++) {
@@ -758,6 +761,7 @@ export class Modes {
 
     if (this.isBrawl) this.tickBrawl(now);
     if (this.isArena) this.tickArena(now);
+    if (this.mode === 'zombies') this.tickZombies(dt, now);
     if (this.mode === 'hill' && this.phase === 'live') this.tickHill(dt, now);
     if (this.mode === 'boss' && this.phase === 'live') this.tickBoss(dt, now);
     if (this.isArena && this.map === 'megamix' && this.phase === 'live') this.tickMegaStorm(dt, now);
@@ -854,6 +858,7 @@ export class Modes {
         ringOut(f);
         this.respawnShooter(f, now);
       }
+      if (f === g.player) g.screens.play('gutter', { pri: 2 }); else if (f.lastHitBy === g.player) g.screens.ko(now);
       const name = f === g.player ? 'YOU' : (f.teamName || 'CPU');
       this.say(name + ' DOWN', '#ff6b72', 1.1, 'HEALTH DEPLETED');
     }
@@ -886,7 +891,7 @@ export class Modes {
         const draw = pk >= 10 && ck >= 10, won = ck >= 10 && pk < 10;
         this.phase = 'done'; this.doneAt = now + 4.5;
         this.say(draw ? 'DRAW!' : won ? 'YOU WIN!' : 'CPU WINS', draw || won ? '#4dff66' : '#ff4d4d', 4.4, `FINAL  ${ck} — ${pk} · STYLE ${this.style.score} · RANK ${trajectoryRank(this.style.score)}`);
-        play(draw || won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.2);
+        play(draw || won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.2); g.screens.play(draw || won ? 'win' : 'lose', { pri: 9, text: draw ? 'DRAW!' : '' });
       }
       return;
     }
@@ -902,7 +907,7 @@ export class Modes {
         this.phase = 'done'; this.doneAt = now + 4.5;
         this.say(win ? 'YOU WIN!' : 'CPU WINS', win ? '#4dff66' : '#ff4d4d', 4.4, win ? `beat ${g.dummy.char.name} in ${fmt(this.t)}` : 'run it back');
         play(win ? 'overdrive' : 'ringout', null, 1);
-        g.bulletTime(1.6);
+        g.bulletTime(1.6); g.screens.play(win ? 'win' : 'lose', { pri: 9 });
       }
     }
   }
@@ -931,7 +936,7 @@ export class Modes {
     this.phase = 'done'; this.doneAt = now + 5;
     const title = winner === null ? 'DRAW!' : won ? (this.mode === 'team' ? 'YOUR TEAM WINS!' : 'YOU WIN!') : (this.mode === 'team' ? 'RIVAL TEAM WINS' : (g.player.arenaOut ? 'ELIMINATED' : 'CPU WINS'));
     const sub = this.mode === 'team' ? alive.length + ' fighter' + (alive.length === 1 ? '' : 's') + ' left' : (winner === g.player ? 'last one standing' : (winner && winner.char ? winner.char.name + ' wins' : 'run it back'));
-    this.say(title, won ? '#4dff66' : '#ff4d4d', 4.8, sub); play(won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.5);
+    this.say(title, won ? '#4dff66' : '#ff4d4d', 4.8, sub); play(won ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.5); g.screens.play(winner === null ? 'gutter' : won ? 'win' : 'lose', { pri: 9, text: winner === null ? 'DRAW!' : '' });
   }
 
   // MEGAMIX storm: after 40 s the safe zone shrinks from the outer districts to the reactor hub. Outside it you
@@ -959,6 +964,14 @@ export class Modes {
     }
   }
 
+  tickZombies(dt, now) {
+    const g = this.game, lost = g.player.ringOuts - this.playerKO0; if (this.phase === 'live' && lost !== this.lastPK) { this.lastPK = lost; for (const z of this.horde.list) if (!z.K.boss && z.pos.distanceTo(g.player.pos) < 8) z.stunT = now + 1.5; if (lost < this.lives) this.say('YOU GOT CHEWED', '#ff4d4d', 1.4, `${this.lives - lost} ${this.lives - lost === 1 ? 'LIFE' : 'LIVES'} LEFT`); }
+    if (this.phase === 'live' && lost >= this.lives) {
+      const h = this.horde, nb = h.wave > (getBest('zombies', this.map) || 0); if (nb) setBest('zombies', this.map, h.wave);
+      this.phase = 'done'; this.doneAt = now + 6; this.say('SHIFT\'S OVER', '#ff4d4d', 5.5, `WAVE ${h.wave} · ${h.kills} BOWLED OVER · ${h.score} PTS${nb ? ' · NEW BEST!' : ''}`); g.screens.play('lose', { pri: 9, text: 'CHEWED UP' }); play('ringout', null, 1);
+    }
+    this.horde.tick(g.worldDt ?? dt, now, this.phase === 'live');
+  }
   tickBoss(dt, now) {
     const g = this.game, b = this.boss;
     const res = b.tick(dt, now);
@@ -970,15 +983,16 @@ export class Modes {
       if (nb) setBest('boss', this.map, this.t);
       this.phase = 'done'; this.doneAt = now + 6;
       this.say('BOSS DOWN!', '#4dff66', 5.5, fmt(this.t) + (nb ? ' · NEW BEST!' : ' · best ' + fmt(best)) + ' · ' + (3 - lost) + ' lives left');
-      play('overdrive', null, 1); g.bulletTime(2);
+      play('overdrive', null, 1); g.bulletTime(2); g.screens.play('win', { pri: 9, text: 'BOSS DOWN!' });
     } else if (lost >= 3) {
       this.phase = 'done'; this.doneAt = now + 5; b.stop();
       this.say('GAME OVER', '#ff4d4d', 4.8, 'OVERCLOCK at ' + Math.ceil(b.health / b.maxHealth * 100) + '%');
-      play('ringout', null, 1);
+      play('ringout', null, 1); g.screens.play('lose', { pri: 9 });
     }
   }
 
   finish() {
+    this.game.screens.play('win', { pri: 9, text: 'FINISH!' });
     const g = this.game, best = getBest(this.mode, this.map), nb = best === null || this.t < best;
     if (nb) setBest(this.mode, this.map, this.t);
     this.phase = 'done'; this.doneAt = g.now + 5;
@@ -1009,7 +1023,7 @@ export class Modes {
 
   drawRadar(now) {
     const g = this.game, player = g.player;
-    let roster = this.isArena ? (this.arenaRoster || []) : [g.dummy, ...(this.extraDummies || [])];
+    let roster = this.mode === 'zombies' ? this.horde.list : this.isArena ? (this.arenaRoster || []) : [g.dummy, ...(this.extraDummies || [])];
     roster = roster.filter((f) => f && f !== player && f.mode === 4 && f.active !== false && !f.arenaOut && f.root?.visible && f.pos);
     const showGunGuide = g.settings.guns === 'map' && !g.weapons?.owned?.size && this.gunPickups.some((p) => p.obj.visible);
     if (!roster.length && !showGunGuide) { this.radar.visible = false; return; }
@@ -1092,6 +1106,7 @@ export class Modes {
       const best = getBest('combo', this.map), chain = g.now < this.comboUntil ? this.combo : 0;
       const chainText = chain ? `CHAIN x${chain} · ${(this.comboUntil - g.now).toFixed(1)}s` : 'CHAIN READY';
       txt = `SCORE ${this.score}   ${chainText}   ${fmt(Math.max(0, 60 - this.t))}${best === null ? '' : '   BEST ' + best}`;
+    } else if (this.mode === 'zombies') { txt = this.horde.status();
     } else if (this.mode === 'hill') {
       txt = 'HILL CLASH  YOU ' + Math.floor(this.hillScore[0]) + '  ·  CPU ' + Math.floor(this.hillScore[1]) + '   ' + fmt(Math.max(0, 90 - this.t)) + '   YOU ' + Math.ceil(g.player.health) + ' HP';
     } else if (this.isArena) {

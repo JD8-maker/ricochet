@@ -53,6 +53,17 @@ const recipes = {
   swat: (v) => { noise(0.12, 0.5 * v, 3500, 2); tone('square', 900, 1800, 0.08, 0.08 * v); },
   punch: (v) => { tone('sine', 170, 45, 0.16, 0.6 * v); noise(0.08, 0.3 * v, 1500); },
   pop: (v) => { noise(0.15, 0.4 * v, 1800, 0.8); tone('sine', 600, 120, 0.12, 0.2 * v); },
+  fire: (v) => { noise(0.5, 0.5 * v, 700, 0.5); tone('sawtooth', 220, 60, 0.35, 0.12 * v); [0, 0.03].forEach((d) => tone('triangle', 2600, 1700, 0.06, 0.1 * v, d)); },
+  crackle: (v) => { noise(0.06, 0.3 * v, 2600, 2); },
+  zap: (v) => { tone('sawtooth', 1800, 90, 0.18, 0.16 * v); tone('square', 90, 1400, 0.1, 0.07 * v, 0.04); noise(0.16, 0.35 * v, 4200, 1.5); },
+  ice: (v) => { [1800, 2400, 3100].forEach((f, i) => tone('sine', f, f * 1.05, 0.25, 0.09 * v, i * 0.04)); noise(0.2, 0.2 * v, 6000, 2); },
+  shrink: (v) => { for (let i = 0; i < 5; i++) tone('square', 300 + i * 220, 420 + i * 260, 0.07, 0.07 * v, i * 0.05); },
+  bees: (v) => { for (let i = 0; i < 4; i++) tone('sawtooth', 190 + i * 23, 240 - i * 14, 0.7, 0.05 * v, i * 0.03); },
+  disco: (v) => { [0, 0.12, 0.24].forEach((d, i) => { tone('square', [110, 220, 165][i], [110, 220, 165][i], 0.1, 0.1 * v, d); }); noise(0.05, 0.25 * v, 8000, 1); },
+  honk: (v) => { [311, 370, 466].forEach((f) => { tone('sawtooth', f, f * 0.98, 0.55, 0.12 * v); }); noise(0.3, 0.12 * v, 900, 0.7); },
+  pins: (v) => { for (let i = 0; i < 9; i++) { const d = i * 0.028 + Math.random() * 0.05; tone('triangle', 700 + Math.random() * 900, 380, 0.09, 0.22 * v, d); } noise(0.35, 0.4 * v, 1700, 0.8); },
+  groan: (v) => { const f = 70 + Math.random() * 50; tone('sawtooth', f, f * 0.7, 0.7, 0.1 * v); tone('sawtooth', f * 1.52, f * 1.02, 0.6, 0.05 * v, 0.05); },
+  click: (v) => { for (let i = 0; i < 5; i++) tone('square', 1500 - i * 90, 900, 0.018, 0.12 * v, i * 0.055 + Math.random() * 0.02); },
   whoosh: (v) => noise(0.3, 0.3 * v, 800, 0.6),
   homing: (v) => tone('square', 400, 1700, 0.18, 0.08 * v),
   block: (v) => { tone('square', 900, 650, 0.1, 0.12 * v); noise(0.06, 0.2 * v, 5000); },
@@ -82,7 +93,7 @@ export function play(name, pos, vol = 1) {
   }
   const r = recipes[name]; if (r) r(v);
 }
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
 const _lp = new THREE.Vector3();
 export function audioCtx() { return ctx; }
 export function audioOut() { return master; }

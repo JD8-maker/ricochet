@@ -22,15 +22,15 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12221300';
-import * as P from './physics.js?v=12221300';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12221300';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE } from './projectiles.js?v=12221300';
-import { fighters } from './combat.js?v=12221300';
-import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12221300';
-import { stun } from './combat.js?v=12221300';
-import { impact } from './fx.js?v=12221300';
-import { play } from './sfx.js?v=12221300';
+import * as THREE from '../vendor/three.module.min.js?v=12250324';
+import * as P from './physics.js?v=12250324';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12250324';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, SHAPES, hooks } from './projectiles.js?v=12250324';
+import { fighters } from './combat.js?v=12250324';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12250324';
+import { stun } from './combat.js?v=12250324';
+import { impact } from './fx.js?v=12250324';
+import { play } from './sfx.js?v=12250324';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -56,8 +56,17 @@ export const WEAPONS = {
   yanker:    { name: 'YANKER',    ammo: 3, regen: 2.0, cooldown: 0.7, color: 0xff7a3d },
   bricklayer:{ name: 'BRICKLAYER', ammo: 6, regen: 1.1, cooldown: 0.28, color: 0xffb84d },
   swarm:     { name: 'SWARM',     ammo: 3, regen: 2.6, cooldown: 0.8, color: 0xff6bd5, recoil: [3, 5] },
+  molotov:   { name: 'MOLOTOV',   ammo: 3, regen: 3.0, cooldown: 0.6, color: 0xff7a1a },
+  bowler:    { name: 'BOWLER',    ammo: 3, regen: 2.4, cooldown: 0.7, color: 0x8f5bff, recoil: [7, 12] },
+  stormer:   { name: 'STORMER',   ammo: 5, regen: 1.3, cooldown: 0.5, color: 0x8fe3ff, recoil: [1, 2] },
+  freezer:   { name: 'FREEZER',   ammo: 45, regen: 0.11, cooldown: 0.07, color: 0xa8efff, recoil: [0.1, 0.25], auto: true },
+  disco:     { name: 'DISCO',     ammo: 2, regen: 5.0, cooldown: 0.8, color: 0xff5fe0 },
+  shrinker:  { name: 'SHRINKER',  ammo: 4, regen: 2.0, cooldown: 0.5, color: 0xc58bff, recoil: [1, 2] },
+  beehive:   { name: 'BEEHIVE',   ammo: 2, regen: 4.5, cooldown: 0.8, color: 0xffc21f },
+  airhorn:   { name: 'AIRHORN',   ammo: 3, regen: 2.6, cooldown: 0.9, color: 0xff4d4d, recoil: [9, 16] },
 };
-export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade', 'waveboard', 'yanker', 'bricklayer'];
+export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade', 'waveboard', 'yanker', 'bricklayer',
+  'molotov', 'bowler', 'stormer', 'freezer', 'disco', 'shrinker', 'beehive', 'airhorn'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -171,6 +180,28 @@ function gunModel(id, parent) {
     add(GEO.box, 0x5a4a30, 0.1, 0.12, 0.22, 0, 0.01, 0.0);
     add(GEO.box, W.color, 0.15, 0.08, 0.08, 0, 0.1, -0.05); add(GEO.box, W.color, 0.15, 0.08, 0.08, 0, 0.1, -0.15);
     add(GEO.box, 0xdedede, 0.17, 0.02, 0.1, 0, 0.03, -0.24);
+  } else if (id === 'molotov') {
+    add(SHAPES.bottle, 0x7dd35a, 0.15, 0.17, 0.15, 0, 0.05, -0.06);
+    add(GEO.box, 0xf4ead2, 0.05, 0.09, 0.05, 0, 0.24, -0.06); const f = add(GEO.cone, 0xff7a1a, 0.08, 0.15, 0.08, 0, 0.34, -0.06); f.userData.spin = true;
+  } else if (id === 'bowler') {
+    add(GEO.box, 0x2b1d4a, 0.1, 0.12, 0.2, 0, 0.0, 0.02); add(GEO.cyl, 0xe9e4ff, 0.2, 0.3, 0.2, 0, 0.07, -0.16, Math.PI / 2);
+    add(SHAPES.ball, 0x5b2bd6, 0.19, 0.19, 0.19, 0, 0.07, -0.3); add(GEO.ring, 0xff3fa4, 0.23, 0.23, 0.3, 0, 0.07, -0.28);
+  } else if (id === 'stormer') {
+    add(GEO.box, 0x24344f, 0.08, 0.1, 0.2, 0, 0.0, 0.0); for (let i = 0; i < 3; i++) add(GEO.ring, 0xffb03a, 0.15 - i * 0.03, 0.15 - i * 0.03, 0.2, 0, 0.06, -0.13 - i * 0.08);
+    add(GEO.cyl, 0xb9c4d6, 0.035, 0.34, 0.035, 0, 0.06, -0.2, Math.PI / 2); const b = add(GEO.sphere, W.color, 0.09, 0.09, 0.09, 0, 0.06, -0.39); b.userData.spin = true;
+  } else if (id === 'freezer') {
+    add(GEO.box, 0xeaf6ff, 0.09, 0.12, 0.2, 0, 0.0, 0.0); add(GEO.capsule, 0x49b6e8, 0.09, 0.1, 0.09, 0, 0.12, 0.02, Math.PI / 2);
+    add(GEO.cone, W.color, 0.13, 0.22, 0.13, 0, 0.04, -0.22, Math.PI / 2);
+  } else if (id === 'disco') {
+    add(GEO.cyl, 0x6a2a7a, 0.05, 0.16, 0.05, 0, 0.0, 0.0); const b = add(SHAPES.disco, 0xdfe6ff, 0.22, 0.22, 0.22, 0, 0.17, -0.02); b.userData.spin = true; add(GEO.ring, W.color, 0.16, 0.16, 0.2, 0, 0.07, -0.0, Math.PI / 2);
+  } else if (id === 'shrinker') {
+    add(GEO.box, 0xe8e0f4, 0.08, 0.11, 0.2, 0, 0.0, 0.0); for (let i = 0; i < 3; i++) add(GEO.cyl, W.color, 0.15 - i * 0.045, 0.05, 0.15 - i * 0.045, 0, 0.05, -0.12 - i * 0.07, Math.PI / 2);
+    add(GEO.sphere, 0x4dffd2, 0.04, 0.04, 0.04, 0, 0.05, -0.32);
+  } else if (id === 'beehive') {
+    add(GEO.box, 0x6a4a1f, 0.06, 0.12, 0.12, 0, -0.02, 0.02); add(SHAPES.hive, 0xf0a020, 0.24, 0.26, 0.24, 0, 0.13, -0.07); add(GEO.sphere, 0x2a1a08, 0.06, 0.06, 0.04, 0, 0.11, -0.19);
+    const b = add(GEO.sphere, 0xffe14d, 0.04, 0.03, 0.05, 0.13, 0.2, -0.12); b.userData.spin = true;
+  } else if (id === 'airhorn') {
+    add(GEO.cyl, 0xf4f4ff, 0.11, 0.2, 0.11, 0, 0.0, 0.0); add(GEO.cyl, W.color, 0.115, 0.06, 0.115, 0, 0.02, 0.0); add(GEO.cone, 0xff4d4d, 0.2, 0.26, 0.2, 0, 0.13, -0.18, Math.PI / 2);
   } else if (id === 'spindrive') {
     add(GEO.box, 0x16383b, 0.09, 0.1, 0.2, 0, 0.01, -0.02);
     add(GEO.cyl, 0x263e48, 0.07, 0.22, 0.07, 0, 0.04, -0.18, Math.PI / 2);
@@ -363,6 +394,20 @@ export class Weapons {
       shoot(MAG, d); play('pew', pos, 0.9); this.hand.pulse(0.8, 80);
     } else if (id === 'sawblade') {
       shoot(SAW, d); play('whoosh', pos, 0.8); this.hand.pulse(0.5, 60);
+    } else if (id === 'molotov' || id === 'disco' || id === 'beehive') {   // lobbed, like the bomb
+      const p = shoot({ molotov: MOLOTOV, disco: DISCO, beehive: HIVE }[id], d.clone().add(new THREE.Vector3(0, d.y < -0.5 ? 0 : 0.2, 0)).normalize()); p.vel.y -= Math.min(0, inherit.y);
+      play('whoosh', pos, 0.7); this.hand.pulse(0.5, 60);
+    } else if (id === 'bowler') {
+      const p = shoot(BOWL, d); p.pos.addScaledVector(d, 0.3); play('thunk', pos, 1); impact(pos, W.color, null, 0.7); this.hand.pulse(1, 150);
+    } else if (id === 'stormer') {
+      g.gadgets.zap(pos, d, pl.team, pl, now); play('zap', pos, 1); this.hand.pulse(0.8, 90);
+    } else if (id === 'freezer') {
+      shoot(FROST, d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.09, (Math.random() - 0.5) * 0.09, (Math.random() - 0.5) * 0.09)).normalize());
+      if (Math.random() < 0.3) play('whoosh', pos, 0.25); this.hand.pulse(0.15, 20);
+    } else if (id === 'shrinker') {
+      shoot(TINY, d); play('shrink', pos, 0.6); this.hand.pulse(0.5, 60);
+    } else if (id === 'airhorn') {
+      g.gadgets.honk(pos, d, pl.team, pl, now); this.hand.pulse(1, 260);
     } else if (id === 'swarm') {
       const target = aimTarget(pl, pos, d, 60, 0.6);
       const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
@@ -373,6 +418,7 @@ export class Weapons {
       }
       play('whoosh', pos, 0.8); impact(pos, WEAPONS.swarm.color, target ? 'LOCKED!' : null, 0.6); this.hand.pulse(0.8, 90);
     }
+    if (hooks.noise) hooks.noise(pos, W.auto ? 26 : 38);
     if (W.recoil) recoil(pl, d, W.recoil);
     g.overdrive.register('gun');
   }
@@ -507,7 +553,7 @@ export class Weapons {
     const g = this.game;
     for (const m of g.madeRails || []) this.removeRail(m.r); g.madeRails = [];
     for (const b of g.built || []) this.unbuild(b); g.built = []; g.yank = null;
-    for (const q of g.portals || []) if (q) g.scene.remove(q.mesh); g.portals = [null, null]; g.portalNext = 1;
+    for (const q of g.portals || []) if (q) g.scene.remove(q.mesh); g.portals = [null, null]; g.portalNext = 1; if (g.gadgets) g.gadgets.clear();
   }
 
   fireClasher(pl, origin, aim, now) {
