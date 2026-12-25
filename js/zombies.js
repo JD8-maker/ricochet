@@ -7,14 +7,14 @@
 //   HEADPIN   every 5th wave: a giant in pin armour. Armour takes 70% off everything until you crack it with an explosion, a
 //             bowling ball, fire, or its own spore ball
 // The whole horde is seven instanced meshes, however many there are.
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import * as P from './physics.js?v=12252259';
-import { GRAVITY, ENV, homingTargets, ballistic, trampolineLaunch } from './world.js?v=12252259';
-import { toonMap, outlineMat, textSprite, setSpriteText } from './gfx.js?v=12252259';
-import { makeHittable, fighters } from './combat.js?v=12252259';
-import { spawn, SPORE, SHAPES, hooks } from './projectiles.js?v=12252259';
-import { impact } from './fx.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import * as P from './physics.js?v=12252307';
+import { GRAVITY, ENV, homingTargets, ballistic, trampolineLaunch } from './world.js?v=12252307';
+import { toonMap, outlineMat, textSprite, setSpriteText } from './gfx.js?v=12252307';
+import { makeHittable, fighters } from './combat.js?v=12252307';
+import { spawn, SPORE, SHAPES, hooks } from './projectiles.js?v=12252307';
+import { impact } from './fx.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), MAX = 16, DOWN = V(0, -1, 0);
 const _p = V(0, 0, 0), _d = V(0, 0, 0), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = V(1, 1, 1), _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _b = new THREE.Matrix4(), _c = new THREE.Color();
@@ -178,7 +178,7 @@ export class Horde {
   }
 
   tick(dt, now, live) {
-    if (!this.active) return; const g = this.game, pl = g.player; pl.dealMul = now < this.doubleT ? 2 : g.gadgets.tiny.has(pl) ? 0.5 : 1;
+    if (!this.active) return; const g = this.game, pl = g.player; pl.dealMul = now < this.doubleT ? 2 : g.party.huge ? 1.7 : g.gadgets.tiny.has(pl) ? 0.5 : 1;
     if (live) {
       if (!this.queue.length && !this.list.length) { if (!this.breakUntil) { this.breakUntil = now + (this.wave ? 5 : 0.5); if (this.wave) { this.score += this.wave * 25; pl.health = Math.min(pl.maxHealth, pl.health + 25); this.modes.say('SHIFT CLEAR', '#5bff7a', 1.6, `+25 HP · ${this.score} PTS`); play('overdrive', null, 0.6); } } else if (now > this.breakUntil) { this.breakUntil = 0; this.nextWave(now); } }
       const cap = Math.min(g.vr ? 11 : 14, 5 + this.wave); if (this.queue.length && this.list.length < cap && now > this.nextSpawn) { this.nextSpawn = now + Math.max(0.25, 0.9 - this.wave * 0.04); const k = this.queue[0]; if (this.add(k, now)) this.queue.shift(); }

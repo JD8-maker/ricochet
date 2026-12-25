@@ -10,6 +10,7 @@ tests; that needs a person wearing one.
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
+- Grow ray, shield surfing, paint that bounces / speeds / sticks, taunts, K.O. cartoons by kill type, end-of-match scoresheet
 - Mutator wheel, blacklight, time stop, sword finishers, triple threat, wall splats, mimic boxes, S P A R E letters
 - Hip and back holsters, instant grapple button, 7 shields (one is your skateboard)
 - AR-10PIN, BAZOOKA, ROCKET RODEO, YO-YO, GLOWSTICK, LANE BREAKER with a limit meter, slash jump
@@ -41,14 +42,12 @@ tests; that needs a person wearing one.
 - [ ] Grab and throw stunned people
 - [ ] CPUs that carry shields and holster their guns
 - [ ] Linked bowling-ball holes (builds on PORTAL)
-- [ ] Shrink and grow ray (SHRINKER already shrinks; add grow, punt and stomp)
 - [ ] Time stop, part two: floating screens that preview each hit before it lands
 
 ## Next: movement
 - [ ] Manuals and reverts to link combos
 - [ ] Rollerblades and scooter
 - [ ] Hang onto cars and trains, slingshot off
-- [ ] Paint that does stuff: bouncy, slippery, sticky
 
 ## Next: bosses and enemies
 - [ ] The Pinsetter
@@ -56,7 +55,6 @@ tests; that needs a person wearing one.
 - [ ] Rival skate crew: CPUs who really ride
 
 ## Next: style
-- [ ] K.O. cartoons on the big TVs
 - [ ] Rowdy announcer
 
 ## Next: things to unlock

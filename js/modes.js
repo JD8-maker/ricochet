@@ -11,24 +11,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252259';
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import * as P from './physics.js?v=12252259';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252259';
-import { dressSword } from './bladeart.js?v=12252259';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12252259';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252259';
-import { impact } from './fx.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252259';
-import { CHARS, buildFigure } from './characters.js?v=12252259';
-import { Dummy, getCpuLevel } from './dummy.js?v=12252259';
-import { Boss } from './boss.js?v=12252259';
-import { Siege } from './siege.js?v=12252259';
-import { Horde } from './zombies.js?v=12252259';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252259';
-import { SLOTS, WEAPONS } from './weapons.js?v=12252259';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12252259';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252307';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import * as P from './physics.js?v=12252307';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252307';
+import { dressSword } from './bladeart.js?v=12252307';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12252307';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252307';
+import { impact } from './fx.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252307';
+import { CHARS, buildFigure } from './characters.js?v=12252307';
+import { Dummy, getCpuLevel } from './dummy.js?v=12252307';
+import { Boss } from './boss.js?v=12252307';
+import { Siege } from './siege.js?v=12252307';
+import { Horde } from './zombies.js?v=12252307';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252307';
+import { SLOTS, WEAPONS } from './weapons.js?v=12252307';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12252307';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -851,14 +851,14 @@ export class Modes {
       // Shootout already owns its score and respawn timing; its normal KO pass handles the reset.
       if (this.mode === 'shootout') { ringOut(f); continue; }
       if (f === g.player) {
-        f.healthKO = true;
+        g.party.died(now); f.healthKO = true;
         f.respawn();
         f.healthKO = false;
       } else {
         ringOut(f);
         this.respawnShooter(f, now);
       }
-      if (f === g.player) g.screens.play('gutter', { pri: 2 }); else if (f.lastHitBy === g.player) g.screens.ko(now);
+      if (f === g.player) g.screens.play('gutter', { pri: 2 }); else if (f.lastHitBy === g.player) g.screens.ko(now, f);
       const name = f === g.player ? 'YOU' : (f.teamName || 'CPU');
       this.say(name + ' DOWN', '#ff6b72', 1.1, 'HEALTH DEPLETED');
     }

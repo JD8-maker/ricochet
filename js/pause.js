@@ -3,10 +3,10 @@
 //          menu / Oculus button covers the game. Desktop: Esc (leaving mouse-lock) or M.
 //   Pick:  stick up/down (or W/S / arrows / wheel) + A (Space/Enter), or point + trigger, or poke it.
 //   Same button again = resume.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252259';
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
-import { BLADES } from './blades.js?v=12252259';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252307';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
+import { BLADES } from './blades.js?v=12252307';
 const COMFORT_NAMES = ['COMFY', 'NORMAL', 'FULL SEND'];
 const COMFORT_DESC = ['big tunnel, no spins, floor ring, speed cap', 'medium tunnel, no view spins', 'light tunnel, real flips, no limits'];
 

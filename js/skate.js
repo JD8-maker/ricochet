@@ -1,12 +1,13 @@
 // SKATEBOARDS: the board under your feet, boards lying around the maps, trick names, and the kit skateparks are built from.
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import * as P from './physics.js?v=12252259';
-import { GEO, mesh, toonMap, toon } from './gfx.js?v=12252259';
-import { makeRail } from './world.js?v=12252259';
-import { deckTexture, laneTexture, swirlTexture } from './murals.js?v=12252259';
-import { hopOn } from './ride.js?v=12252259';
-import { impact } from './fx.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import * as P from './physics.js?v=12252307';
+import { shieldModel } from './shields.js?v=12252307';
+import { GEO, mesh, toonMap, toon } from './gfx.js?v=12252307';
+import { makeRail } from './world.js?v=12252307';
+import { deckTexture, laneTexture, swirlTexture } from './murals.js?v=12252307';
+import { hopOn } from './ride.js?v=12252307';
+import { impact } from './fx.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
 
 const UP = new THREE.Vector3(0, 1, 0), V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -85,7 +86,7 @@ export class Skate {
   tick(dt, now) {
     const g = this.game, pl = g.player; if (g.inLobby) { if (this.boards.length || pl.skate) this.reset(); return; } if (this.need && dt > 0) this.place();
     for (const b of this.boards) { const up = now > b.back; b.g.visible = up && b.g.position.distanceToSquared(pl.pos) < 2500; if (!up) continue; b.g.rotation.y = now * 1.3; b.g.position.y = b.y + 0.35 + Math.sin(now * 2 + b.kind) * 0.1; if (pl.skate || pl.health <= 0 || pl.arenaOut || b.g.position.distanceTo(pl.pos) > 1.25) continue; b.back = now + 12; this.kind = b.kind; this.dress = null; hopOn(pl); g.modes.say('GOT A BOARD', '#ffc524', 1.6, g.vr ? 'STAND STILL + CLICK RIGHT STICK = HOP OFF / ON' : 'STAND STILL + C = HOP OFF / ON'); }
-    if (this.dress !== this.kind) { if (this.board) g.scene.remove(this.board); this.board = boardModel(this.kind); g.scene.add(this.board); this.dress = this.kind; this.board.visible = false; }
+    if (this.dress !== this.kind) { if (this.board) g.scene.remove(this.board); { if (String(this.kind).startsWith('surf:')) { this.board = new THREE.Group(); const m = shieldModel(this.kind.slice(5), 0); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.scale.setScalar(this.kind === 'surf:door' ? 0.8 : 1); this.board.add(m); } else this.board = boardModel(this.kind); } g.scene.add(this.board); this.dress = this.kind; this.board.visible = false; }
     this.board.visible = !!pl.skate && !pl.arenaOut; if (!pl.skate) return;
     const grind = pl.state === 'grind', ground = pl.grounded; _n.copy(ground ? pl.groundNormal : UP); if (!ground && pl.vert) _n.copy(pl.vert.n).addScaledVector(UP, 0.25).normalize(); this.nrm.lerp(_n, Math.min(1, dt * 14)).normalize();
     _f.copy(pl.vel).projectOnPlane(this.nrm); if (_f.lengthSq() < 1) pl.headFlat(_f).projectOnPlane(this.nrm); _f.normalize(); if (_f.dot(this.fwd) < -0.2) _f.negate();   // rolling backwards doesn't flip the board round

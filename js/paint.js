@@ -1,11 +1,11 @@
 // SPRAY PAINT. Hold the trigger to draw on anything, tap it to slap a sticker down. Big faded pictures on walls are graffiti spots:
 // spray them in to claim them.
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import * as P from './physics.js?v=12252259';
-import { sprayAtlas, artTexture, ART, NEON, STICKERS } from './murals.js?v=12252259';
-import { fighters, stun } from './combat.js?v=12252259';
-import { impact } from './fx.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import * as P from './physics.js?v=12252307';
+import { sprayAtlas, artTexture, ART, NEON, STICKERS } from './murals.js?v=12252307';
+import { fighters, stun } from './combat.js?v=12252307';
+import { impact } from './fx.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), MAX = 900, REACH = 11, GX = 16, GY = 12, UP = V(0, 1, 0);
 export const tags = [];
@@ -45,6 +45,7 @@ export class Paint {
     if (!wall || !wall.col.map || wall.col.dynamic || wall.col.tags.trampoline || wall.col.tags.lava) { this.joined = false; return; }
     const h = P.overlapSphere(wall.point, 0.14, (c) => c === wall.col); if (!h) return; const n = this.hitN.copy(h.n), at = wall.point.clone().addScaledVector(n, h.depth - 0.14); this.hit = true;
     for (const t of tags) { const q = _p.copy(at).sub(t.pos); if (t.n.dot(n) < 0.8 || Math.abs(q.dot(t.n)) > 0.5) continue; const x = q.dot(t.right), y = q.y; if (Math.abs(x) > t.w / 2 + 0.3 || Math.abs(y) > t.h / 2 + 0.3) continue; this.tagged = true; if (!t.done) this.fill(t, x, y, now); return; }
+    g.party.splash(at, n, this.color);
     const size = 0.34 + far * 0.055, gap = this.joined ? at.distanceTo(this.last) : 0, steps = this.joined && gap < 2.2 && this.lastN.dot(n) > 0.9 ? Math.min(8, Math.floor(gap / (size * 0.3))) : 1; if (this.joined && gap < size * 0.22) return;
     for (let i = 1; i <= Math.max(1, steps); i++) this.put(steps > 1 ? V(0, 0, 0).lerpVectors(this.last, at, i / steps) : at, n, size * (0.9 + Math.random() * 0.2), Math.floor(Math.random() * 3), col, Math.random() * 6); if (Math.abs(n.y) < 0.4 && Math.random() < 0.1) this.put(at.clone().setY(at.y - size * 0.7), n, size * 0.8, 3, col, 0, 1 + Math.random() * 1.2);
     this.last.copy(at); this.lastN = n.clone(); this.joined = true;

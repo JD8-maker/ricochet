@@ -1,5 +1,5 @@
 // Unified input frame from either Quest controllers (WebXR) or keyboard/mouse.
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
 
 export class Button {
   constructor() { this.held = false; this.pressed = false; this.released = false; }
@@ -29,7 +29,7 @@ export class InputFrame {
     this.glide = false; this.flip = new Button(); this.command = new Button(); this.nextChar = new Button();
     this.armShot = new Button(); this.weaponNext = new Button(); this.weaponPrev = new Button(); this.weaponSlot = -1; this.menu = new Button(); this.traj = new Button();
     this.swordNext = new Button(); this.swordPrev = new Button(); this.xEaten = false;   // xEaten: this X press was a bullet move, so it is not a dash
-    this.holsterGun = new Button(); this.holsterSword = new Button(); this.shieldBtn = new Button(); this.grappleBtn = new Button(); this.timeBtn = new Button(); this.timeReady = false;
+    this.holsterGun = new Button(); this.holsterSword = new Button(); this.shieldBtn = new Button(); this.grappleBtn = new Button(); this.timeBtn = new Button(); this.taunt = new Button(); this.timeReady = false;
     this.reflect = new Button(); this.explode = new Button(); this.ride = new Button(); this.orbit = new Button(); // filled from arm gestures in VR, keys on desktop
   }
 }
@@ -139,7 +139,7 @@ export class DesktopInput {
     f.slide.set(this.k('KeyC')); f.debug.set(this.k('Tab')); f.dummy.set(this.k('KeyT'));
     f.glide = this.k('KeyV'); f.flip.set(this.k('KeyX')); f.command.set(false); f.traj.set(this.k('KeyZ')); f.armShot.set(this.k('KeyH')); f.nextChar.set(this.k('KeyK')); f.menu.set(this.k('Escape') || this.k('KeyM'));
     f.reflect.set(this.k('KeyN')); f.ride.set(this.k('KeyJ')); f.orbit.set(this.k('KeyU')); f.explode.set(this.k('KeyL')); f.swordNext.set(this.k('KeyB')); f.swordPrev.set(false);
-    f.holsterGun.set(this.k('KeyI')); f.holsterSword.set(this.k('KeyO')); f.shieldBtn.set(this.k('KeyP')); f.grappleBtn.set(this.k('KeyY')); f.timeBtn.set(this.k('Backquote'));
+    f.holsterGun.set(this.k('KeyI')); f.holsterSword.set(this.k('KeyO')); f.shieldBtn.set(this.k('KeyP')); f.grappleBtn.set(this.k('KeyY')); f.timeBtn.set(this.k('Backquote')); f.taunt.set(this.k('Enter'));
     f.weaponNext.set(this.wheel > 0); f.weaponPrev.set(this.wheel < 0); this.wheel = 0;
     f.weaponSlot = -1; for (let i = 0; i < 9; i++) if (this.k('Digit' + (i + 1)) && !this.digitHeld[i]) f.weaponSlot = i;
     if (this.k('Digit0') && !this.digitHeld[9]) f.weaponSlot = 9;

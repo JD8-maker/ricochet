@@ -1,15 +1,15 @@
 // SHIELDS. One rides on your back. Reach over your shoulder and squeeze to grab it, with either hand.
 //   it faces where that hand points   bullets bounce off (perfect timing sends them home)   swing it = bash   trigger = throw it
-import * as THREE from '../vendor/three.module.min.js?v=12252259';
-import * as P from './physics.js?v=12252259';
-import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12252259';
-import { artTexture, swirlTexture } from './murals.js?v=12252259';
-import { boardModel } from './skate.js?v=12252259';
-import { fighters, stun } from './combat.js?v=12252259';
-import { bodies } from './world.js?v=12252259';
-import { hooks } from './projectiles.js?v=12252259';
-import { impact } from './fx.js?v=12252259';
-import { play } from './sfx.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252307';
+import * as P from './physics.js?v=12252307';
+import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12252307';
+import { artTexture, swirlTexture } from './murals.js?v=12252307';
+import { boardModel } from './skate.js?v=12252307';
+import { fighters, stun } from './combat.js?v=12252307';
+import { bodies } from './world.js?v=12252307';
+import { hooks } from './projectiles.js?v=12252307';
+import { impact } from './fx.js?v=12252307';
+import { play } from './sfx.js?v=12252307';
 
 export const SHIELDS = {
   plate:   { name: 'PIN PLATE',    r: 0.42, hp: 70,  bash: 1,   chain: 2, color: 0xffc524, art: 0, desc: 'bullets bounce off' },
@@ -57,7 +57,7 @@ export class Shields {
   lose(id) { this.owned.delete(id); if (this.current !== id) return; if (this.hand) this.stow(true); this.fly = null; this.current = [...this.owned][0] || null; if (!this.current) for (const k in this.models) this.models[k].visible = false; }
   cycle(step) { const l = [...this.owned]; if (l.length < 2 || this.fly) return; this.current = l[(l.indexOf(this.current) + step + l.length) % l.length]; impact(this.game.hands[this.hand || 'left'].worldPos(V()), this.S.color, this.S.name, 0.5); play('grab', null, 0.5); }
   toggle(hand) {
-    const g = this.game; if (!this.current || this.fly) return false; if (this.hand === hand.side) { this.stow(); return true; }
+    const g = this.game; if (!this.current || this.fly || this.game.party.surf === this.current) return false; if (this.hand === hand.side) { this.stow(); return true; }
     if (!(this.hp[this.current] > 0)) { const l = [...this.owned].find((k) => this.hp[k] > 0); if (!l) { impact(hand.worldPos(V()), 0xff4d4d, 'BROKEN', 0.6); play('block', null, 0.4); return true; } this.current = l; }
     if (this.hand) this.stow(true);
     this.hand = hand.side; this.t0 = g.now; if (hand.isLeft) { this.had = g.swords.holstered; } else { this.had = g.weapons.holstered; g.weapons.holstered = true; g.weapons.releaseHook(); }
@@ -124,7 +124,7 @@ export class Shields {
     if (this.fly && dt > 0) this.tickFly(dt, now);
   }
   draw(now) {
-    this.bub.visible = false; const g = this.game; if (g.inLobby || !this.current) return; const m = this.model(); if (g.player.arenaOut || (!(this.hp[this.current] > 0) && !this.fly)) { m.visible = false; return; }
+    this.bub.visible = false; const g = this.game; if (g.inLobby || !this.current) return; const m = this.model(); if (g.player.arenaOut || g.party.surf === this.current || (!(this.hp[this.current] > 0) && !this.fly)) { m.visible = false; return; }
     if (this.fly) { m.position.copy(this.fly.pos); m.rotation.set(Math.PI / 2, 0, now * 22); m.scale.setScalar(1); return; }
     if (this.hand) { const h = g.hands[this.hand]; m.position.copy(this.centre(V())); h.obj.getWorldQuaternion(m.quaternion); m.scale.setScalar(now - (this.flash ?? -9) < 0.1 ? 1.12 : 1); if (this.bubbling) { this.bub.visible = true; this.bub.position.copy(g.player.center(V())).y += 0.1; this.bub.scale.setScalar(1 + Math.sin(now * 9) * 0.02); } return; }
     const yaw = g.player.rig.rotation.y + g.holsters.yaw + Math.PI, b = g.body; _q.setFromAxisAngle(UP, yaw); m.quaternion.copy(_q); m.position.copy(b.v[2]).lerp(b.v[1], 0.62).add(_e.set(0, 0, -0.3).applyQuaternion(_q)); m.scale.setScalar(this.S.door ? 0.62 : 0.85);
