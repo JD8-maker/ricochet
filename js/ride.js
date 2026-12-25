@@ -1,8 +1,8 @@
 // SKATING. Jet-set rules: you hold your speed, ramps are fast, rails pull you in, and coming off the top of a ramp drops you back
 // into it. No meshes here, only movement; skate.js draws the board.
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { GRAVITY, ENV } from './world.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { GRAVITY, ENV } from './world.js?v=12252259';
 
 const UP = new THREE.Vector3(0, 1, 0), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _g = new THREE.Vector3(), _q = new THREE.Quaternion();
 export const R = { cruise: 14, accel: 11, max: 46, turn: 3.1, slideTurn: 6, catch: 2.1, slope: 0.6, ollie: 8.6, stick: 1.2 };

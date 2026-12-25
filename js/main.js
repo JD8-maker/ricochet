@@ -1,53 +1,54 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import { SwordRack } from './blades.js?v=12250900';
-import { Shadows } from './shadows.js?v=12250900';
-import { GFX } from './gfx.js?v=12250900';
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12250900';
-import { Events } from './events.js?v=12250900';
-import { Juice } from './juice.js?v=12250900';
-import { updateBlocks } from './blocks.js?v=12250900';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12250900';
-import { Rings } from './rings.js?v=12250900';
-import { Lobby } from './lobby.js?v=12250900';
-import { Player } from './player.js?v=12250900';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12250900';
-import { Hand } from './hands.js?v=12250900';
-import { Tricks } from './tricks.js?v=12250900';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12250900';
-import { Frontiers } from './frontiers.js?v=12250900';
-import { Commander } from './command.js?v=12250900';
-import { Pause } from './pause.js?v=12250900';
-import { CHARS } from './characters.js?v=12250900';
-import { updateSky } from './sky.js?v=12250900';
-import { ArmShot } from './armshot.js?v=12250900';
-import { drawLogo } from './logo.js?v=12250900';
-import { Music } from './music.js?v=12250900';
-import { Modes, GAME_MODES } from './modes.js?v=12250900';
-import { Weapons, WEAPONS } from './weapons.js?v=12250900';
-import { Gadgets } from './gadgets.js?v=12250900';
-import { Screens } from './screens.js?v=12250900';
-import { Lanes } from './lanes.js?v=12250900';
-import { Venues, Wet, Couch } from './venues.js?v=12250900';
-import { Loot } from './loot.js?v=12250900';
-import { Skate } from './skate.js?v=12250900';
-import { Holsters } from './holsters.js?v=12250900';
-import { Shields } from './shields.js?v=12250900';
-import { Arsenal } from './arsenal.js?v=12250900';
-import { Paint } from './paint.js?v=12250900';
-import { Ricochets } from './ricochet.js?v=12250900';
-import { Outfits, dressed, ownedBy } from './outfits.js?v=12250900';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12250900';
-import { SkyDuel } from './skyduel.js?v=12250900';
-import { Story } from './story.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12250900';
-import { Body } from './body.js?v=12250900';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12250900';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12250900';
-import { initFx, updateFx, impact } from './fx.js?v=12250900';
-import { initAudio, play } from './sfx.js?v=12250900';
-import { GEO, mesh, setColor } from './gfx.js?v=12250900';
+import { SwordRack } from './blades.js?v=12252259';
+import { Shadows } from './shadows.js?v=12252259';
+import { GFX } from './gfx.js?v=12252259';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12252259';
+import { Events } from './events.js?v=12252259';
+import { Juice } from './juice.js?v=12252259';
+import { updateBlocks } from './blocks.js?v=12252259';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12252259';
+import { Rings } from './rings.js?v=12252259';
+import { Lobby } from './lobby.js?v=12252259';
+import { Player } from './player.js?v=12252259';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12252259';
+import { Hand } from './hands.js?v=12252259';
+import { Tricks } from './tricks.js?v=12252259';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12252259';
+import { Frontiers } from './frontiers.js?v=12252259';
+import { Commander } from './command.js?v=12252259';
+import { Pause } from './pause.js?v=12252259';
+import { CHARS } from './characters.js?v=12252259';
+import { updateSky } from './sky.js?v=12252259';
+import { ArmShot } from './armshot.js?v=12252259';
+import { drawLogo } from './logo.js?v=12252259';
+import { Music } from './music.js?v=12252259';
+import { Modes, GAME_MODES } from './modes.js?v=12252259';
+import { Weapons, WEAPONS } from './weapons.js?v=12252259';
+import { Gadgets } from './gadgets.js?v=12252259';
+import { Screens } from './screens.js?v=12252259';
+import { Lanes } from './lanes.js?v=12252259';
+import { Venues, Wet, Couch } from './venues.js?v=12252259';
+import { Loot } from './loot.js?v=12252259';
+import { Skate } from './skate.js?v=12252259';
+import { Chaos } from './chaos.js?v=12252259';
+import { Holsters } from './holsters.js?v=12252259';
+import { Shields } from './shields.js?v=12252259';
+import { Arsenal } from './arsenal.js?v=12252259';
+import { Paint } from './paint.js?v=12252259';
+import { Ricochets } from './ricochet.js?v=12252259';
+import { Outfits, dressed, ownedBy } from './outfits.js?v=12252259';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12252259';
+import { SkyDuel } from './skyduel.js?v=12252259';
+import { Story } from './story.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12252259';
+import { Body } from './body.js?v=12252259';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12252259';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12252259';
+import { initFx, updateFx, impact } from './fx.js?v=12252259';
+import { initAudio, play } from './sfx.js?v=12252259';
+import { GEO, mesh, setColor } from './gfx.js?v=12252259';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -179,7 +180,7 @@ const lobby = new Lobby(game, scene); game.lobby = lobby;
 const screens = new Screens(game, camera); game.screens = screens;
 const modes = new Modes(game, scene, camera); game.modes = modes;
 const gadgets = new Gadgets(game, scene); game.gadgets = gadgets;
-const lanes = new Lanes(game, scene); game.lanes = lanes; const venues = new Venues(game); game.venues = venues; const wet = new Wet(game); game.wet = wet; const couch = new Couch(game); game.couch = couch; const loot = new Loot(game); game.loot = loot; const skate = new Skate(game); game.skate = skate; const paint = new Paint(game); game.paint = paint; const arsenal = new Arsenal(game, scene); game.arsenal = arsenal; const shields = new Shields(game); game.shields = shields; const holsters = new Holsters(game, scene); game.holsters = holsters; game.body = body; player.isPlayer = true; player.onBed = () => venues.bounced(game.now);
+const lanes = new Lanes(game, scene); game.lanes = lanes; const venues = new Venues(game); game.venues = venues; const wet = new Wet(game); game.wet = wet; const couch = new Couch(game); game.couch = couch; const loot = new Loot(game); game.loot = loot; const skate = new Skate(game); game.skate = skate; const paint = new Paint(game); game.paint = paint; const arsenal = new Arsenal(game, scene); game.arsenal = arsenal; const shields = new Shields(game); game.shields = shields; const holsters = new Holsters(game, scene); game.holsters = holsters; game.body = body; const chaos = new Chaos(game); game.chaos = chaos; game.bodies = bodies; try { game.settings.wheel = localStorage.getItem('ricochet.wheel') !== '0'; } catch (e) {} player.isPlayer = true; player.onBed = () => venues.bounced(game.now);
 const ricochets = new Ricochets(game); game.ricochets = ricochets; const outfits = new Outfits(game); game.outfits = outfits;
 const events = new Events(game, modes); game.events = events;
 const story = new Story(game, scene, camera); game.story = story;
@@ -201,7 +202,7 @@ game.startMatch = (mapId) => {
   const map = MAPS.find((m) => m.id === mapId);
   player.spawn.set(...map.spawn); dummy.spawn.set(...map.dummy);
   dummy.root.position.copy(dummy.spawn); dummy.vel.set(0, 0, 0); dummy.damage = 0;
-  clearProjectiles(); screens.clear(); lanes.reset(); venues.reset(); wet.reset(); couch.reset(); loot.reset(); skate.reset(); paint.reset(); shields.reset(); arsenal.reset(); outfits.reset(); player.gotUp = null; teleport(player.spawn); player.damage = 0; player.health = player.maxHealth || 100; player.rings = 0;
+  clearProjectiles(); screens.clear(); lanes.reset(); venues.reset(); wet.reset(); couch.reset(); loot.reset(); skate.reset(); paint.reset(); shields.reset(); arsenal.reset(); chaos.reset(); outfits.reset(); player.gotUp = null; teleport(player.spawn); player.damage = 0; player.health = player.maxHealth || 100; player.rings = 0;
   game.inLobby = false;
   const selectedGunMode = ['map', 'all', 'off'].includes(game.settings.guns) ? game.settings.guns : 'map';
   game.settings.guns = selectedGunMode;
@@ -209,7 +210,7 @@ game.startMatch = (mapId) => {
   weapons.setLoadout(gunMode, game.now || 0);
   if (map.starter && gunMode === 'map') for (const id of [map.starter].flat()) weapons.grant(id, game.now || 0);   // laser tag hands you a gun at the door
   leftWeapons.setLoadout(gunMode, game.now || 0); swords.reset(gunMode === 'all'); holsters.reset();
-  modes.start(game.settings.mode || 'shootout', mapId); music.play(mapId);
+  modes.start(game.settings.mode || 'shootout', mapId); chaos.start(); music.play(mapId);
   if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {});   // warm shaders without a stall
   story.onMatch(game.settings.mode || 'shootout', mapId); cakeT = (game.now || 0) + 8;
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
@@ -615,7 +616,7 @@ function loop() {
   // bullet time kicks in when Overdrive fires up
   if (overdrive.active && !wasOverdrive) { game.bulletTime(1.1); play('overdrive', null, 0.6); }
   wasOverdrive = overdrive.active;
-  const wdt = now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
+  const wdt = chaos.stopped ? dt * 0.008 : now < stopUntil ? dt * 0.03 : now < slowUntil ? dt * 0.35 : dt;
   game.worldDt = wdt; updateWorld(wdt, now);
   updateBodies(wdt, now, fighters);
   updateProjectiles(wdt, now);
@@ -629,7 +630,7 @@ function loop() {
   music.poke();
   const close = (modes.isBrawl || modes.isArena) && (player.health < 35 || dummy.health < 35);
   music.setIntensity(game.inLobby ? 0.3 : overdrive.active || now < slowUntil || close || events.active ? 1 : modes.mode === 'free' ? 0.6 : 0.82);
-  shields.tick(frame, dt, now); arsenal.tick(frame, dt, now);
+  shields.tick(frame, dt, now); arsenal.tick(frame, dt, now); chaos.tick(frame, dt, wdt, now);
   body.update(dt); holsters.draw(); shields.draw(now);
   updateFx(dt);
 

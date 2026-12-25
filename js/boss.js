@@ -5,13 +5,13 @@
 //   SWARM  - homing mini-missiles: outrun them, or swat them back
 //   SNIPE  - three leading sniper rounds (eye glows green first): keep strafing
 //   SLAM   - eye goes red, it rises, then crashes down on you with a shockwave: dash out
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import { GEO, mesh, setColor } from './gfx.js?v=12250900';
-import { fighters, applyHit } from './combat.js?v=12250900';
-import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12250900';
-import { homingTargets } from './world.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import { GEO, mesh, setColor } from './gfx.js?v=12252259';
+import { fighters, applyHit } from './combat.js?v=12252259';
+import { spawn, ORB, BOLT, SNIPE, SWARM } from './projectiles.js?v=12252259';
+import { homingTargets } from './world.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 const TEAM = 66;
 const EYE = { idle: 0xffd21f, ring: 0x48f0d4, swarm: 0xff6bd5, snipe: 0x7dff4d, slam: 0xff2a3a, stun: 0x6a6a7a, hail: 0x9ae8ff };

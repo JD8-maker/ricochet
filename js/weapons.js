@@ -22,15 +22,15 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12250900';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12250900';
-import { fighters } from './combat.js?v=12250900';
-import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12250900';
-import { stun } from './combat.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12252259';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12252259';
+import { fighters } from './combat.js?v=12252259';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12252259';
+import { stun } from './combat.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {

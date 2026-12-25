@@ -1,8 +1,9 @@
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 export const fighters = [];
+export const RULES = { dmg: 1, kb: 1 };   // the mutator wheel turns these
 export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel
 export const hitHooks = []; // (fighter, info, knockback) after every landed hit // { team, damage, ringOuts, feet(), radius, height, knockback(dv,stun), guard?(info), hit(info) }
 
@@ -44,7 +45,7 @@ export function applyHit(f, h) {
   // CLOSE-UP BONUS: melee hits 15% harder than bullets (was 25% + a heal: rushing was a free win)
   const closeUp = h.melee ? 1.15 : 1, who = h.source?.char?.special;
   const luck = who === 'gamble' ? (Math.random() < 1 / 7 ? 2.4 : 0.92) : 1;   // LUCKY: one hit in seven is a jackpot
-  const dmg = Math.max(0, h.damage * guard * closeUp * luck * (h.source?.lootMul ?? 1) * (h.source?.duelMul ?? 1) * (h.source?.dealMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
+  const dmg = Math.max(0, h.damage * RULES.dmg * guard * closeUp * luck * (h.source?.lootMul ?? 1) * (h.source?.duelMul ?? 1) * (h.source?.dealMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);
   if (luck > 1) { impact(h.point.clone().setY(h.point.y + 0.9), 0xffc524, 'JACKPOT!', 1.7); play('catch', h.point, 0.9); }
@@ -54,7 +55,7 @@ export function applyHit(f, h) {
   f.damage = 0;
   const kbScale = Number.isFinite(h.knockbackScale) ? Math.max(0, h.knockbackScale) : 1;
   // Launch strength comes from this hit's weapon/trajectory only, never from damage accumulated earlier.
-  const kb = (base + KB_BONUS * guard + growth * 0.025) / (f.weight || 1) * kbScale;
+  const kb = (base + KB_BONUS * guard + growth * 0.025) / (f.weight || 1) * kbScale * RULES.kb;
   _dir.copy(h.dir || _dir.set(0, 1, 0));
   if (_dir.lengthSq() < 1e-6) _dir.set(0, 1, 0);
   _dir.normalize(); _dir.y = Math.max(_dir.y, 0.25); _dir.normalize();

@@ -10,6 +10,7 @@ tests; that needs a person wearing one.
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
+- Mutator wheel, blacklight, time stop, sword finishers, triple threat, wall splats, mimic boxes, S P A R E letters
 - Hip and back holsters, instant grapple button, 7 shields (one is your skateboard)
 - AR-10PIN, BAZOOKA, ROCKET RODEO, YO-YO, GLOWSTICK, LANE BREAKER with a limit meter, slash jump
 - Loot boxes: found in matches, 2 to 4 random things, always free
@@ -31,7 +32,6 @@ tests; that needs a person wearing one.
 - [ ] Tournament ladder: 8 fighters, bracket on the TV, rivals, boss at the end
 - [ ] Dodgeball: catch = they're out
 - [ ] Zombie waves with CPU buddies who can be revived
-- [ ] Mutator wheel: spin for stacked rule changes before a match
 - [ ] Kaiju round: one skyscraper-sized player, everyone else climbs them
 - [ ] Real online multiplayer (needs an online service)
 
@@ -42,7 +42,7 @@ tests; that needs a person wearing one.
 - [ ] CPUs that carry shields and holster their guns
 - [ ] Linked bowling-ball holes (builds on PORTAL)
 - [ ] Shrink and grow ray (SHRINKER already shrinks; add grow, punt and stomp)
-- [ ] Time stop: line everything up, camera cuts preview each hit, then it all lands
+- [ ] Time stop, part two: floating screens that preview each hit before it lands
 
 ## Next: movement
 - [ ] Manuals and reverts to link combos
@@ -54,11 +54,9 @@ tests; that needs a person wearing one.
 - [ ] The Pinsetter
 - [ ] Claw machine
 - [ ] Rival skate crew: CPUs who really ride
-- [ ] Mimic loot boxes
 
 ## Next: style
 - [ ] K.O. cartoons on the big TVs
-- [ ] Blacklight mode
 - [ ] Rowdy announcer
 
 ## Next: things to unlock

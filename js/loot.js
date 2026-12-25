@@ -1,15 +1,15 @@
 // LOOT BOXES. They turn up around the map and drop out of people you K.O. Touch one, punch one or shoot one and 2 to 4 things
 // come flying out. Pure luck, always free: nothing here is ever sold, and the odds are printed on the site.
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12250900';
-import { fighters, hitHooks, stun } from './combat.js?v=12250900';
-import { makeBody, ENV } from './world.js?v=12250900';
-import { active } from './projectiles.js?v=12250900';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12250900';
-import { SHIELD_FINDS } from './shields.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12252259';
+import { fighters, hitHooks, stun } from './combat.js?v=12252259';
+import { makeBody, ENV } from './world.js?v=12252259';
+import { active } from './projectiles.js?v=12252259';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12252259';
+import { SHIELD_FINDS } from './shields.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 export const TIERS = [
   { name: 'COMMON', color: 0x7fd8ff }, { name: 'RARE', color: 0x5bff7a }, { name: 'EPIC', color: 0xb45bff }, { name: 'LEGENDARY', color: 0xffc524 },
@@ -54,7 +54,7 @@ const MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 
 export class Loot {
   constructor(game) {
     this.game = game; this.boxes = []; this.flying = []; this.balls = []; this.mulT = 0; this.dry = 0; this.free = [];
-    hitHooks.push((f, h) => { if (h.source !== game.player || f === game.player || f.health > 0 || !this.on || !f.feet || Math.random() > 0.4) return; const p = f.feet(); if (p.y > ENV.killY + 8) this.drop(p.clone().setY(p.y + 1.1)); });
+    hitHooks.push((f, h) => { if (h.source !== game.player || f === game.player || f.health > 0 || f.isMimic || !this.on || !f.feet || Math.random() > 0.4) return; const p = f.feet(); if (p.y > ENV.killY + 8) this.drop(p.clone().setY(p.y + 1.1)); });
   }
   reset() {
     for (const b of this.boxes) this.put(b); this.boxes.length = 0; for (const q of this.flying) this.bin(q); for (const b of this.balls) this.game.scene.remove(b.mesh); this.flying.length = this.balls.length = 0; this.mulT = 0; this.game.player.lootMul = 1; this.on = false; this.spots = null; this.nextT = 0;
@@ -68,7 +68,7 @@ export class Loot {
   }
   drop(at, tier = roll(BOX, Math.random)) {
     if (this.boxes.length >= MAX) this.put(this.boxes.shift());
-    const b = this.free.pop() || this.make(); if (b.g.parent !== this.game.scene) this.game.scene.add(b.g); b.tier = tier; b.home = at.clone(); b.t0 = this.game.now; b.g.visible = true; setColor(b.box, TIERS[tier].color, 0.35); setColor(b.halo, TIERS[tier].color, 1); this.boxes.push(b); return b;
+    const b = this.free.pop() || this.make(); if (b.g.parent !== this.game.scene) this.game.scene.add(b.g); b.tier = tier; b.safe = false; b.home = at.clone(); b.t0 = this.game.now; b.g.visible = true; setColor(b.box, TIERS[tier].color, 0.35); setColor(b.halo, TIERS[tier].color, 1); this.boxes.push(b); return b;
   }
   /** Somewhere on the map that isn't inside a wall or on top of another box. */
   place() {
@@ -84,7 +84,7 @@ export class Loot {
       const b = this.boxes[i], p = b.g.position; p.copy(b.home); p.y += Math.sin(now * 2.4 + b.home.x) * 0.14; b.g.rotation.y = now * 1.1; b.g.scale.setScalar(Math.min(1, 0.2 + (now - b.t0) * 3)); b.halo.rotation.z = now * 2; if (now - b.t0 < 0.5) continue;
       let mine = pl.health > 0 && !pl.arenaOut && (p.distanceTo(me) < 1.7 || p.distanceTo(g.hands.left.worldPos(_h)) < 0.9 || p.distanceTo(g.hands.right.worldPos(_h)) < 0.9);
       if (!mine) for (const q of active) if (q.owner === pl && q.pos.distanceTo(p) < 1.1) { mine = true; break; }
-      if (mine) { this.boxes.splice(i, 1); this.put(b); this.open(b, now); continue; }
+      if (mine) { this.boxes.splice(i, 1); const bit = !b.safe && g.chaos.bite(b); this.put(b); if (!bit) this.open(b, now); continue; }
       for (const f of fighters) if (f !== pl && f.feet && !f.isBoss && f.health > 0 && p.distanceTo(_h.copy(f.feet()).setY(f.feet().y + 0.9)) < 1.2) { this.boxes.splice(i, 1); this.put(b); if (f.maxHealth || f.health <= 100) f.health = Math.min(f.maxHealth || 100, f.health + 25); impact(p.clone(), 0xff5a5a, 'STOLEN!', 1.3); play('ringloss', p, 0.7); break; }
     }
     for (let i = this.flying.length - 1; i >= 0; i--) {   // each thing pops up, hangs for a look, then flies into you

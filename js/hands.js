@@ -2,16 +2,16 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { mesh } from './gfx.js?v=12250900';
-import { active as projectiles, pushback, hooks } from './projectiles.js?v=12250900';
-import { bodies } from './world.js?v=12250900';
-import { fighters } from './combat.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
-import { bladeFor, BLADES } from './blades.js?v=12250900';
-import { stun } from './combat.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { mesh } from './gfx.js?v=12252259';
+import { active as projectiles, pushback, hooks } from './projectiles.js?v=12252259';
+import { bodies } from './world.js?v=12252259';
+import { fighters } from './combat.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
+import { bladeFor, BLADES } from './blades.js?v=12252259';
+import { stun } from './combat.js?v=12252259';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -515,7 +515,8 @@ export class Hand {
       if (gap > 0.22) continue;
       if (!stage) stage = this.nextCombo();
       const point = at.clone(), mult = [1, 1.12, 1.3][stage - 1] * (charged ? 1.85 : 1);
-      f.hit({ damage: Math.min(6 + hs * 0.9, 16) * B.dmg * mult, base: 6 * B.kb * mult, melee: true, growth: 9, dir: launch.clone(), point: point.clone(), source: g.player });
+      const low = !f.isBoss && !f.isCore && f.health <= 24;   // nearly dead + a sword = finisher
+      f.hit({ kind: 'blade', damage: Math.max(low ? f.health : 0, Math.min(6 + hs * 0.9, 16) * B.dmg * mult), base: 6 * B.kb * mult, melee: true, growth: 9, dir: launch.clone(), point: point.clone(), source: g.player });
       if (B.stun) stun(f, B.stun, this.now);
       if (B === BLADES.flamebrand) g.player.addBoost(8);
       impact(point, charged ? 0xffe17a : B.color, charged ? 'POWER SLASH!' : `SLASH x${stage}`, charged ? 1.1 : 0.8);

@@ -1,11 +1,11 @@
 // SPRAY PAINT. Hold the trigger to draw on anything, tap it to slap a sticker down. Big faded pictures on walls are graffiti spots:
 // spray them in to claim them.
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { sprayAtlas, artTexture, ART, NEON, STICKERS } from './murals.js?v=12250900';
-import { fighters, stun } from './combat.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { sprayAtlas, artTexture, ART, NEON, STICKERS } from './murals.js?v=12252259';
+import { fighters, stun } from './combat.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), MAX = 900, REACH = 11, GX = 16, GY = 12, UP = V(0, 1, 0);
 export const tags = [];

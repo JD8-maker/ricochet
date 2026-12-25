@@ -7,14 +7,14 @@
 //   HEADPIN   every 5th wave: a giant in pin armour. Armour takes 70% off everything until you crack it with an explosion, a
 //             bowling ball, fire, or its own spore ball
 // The whole horde is seven instanced meshes, however many there are.
-import * as THREE from '../vendor/three.module.min.js?v=12250900';
-import * as P from './physics.js?v=12250900';
-import { GRAVITY, ENV, homingTargets, ballistic, trampolineLaunch } from './world.js?v=12250900';
-import { toonMap, outlineMat, textSprite, setSpriteText } from './gfx.js?v=12250900';
-import { makeHittable, fighters } from './combat.js?v=12250900';
-import { spawn, SPORE, SHAPES, hooks } from './projectiles.js?v=12250900';
-import { impact } from './fx.js?v=12250900';
-import { play } from './sfx.js?v=12250900';
+import * as THREE from '../vendor/three.module.min.js?v=12252259';
+import * as P from './physics.js?v=12252259';
+import { GRAVITY, ENV, homingTargets, ballistic, trampolineLaunch } from './world.js?v=12252259';
+import { toonMap, outlineMat, textSprite, setSpriteText } from './gfx.js?v=12252259';
+import { makeHittable, fighters } from './combat.js?v=12252259';
+import { spawn, SPORE, SHAPES, hooks } from './projectiles.js?v=12252259';
+import { impact } from './fx.js?v=12252259';
+import { play } from './sfx.js?v=12252259';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), MAX = 16, DOWN = V(0, -1, 0);
 const _p = V(0, 0, 0), _d = V(0, 0, 0), _e = new THREE.Euler(), _q = new THREE.Quaternion(), _s = V(1, 1, 1), _m = new THREE.Matrix4(), _r = new THREE.Matrix4(), _b = new THREE.Matrix4(), _c = new THREE.Color();
