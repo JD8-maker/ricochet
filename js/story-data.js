@@ -71,6 +71,7 @@ export const TAPES = {
   lanes: ['BRICK', 'I bowled a 300 here once. Then the pins stood back up on their own. I do not come here anymore.'],
   casino: ['LUCKY', 'The wheel has not stopped. Two years. Everybody in here is frozen mid-bet and I am still up four hundred.'],
   airhead: ['TRIXIE', 'Everyone stopped. I was at the top of a bounce. I have basically not come down.'],
+  skatepark: ['TRIXIE', 'They built a skatepark out of the old alley. The lanes still smell like shoes. I have never been happier and I have never bled more.'],
   couch: ['OVERCLOCK', 'This couch is not on my list of attractions. I did not build it. I have sent eleven maintenance units inside. I can hear them.'],
   laser: ['BASTION', 'HOSTILES DETECTED: 40 CHILDREN. AGE: SEVEN. ARMED. THIS WAS THE WORST DAY OF MY PATROL.'],
   aero: ['MAKO', 'Somebody built the sea the way adverts promised it would look. I hate how much I like it.'],

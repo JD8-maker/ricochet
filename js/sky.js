@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import { LIGHTS } from './world.js?v=12250358';
-import { GFX } from './gfx.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import { LIGHTS } from './world.js?v=12250417';
+import { GFX } from './gfx.js?v=12250417';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -41,6 +41,11 @@ export const SKIES = {
   lanes: {
     top: 0x0a0428, horizon: 0xb0128f, bottom: 0x1a0850, sun: { dir: [0.35, 0.3, -0.9], color: 0xffc524, size: 0.06, glow: 0.5 },
     stars: 1500, fx: 3, hemi: [0xd8c8ff, 0x5a1a8a, 1.35], light: [0xfff0ff, 2.0], cloud: 0x5b2bd6, sea: 0x2a0a6e,
+  },
+  // rooftop skatepark at the exact minute the neon comes on
+  rollerdusk: {
+    top: 0x14066a, horizon: 0xff4a8a, bottom: 0x3a0f7a, sun: { dir: [-0.3, 0.2, -0.93], color: 0xffd23a, size: 0.13, glow: 1.0 },
+    stars: 900, fx: 3, hemi: [0xffe4f4, 0x7a3ab0, 1.5], light: [0xffe9c0, 2.2], cloud: 0xff8a5a, sea: 0x3a0f9a,
   },
   // the casino: gold haze over a wine-red night
   vegas: {

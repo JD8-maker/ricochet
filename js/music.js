@@ -2,7 +2,7 @@
 // scheduler queues 16th notes a little ahead of time; drums, bass, pads, arpeggios and a wandering lead melody are
 // layered by INTENSITY (0..1): calm in the menu, full band in a match, everything (lead + extra hats) during
 // Overdrive / a close brawl / a running clock.
-import { audioCtx, audioOut } from './sfx.js?v=12250358';
+import { audioCtx, audioOut } from './sfx.js?v=12250417';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // chord = semitone offsets from the song root
@@ -14,6 +14,7 @@ const SONGS = {
   volcano: { name: 'MOSH PIT MELTDOWN',   bpm: 152, root: 40, drums: 'metal', bass: 'chug',   arp: 'fast', wave: 'sawtooth', pad: 'square',   prog: [[0, 7, 12], [1, 8, 13], [0, 7, 12], [-2, 5, 10]], scale: [0, 1, 3, 5, 7, 8, 10] },
   ice:     { name: 'BRAINFREEZE',         bpm: 110, root: 47, drums: 'break', bass: 'sub',    arp: 'bell', wave: 'triangle', pad: 'sine',     prog: [[0, 3, 7, 10], [5, 8, 12], [-4, 0, 3, 7], [-5, -1, 2, 7]], scale: [0, 2, 3, 5, 7, 8, 10] },
   couch:   { name: 'PLEASE STAY SEATED',   bpm: 84,  root: 44, drums: 'half',  bass: 'walk',   arp: 'bell', wave: 'triangle', pad: 'sine',     prog: [[0, 4, 8, 11], [1, 5, 8, 12], [-1, 3, 7, 10], [0, 3, 6, 9]], scale: [0, 2, 4, 6, 8, 10] },
+  skatepark: { name: 'WHEELS OF CHEESE',    bpm: 106, root: 43, drums: 'break', bass: 'walk',   arp: 'fast', wave: 'square',   pad: 'sawtooth', prog: [[0, 3, 7, 10], [0, 3, 7, 10], [5, 8, 12, 15], [3, 7, 10, 14]], scale: [0, 3, 5, 6, 7, 10] },
   laser:   { name: 'VEST NOT INCLUDED',   bpm: 142, root: 41, drums: 'four',  bass: 'pulse',  arp: 'fast', wave: 'sawtooth', pad: 'square',   prog: [[0, 3, 7], [0, 3, 8], [-2, 2, 5], [-4, 0, 3]], scale: [0, 2, 3, 5, 7, 8, 10] },
   aero:    { name: 'START MENU SUMMER',    bpm: 112, root: 52, drums: 'break', bass: 'octave', arp: 'bell', wave: 'sine',     pad: 'triangle', prog: [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]], scale: [0, 2, 4, 7, 9, 11] },
   casino:  { name: 'DOUBLE OR NOTHING',   bpm: 118, root: 46, drums: 'break', bass: 'walk',   arp: 'bell', wave: 'triangle', pad: 'sawtooth', prog: [[0, 3, 7, 9], [5, 9, 12, 15], [7, 10, 14, 17], [0, 3, 7, 10]], scale: [0, 2, 3, 5, 6, 7, 9, 10] },

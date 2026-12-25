@@ -1,8 +1,8 @@
 // Procedural full body from head + 2 hands: lagging torso yaw, stretchy two-bone arms, stepping legs.
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import { GEO, mesh, span, setColor } from './gfx.js?v=12250358';
-import { dressSword } from './bladeart.js?v=12250358';
-import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import { GEO, mesh, span, setColor } from './gfx.js?v=12250417';
+import { dressSword } from './bladeart.js?v=12250417';
+import { BODY_STYLE, buildTorsoExtras } from './characters.js?v=12250417';
 
 const UP = new THREE.Vector3(0, 1, 0);
 export function solveTwoBone(root, target, hint, l1, l2, out, stretch = true) {
@@ -115,7 +115,9 @@ export class Body {
     hipL.copy(pelvis).addScaledVector(right, -0.1); hipR.copy(pelvis).addScaledVector(right, 0.1);
     const groundY = pl.pos.y;
     const targets = [new THREE.Vector3(), new THREE.Vector3()];
-    if (pl.grounded || (pl.state === 'anchor' && pl.vel.lengthSq() < 0.1)) {
+    if (pl.skate && !pl.crawling && g.skate.board) {   // feet on the board, sideways, knees bent
+      const b = g.skate.board; targets[0].set(-0.02, 0.13, -0.24).applyQuaternion(b.quaternion).add(b.position); targets[1].set(0.02, 0.13, 0.2).applyQuaternion(b.quaternion).add(b.position); this.feet.forEach((f, i) => { f.planted.copy(targets[i]); f.stepping = false; });
+    } else if (pl.grounded || (pl.state === 'anchor' && pl.vel.lengthSq() < 0.1)) {
       const carry = pl.platformVel.clone().multiplyScalar(dt);
       const speed = vRel.length();
       const thr = 0.25 + speed * 0.03, dur = Math.min(0.25, Math.max(0.09, 0.25 - speed * 0.012));

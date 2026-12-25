@@ -3,19 +3,19 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12250358';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12250358';
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import * as P from './physics.js?v=12250358';
-import { GEO, mesh, hex } from './gfx.js?v=12250358';
-import { CHARS, buildFigure } from './characters.js?v=12250358';
-import { MAPS, loadMap } from './maps.js?v=12250358';
-import { updateSky, SKIES } from './sky.js?v=12250358';
-import { drawLogo, onLogo } from './logo.js?v=12250358';
-import { OUTFITS, dressed, ownedBy, wearing } from './outfits.js?v=12250358';
-import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12250358';
-import { play } from './sfx.js?v=12250358';
-import { GAME_MODES, bestText } from './modes.js?v=12250358';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12250417';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12250417';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import * as P from './physics.js?v=12250417';
+import { GEO, mesh, hex } from './gfx.js?v=12250417';
+import { CHARS, buildFigure } from './characters.js?v=12250417';
+import { MAPS, loadMap } from './maps.js?v=12250417';
+import { updateSky, SKIES } from './sky.js?v=12250417';
+import { drawLogo, onLogo } from './logo.js?v=12250417';
+import { OUTFITS, dressed, ownedBy, wearing } from './outfits.js?v=12250417';
+import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12250417';
+import { play } from './sfx.js?v=12250417';
+import { GAME_MODES, bestText } from './modes.js?v=12250417';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -103,7 +103,7 @@ export class Lobby {
       volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]],
       rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
-      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], lanes: [[34, 26, 40], [0, 5, -20]], casino: [[40, 30, 52], [0, 5, -12]], airhead: [[42, 32, 50], [0, 3, -4]], laser: [[34, 38, 44], [0, 0, -2]], couch: [[30, 26, 40], [-2, 0, -8]], aero: [[46, 34, 56], [0, 3, -8]], causeway: [[250, 180, 270], [0, 18, 0]],
+      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], lanes: [[34, 26, 40], [0, 5, -20]], casino: [[40, 30, 52], [0, 5, -12]], airhead: [[42, 32, 50], [0, 3, -4]], laser: [[34, 38, 44], [0, 0, -2]], couch: [[30, 26, 40], [-2, 0, -8]], skatepark: [[44, 44, 62], [-2, 0, -8]], aero: [[46, 34, 56], [0, 3, -8]], causeway: [[250, 180, 270], [0, 18, 0]],
       mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]],
       overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]], lagoon: [[110, 90, 140], [0, 0, 0]], rapids: [[120, 110, 140], [0, 30, 0]], reactor: [[70, 55, 80], [0, 4, 0]], megamix: [[320, 260, 360], [0, 0, 0]], downtown: [[220, 160, 260], [0, 10, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);

@@ -1,7 +1,7 @@
 // RICOCHET web: tiny custom collision world.
 // Shapes: axis-aligned boxes, vertical cylinders, spheres. Static or moving (with .vel).
 // Everything is sphere-vs-shape, which is all a capsule player, projectiles and props need.
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
 
 export const colliders = [];
 let nextId = 1;
@@ -21,7 +21,7 @@ let grid = new Map(), gridReady = false;
 const dynamic = [];
 const cellKey = (ix, iz) => ix * 73856093 ^ iz * 19349663;
 function boundsXZ(c) {
-  if (c.kind === 'box') return [c.min.x, c.min.z, c.max.x, c.max.z];
+  if (c.min) return [c.min.x, c.min.z, c.max.x, c.max.z];
   return [c.c.x - c.r, c.c.z - c.r, c.c.x + c.r, c.c.z + c.r];
 }
 export function beginMap(id) { building = id; }
@@ -67,6 +67,10 @@ export function addCyl(cx, cz, r, y0, y1, props) {
 export function addSphere(center, r, props) {
   const c = base('sphere', props); c.c = center.clone(); c.r = r; colliders.push(c); return c;
 }
+/** Anything else (ramps, bowls): sdf(p, n) returns the distance to the surface and fills n. Only asked inside min..max. */
+export function addShape(min, max, sdf, props) {
+  const c = base('shape', props); c.min = min.clone(); c.max = max.clone(); c.sdf = sdf; c.c = min.clone().add(max).multiplyScalar(0.5); c.r = 0; c.y0 = min.y; c.y1 = max.y; colliders.push(c); return c;
+}
 export function removeCollider(c) {
   c.removed = true;
   const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1);
@@ -110,6 +114,10 @@ export function sphereContact(col, p, r, out) {
     let k = 0; for (let i = 1; i < 6; i++) if (f[i] < f[k]) k = i;
     out.n.set(k === 0 ? -1 : k === 1 ? 1 : 0, k === 2 ? -1 : k === 3 ? 1 : 0, k === 4 ? -1 : k === 5 ? 1 : 0);
     out.depth = f[k] + r; return true;
+  }
+  if (col.kind === 'shape') {
+    if (p.x < col.min.x - r || p.x > col.max.x + r || p.y < col.min.y - r || p.y > col.max.y + r || p.z < col.min.z - r || p.z > col.max.z + r) return false;
+    const d = col.sdf(p, out.n); if (d >= r) return false; out.depth = r - d; return true;
   }
   // vertical cylinder
   const dx = p.x - col.c.x, dz = p.z - col.c.z, rd = Math.sqrt(dx * dx + dz * dz);

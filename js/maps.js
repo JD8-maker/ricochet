@@ -6,21 +6,24 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import * as P from './physics.js?v=12250358';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250358';
-import { applySky } from './sky.js?v=12250358';
-import { tvMaterial } from './screens.js?v=12250358';
-import { carpet } from './uistyle.js?v=12250358';
-import { rackPins, pinSpots } from './lanes.js?v=12250358';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12250358';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import * as P from './physics.js?v=12250417';
+import { RampKit } from './skate.js?v=12250417';
+import { tagSpot, resetTags } from './paint.js?v=12250417';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250417';
+import { applySky } from './sky.js?v=12250417';
+import { tvMaterial } from './screens.js?v=12250417';
+import { carpet } from './uistyle.js?v=12250417';
+import { rackPins, pinSpots } from './lanes.js?v=12250417';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12250417';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250417';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250358';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250417';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
   { id: 'lanes', name: 'COSMIC LANES', blurb: 'giant bowling alley · 30 real pins · black light', sky: 'lanes', spawn: [0, 0.1, 16], dummy: [0, 0.1, -8], fog: [140, 520], killY: -36 },
+  { id: 'skatepark', name: 'GUTTERBALL PLAZA', blurb: 'skatepark · ramps, bowl, rails · 6 walls to tag', sky: 'rollerdusk', spawn: [0, 0.1, 32], dummy: [0, 0.1, -14], fog: [170, 620], killY: -40, starter: ['blaster', 'spray'] },
   { id: 'couch', name: 'LOST IN THE COUCH', blurb: 'fall between the cushions · there is another couch in there', sky: 'lamplight', spawn: [0, 0.1, 7], dummy: [18, 0.1, 0], fog: [55, 175], killY: -40 },
   { id: 'laser', name: 'TAG, YOU\'RE TOAST', blurb: 'laser tag maze · mirror walls · hack the beacons', sky: 'blacklight', spawn: [0, 0.1, 33], dummy: [0, 0.1, -33], fog: [50, 190], killY: -36, starter: 'blaster' },
   { id: 'aero', name: 'BUBBLE BATH BEACH', blurb: 'pool party · swim · waterslides · ride the bubbles', sky: 'aero', spawn: [0, 0.1, 24], dummy: [0, 0.1, -32], fog: [220, 700], killY: -40 },
@@ -65,14 +68,14 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetBlocks(); raceCourse = null; spires = [];
+  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetTags(); resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, skatepark: buildSkatepark, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
-  if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
+  if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch', 'skatepark'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
@@ -896,6 +899,7 @@ function buildLanes(scene) {
   // seats, score desks, the snack bar
   for (const x of [-24, -16, 0, 16, 24]) { slab(scene, V3(x, 0.5, 26), V3(5, 1, 1.4), PINK); slab(scene, V3(x, 1.3, 27), V3(5, 1.6, 0.5), YEL); }
   slab(scene, V3(0, 1.1, 48), V3(26, 2.2, 1.4), IND); slab(scene, V3(0, 2.35, 48), V3(27, 0.3, 2.2), 0xf8f4e6); slab(scene, V3(0, 7, 52), V3(30, 0.6, 12), PINK); for (const s of [-1, 1]) column(scene, s * 13.5, 47.5, 0.6, 0, 6.7, YEL, { geo: GEO.cyl, emissive: 0.3 });
+  tagSpot(scene, V3(-40, 4, 50), V3(1, 0, 0), 9, 0); tagSpot(scene, V3(40, 4, 51), V3(-1, 0, 0), 9, 5); tagSpot(scene, V3(0, 5, 58), V3(0, 0, -1), 10, 4);
   sign(scene, 'SNACKS · SHOES · BAD DECISIONS', V3(0, 8.8, 46), '#39e6ff', 1.6); makeTrampoline(scene, scene, V3(0, 0, 40), YEL, { launchSpeed: 21 }); wallrunWall(scene, V3(-42, 0, 58), V3(42, 9, 60), IND);
   // a lounge you can actually go inside, and a giant ball to run around
   building(scene, 27, 46, 14, 14, 2, 0x5b2bd6, { trim: YEL }); const gb = mesh(GEO.sphere, 0x3b1fd0, { parent: scene }); gb.scale.setScalar(13); gb.position.set(-27, 6.2, 45); P.addSphere(V3(-27, 6.2, 45), 6.5); for (const [a, b] of [[-0.12, 0.2], [0.12, 0.2], [0, 0.0]]) { const h = mesh(GEO.sphere, 0x05031a, { parent: scene, outline: false }); h.scale.setScalar(1.8); h.position.set(-27 + a * 12, 10.6 + b * 6, 45 - 4.4 + b * 4 - 0.4); }
@@ -1076,6 +1080,41 @@ function buildCouch(scene) {
   crack(V3(0, -7.9, -11.6), 1.5, V3(X1 + 3, 5.5, 26), V3(0, -2, -4), 'THE CREASES', 'YOU ARE INSIDE THE COUCH. THERE IS A COUCH IN HERE');
   crack(V3(X1, 0.7, -1.7), 1.3, V3(X2, 9, 6), V3(0, 4, 0), 'A COUCH IN A COUCH', 'DEPTH #. IT KEEPS GOING. CLIMB'); crack(V3(X2, 34.2, -1.7), 1.3, V3(0, 34, 4), V3(0, -6, 0), 'BACK ON THE COUCH', 'DEPTH #. +30 HP. NOBODY WILL BELIEVE YOU', true);
   layers.push({ x: 0, exits: [V3(-10.3, 1, 4), V3(10.3, 1, 4), V3(0, 0.3, 0)] }, { x: X1, exits: [V3(X1 + 5, 0.4, 25), V3(X1 - 7, 0.4, 7), V3(X1 + 7, 0.4, -8)] }, { x: X2, exits: [V3(X2 + 6, 0.4, 3), V3(X2 - 4, 0.4, 4), V3(X2, 0.4, -10)] });
+}
+// ------------------------------------------------------------ GUTTERBALL PLAZA
+// A skatepark made out of a dead bowling alley: ramps in lane boards, a bowl cut from a giant ball, a lane down the middle with
+// real pins to plough through, and six walls waiting for paint. You start on a board.
+const PIN_GEO = new THREE.LatheGeometry([[0, 0], [0.09, 0], [0.16, 0.2], [0.165, 0.34], [0.12, 0.56], [0.065, 0.7], [0.062, 0.77], [0.09, 0.87], [0.08, 0.95], [0.04, 0.99], [0, 1]].map(([a, b]) => new THREE.Vector2(a, b)), 20);
+function bigPin(scene, x, y, z, h, solid = true) { const m = mesh(PIN_GEO, 0xfff8ec, { parent: scene }); m.scale.setScalar(h); m.position.set(x, y, z); for (const k of [0.72, 0.775]) { const r = mesh(GEO.cyl, 0xee1068, { parent: scene, outline: false }); r.scale.set(h * 0.142, h * 0.03, h * 0.142); r.position.set(x, y + h * k, z); } if (solid) { P.addCyl(x, z, h * 0.155, y, y + h * 0.6).tags.wallrun = true; P.addCyl(x, z, h * 0.09, y + h * 0.6, y + h); } }
+function buildSkatepark(scene) {
+  const PINK = 0xee1068, GOLD = 0xffc524, CY = 0x39e6ff, LIME = 0x5bff7a, VIO = 0x8a5bff, OR = 0xff7a1a, INK = 0x1a1048, K = new RampKit(scene), PI = Math.PI;
+  slab(scene, V3(0, -1, 0), V3(116, 2, 116), INK); carpetFloor(scene, 0, 0.02, 45, 115, 25); carpetFloor(scene, 21, 0.021, -36, 34, 13); carpetFloor(scene, 51.5, 0.02, -8, 12, 80);
+  const flat = (x, z, w, d, c, e = 0, y = 0.03) => { const m = mesh(GEO.box, c, { parent: scene, outline: false, emissive: e }); m.scale.set(w, 0.05, d); m.position.set(x, y - 0.02, z); };
+  flat(0, 12, 36, 40, 0x35208a); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) flat(-14.4 + i * 7.2, -4 + j * 8, 7.2, 8, 0x4a30b0, 0, 0.035);   // giant checkers
+  // one long lane, arrows, gutters, ten pins: skate it
+  for (let k = 0; k < 7; k++) flat((k - 3) * 1.4, -26, 1.4, 30, k % 2 ? 0xe39a45 : 0xf2bb68, 0, 0.04); for (const s of [-1, 1]) flat(s * 5.3, -26, 0.25, 30, s > 0 ? CY : PINK, 1, 0.07); for (let k = -2; k <= 2; k++) { const a = mesh(GEO.cone, PINK, { parent: scene, outline: false, emissive: 0.4 }); a.scale.set(0.6, 1.5, 0.05); a.rotation.x = -PI / 2; a.position.set(k * 1.5, 0.075, -18 - (2 - Math.abs(k)) * 1.6); } rackPins(scene, 0, -32); boostPad(scene, V3(0, 0.12, -12.5), V3(0, 0, -1), { speed: 28, w: 4, l: 3 });
+  // big quarter pipes at both ends
+  K.ramp({ x: 0, z: -42, ry: PI, w: 84, R: 4.5, deck: 7, cope: PINK }); for (const s of [-1, 1]) K.ramp({ x: s * 27, z: 42, ry: 0, w: 38, R: 4, deck: 7, cope: s > 0 ? CY : GOLD });
+  // the half-pipe down the left side
+  K.ramp({ x: -41, z: -6, ry: -PI / 2, w: 40, R: 6, deck: 6, cope: CY, side: '#5b1aa0' }); K.ramp({ x: -33, z: -6, ry: PI / 2, w: 40, R: 6, deck: 3, cope: GOLD, side: '#5b1aa0' }); flat(-37, -6, 8, 40, 0xf2bb68); launchPad(scene, V3(-20, 0, 10), V3(-25.5, 6.1, 6), 3);
+  // the bowl: a slice of giant bowling ball. Banks up to it from two sides
+  K.round({ x: 33, z: -8, flat: 6, R: 5, deck: 3, side: '#3b1fd0' }); K.ramp({ x: 33, z: 17, ry: PI, w: 9, H: 5, L: 10, deck: 2 }); K.ramp({ x: 8.5, z: -8, ry: PI / 2, w: 7, H: 5, L: 9.5, deck: 2 }); for (const [a, q] of [[-1.1, 2.2], [1.1, 2.2], [0, 4]]) { const h = mesh(GEO.cyl, 0x05031a, { parent: scene, outline: false }); h.scale.set(1.7, 0.03, 1.7); h.position.set(33 + a, 0.03, -8 - q + 2.4); }
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(6.05, 40), K.floorMat()); m.rotation.x = -PI / 2; m.position.set(33, 0.024, -8); m.userData.keep = true; scene.add(m); }
+  // funbox, hubba ledges and a rail over the top
+  K.ramp({ x: 0, z: 9, ry: PI, w: 9, H: 1.9, L: 5.5, deck: 6 }); K.ramp({ x: 0, z: -8, ry: 0, w: 9, H: 1.9, L: 5.5, deck: 0.01 }); makeRail(scene, [[0, 0.9, 9.4], [0, 2.75, 3], [0, 2.75, -2.5], [0, 0.9, -8.6]], LIME, { posts: false }); for (const s of [-1, 1]) { slab(scene, V3(s * 5.1, 1.2, 0.5), V3(1, 2.4, 7), PINK); makeRail(scene, [[s * 5.1, 2.5, 4], [s * 5.1, 2.5, -3]], GOLD, { posts: false }); }
+  // volcano, spine, flat rails
+  K.round({ x: -11, z: 25, flat: 7.5, out: true, R: 4.5, H: 3.2, deck: 3.28, cope: OR }); bigPin(scene, -11, 3.2, 25, 7); K.ramp({ x: 9, z: 26, ry: PI / 2, w: 13, R: 3.6, H: 3, deck: 0.35, cope: VIO }); K.ramp({ x: 16.4, z: 26, ry: -PI / 2, w: 13, R: 3.6, H: 3, deck: 0.02, cope: null });
+  makeRail(scene, [[-15.5, 0.8, 12], [-15.5, 0.8, -12]], CY, { posts: false }); makeRail(scene, [[-19, 0.8, -18], [-14, 1.9, -24], [-9, 1.9, -32], [-13, 0.9, -39]], PINK, { posts: false }); makeRail(scene, [[14, 0.8, 16], [21, 0.8, 11], [21, 0.8, 4]], LIME, { posts: false });
+  // the ball return: one giant rail around the whole park, and a high line across it
+  makeRail(scene, [[-50, 7.2, 13], [-44, 10, 26], [-24, 8, 36], [0, 6.4, 39], [24, 8, 33], [46, 9, 22], [50, 8, 0], [47, 7, -24], [36, 6, -44]], CY, { posts: false }); makeRail(scene, [[-46, 7.4, -22], [-30, 11, -34], [-8, 13, -30], [6, 11, -14], [20, 8, -2], [31, 6.4, 2]], PINK, { posts: false });
+  // walls to tag
+  wallrunWall(scene, V3(-58, 0, -58), V3(58, 18, -53.6), 0x3a22a8); wallrunWall(scene, V3(55, 0, -53.6), V3(58, 15, 44), 0x19a8a0); wallrunWall(scene, V3(-8, 0, 50), V3(8, 15, 53), 0x3a22a8); wallrunWall(scene, V3(-58, 0, -30), V3(-53.2, 13, 18), 0xc21a7a);
+  tagSpot(scene, V3(-27, 11, -53.6), V3(0, 0, 1), 15, 0); tagSpot(scene, V3(27, 11, -53.6), V3(0, 0, 1), 15, 1); tagSpot(scene, V3(-23.98, 3, -10), V3(1, 0, 0), 7.4, 2); tagSpot(scene, V3(55, 6.6, 18), V3(-1, 0, 0), 14, 3); tagSpot(scene, V3(55, 6.6, -32), V3(-1, 0, 0), 14, 4); tagSpot(scene, V3(0, 7.2, 50), V3(0, 0, -1), 14, 5);
+  // the skyline: TV, a ball on fire, pins the size of houses
+  tv(scene, V3(0, 14, -53), 17); sign(scene, 'GUTTERBALL PLAZA', V3(0, 25.5, -54), '#ffc524', 5); { const b = new THREE.Mesh(new THREE.SphereGeometry(8, 32, 20), K.ballMat()); b.position.set(-40, 26, -58); b.userData.keep = true; scene.add(b); for (let i = 0; i < 9; i++) { const f = mesh(GEO.cone, [PINK, OR, GOLD][i % 3], { parent: scene, emissive: 0.8, outline: false }); f.scale.set(6 - i * 0.2, 17 + (i % 3) * 6, 5); f.position.set(-49 - i * 0.6, 27 + ((i * 5) % 9 - 4) * 1.3, -60 - (i % 3)); f.rotation.z = 1.25 + ((i * 5) % 9 - 4) * 0.05; } }
+  for (const [x, z, h] of [[34, -62, 30], [46, -64, 38], [58, -60, 28], [-66, 30, 34], [66, 40, 32], [-64, 50, 26]]) bigPin(scene, x, -4, z, h, false); for (const s of [-1, 1]) bigPin(scene, s * 11.5, 0, 47, 9);
+  for (let i = 0; i < 4; i++) makeBody(scene, 'ball', V3(-6 + i * 4, 0.6, 17), 1.1, [PINK, CY, GOLD, LIME][i], { mass: 9, bounce: 0.35 }); speedGate(scene, V3(0, 3, -22), V3(0, 0, 1), 3); dashRing(scene, V3(-37, 10, -6), V3(0, 0.1, -1), 24); makeTrampoline(scene, scene, V3(18, 0, 38), GOLD, { launchSpeed: 20 });
+  K.finish(); seaAndClouds(scene, 900, 140, { sea: 0x3a0f9a, cloud: 0xff8a5a, seaY: -36 });
 }
 function buildClose(scene) {
   const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];

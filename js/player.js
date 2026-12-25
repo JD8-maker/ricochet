@@ -1,9 +1,10 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import * as P from './physics.js?v=12250358';
-import { stun } from './combat.js?v=12250358';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250358';
-import { CHARS } from './characters.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import * as P from './physics.js?v=12250417';
+import { stun } from './combat.js?v=12250417';
+import { wheels, ride, leftGround, inAir, hopOn, R } from './ride.js?v=12250417';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250417';
+import { CHARS } from './characters.js?v=12250417';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -100,13 +101,13 @@ export class Player {
 
     this.platformVel.set(0, 0, 0); this.surfing = false;
     let rideable = null;
-    const g = this.probeGround(this.grounded ? 0.3 : 0.08);
+    const g = this.skate ? wheels(this) : this.probeGround(this.grounded ? 0.3 : 0.08); this.stick = f.move;
     let groundOk = false;
     if (g) {
       const tr = g.col.tags.trampoline;
       if (g.col.tags.lava) this.burn(g.col);
       else if (tr && this.state !== 'homing' && this.state !== 'anchor' && this.vel.y <= 0.5) this.launchTrampoline(tr);
-      else if (g.n.y >= T.maxGroundAngleCos) {
+      else if (g.n.y >= T.maxGroundAngleCos || (this.skate && g.col.kind === 'shape')) {
         groundOk = true;
         this.groundNormal.copy(g.n);
         this.platformVel.copy(g.col.vel);
@@ -117,7 +118,7 @@ export class Player {
       }
     }
     if (this.state !== 'grind' && this.state !== 'loop' && !(rideable && rideable.seek)) this.tryGrind(groundOk);
-    const rising = this.vel.y - this.platformVel.y > 1;
+    const rising = !(this.skate && groundOk) && this.vel.y - this.platformVel.y > 1;
     if ((this.state === 'air' || this.state === 'wall') && groundOk && !rising && !this.jumped) {
       if (ENV.bouncy && this.preVy < -5 && !this.stomping) {
         // BOUNCE HOUSE event: the floor throws you back up with 85% of your fall speed
@@ -130,7 +131,7 @@ export class Player {
         if (this.stomping) { this.stomping = false; this.onEvent('stomp'); }
       }
     }
-    else if (this.grounded && !groundOk) this.state = 'air';
+    else if (this.grounded && !groundOk) { this.state = 'air'; if (this.skate) leftGround(this); }
 
     if (tornado) {
       const dir = v1.set(this.vel.x, 0, this.vel.z);
@@ -164,7 +165,7 @@ export class Player {
     if (ENV.turbo) this.boost = 100;
     this.preVy = this.vel.y;
     if (this.skipMove) this.skipMove = false; else this.move(dt);
-    if (this.grounded && !this.jumped) this.snap();
+    if (this.grounded && !this.jumped && !(this.skate && this.groundNormal.y < 0.98)) this.snap();
     this.checkGates();
     if (this.pos.y < ENV.killY) this.respawn();
   }
@@ -222,8 +223,10 @@ export class Player {
   }
 
   updateGround(f, wish, dt, rideable) {
+    if (this.skate && !rideable) { ride(this, f, wish, dt); return; }
     this.t.grounded = this.now; this.refill();
     const vRel = v1.copy(this.vel).sub(this.platformVel); vRel.y = 0;
+    if (this.hasBoard && !rideable && f.slide.pressed && vRel.length() < 3) { hopOn(this); return; }
     if (rideable) {
       this.surfing = true;
       vRel.multiplyScalar(Math.max(0, 1 - 20 * dt));
@@ -278,6 +281,7 @@ export class Player {
   }
 
   updateAir(f, wish, dt, head) {
+    if (this.skate) { if (f.dash.pressed || f.jump.pressed) this.vert = null; inAir(this, dt, wish); }
     const control = this.inHitstun ? T.hitstunControl : 1;
     const vh = v1.set(this.vel.x, 0, this.vel.z);
     if (wish.lengthSq() > 1e-4) {
@@ -396,7 +400,7 @@ export class Player {
   // nearly cancels gravity in the air, drains the BOOST meter; meter refills when you let go.
   updateBoost(f, wish, head, dt) {
     this.dashHeld = f.dash.held ? this.dashHeld + dt : 0;
-    const can = (this.state === 'ground' || this.state === 'slide' || this.state === 'air') && !this.inHitstun && !this.surfing;
+    const can = (this.state === 'ground' || this.state === 'slide' || this.state === 'air') && !this.inHitstun && !this.surfing && !(this.skate && this.grounded);
     const want = this.dashHeld > T.boostDelay && this.boost > 0 && can;
     if (want && !this.boosting) this.onEvent('boost');
     this.boosting = want;
@@ -557,12 +561,13 @@ export class Player {
   // ------------------------------------------------------------ grind rails
   tryGrind(groundOk) {
     if (this.state === 'homing' || this.state === 'anchor' || this.state === 'loop' || this.stomping || this.inHitstun) return;
-    if (this.vel.y > 3) return;                                   // still rising off a jump: let it peak
+    if (this.vel.y > 3 || (this.skate && this.vert)) return;                                   // still rising off a jump: let it peak
     if (groundOk && Math.hypot(this.vel.x, this.vel.z) < 3) return; // standing next to a rail shouldn't suck you on
-    const hit = nearestRail(this.pos, T.grindCatch, this.now < this.t.railReady ? this.lastRail : null);
-    if (!hit || this.pos.y < hit.point.y - 0.3) return;
+    const hit = nearestRail(this.pos, T.grindCatch * (this.skate ? R.catch : 1), this.now < this.t.railReady ? this.lastRail : null);
+    if (!hit || this.pos.y < hit.point.y - (this.skate ? 0.7 : 0.3)) return;
     const tan = railTangent(hit.rail, hit.s, v2);
     let along = this.vel.dot(tan);
+    if (hit.rail.coping && (!this.skate || Math.abs(along) < 5 || (groundOk && this.groundNormal.y > 0.9))) return;   // the lip of a ramp: only if you come at it sideways
     if (Math.abs(along) < 1) along = this.headFlat(v3).dot(tan) || 1;
     this.rail = hit.rail; this.railS = hit.s; this.railDir = along >= 0 ? 1 : -1;
     // you keep (almost) all your speed: falling onto a rail turns the fall into forward speed
@@ -577,7 +582,7 @@ export class Player {
     if (!r) { this.state = 'air'; return; }
     const tan = railTangent(r, this.railS, v2).multiplyScalar(this.railDir);
     // downhill speeds you up, uphill slows you (never below grindMin), and the rail always pushes a bit
-    this.grindSpeed += (-GRAVITY * ENV.grav * tan.y * 0.9 + T.grindPush) * dt;
+    this.grindSpeed += (-GRAVITY * ENV.grav * tan.y * 0.9 + T.grindPush * (this.skate ? 2 : 1)) * dt;
     this.railBoosting = f.dash.held && this.boost > 0;
     if (this.railBoosting) { this.grindSpeed += T.railBoost * dt; this.boost = Math.max(0, this.boost - 35 * dt); this.boostIdle = 0; }
     this.grindSpeed = Math.max(T.grindMin, Math.min(T.grindMax, this.grindSpeed));
@@ -784,7 +789,7 @@ export class Player {
       for (const o of offs) {
         v4.copy(this.pos).setY(this.pos.y + o);
         const before = v3.copy(v4);
-        P.resolveSphere(v4, r, (c) => this.colliderFilter(c), contacts ? (col, n, depth) => contacts.push({ col, n: n.clone() }) : null);
+        P.resolveSphere(v4, r, (c) => this.colliderFilter(c) && !(o > r && c.kind === 'shape'), contacts ? (col, n, depth) => contacts.push({ col, n: n.clone() }) : null);
         this.pos.add(before.sub(v4).negate());
       }
     }

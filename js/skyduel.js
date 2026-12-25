@@ -5,11 +5,11 @@
 //     or raise both fists in front of your face to block
 //   - DASH or JUMP at any other time = break off. After 4.5 s you bounce off each other
 //   - blast someone into a wall = WALL SPLAT for extra damage
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import { fighters, hitHooks } from './combat.js?v=12250358';
-import { getCpuLevel } from './dummy.js?v=12250358';
-import { impact } from './fx.js?v=12250358';
-import { play } from './sfx.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import { fighters, hitHooks } from './combat.js?v=12250417';
+import { getCpuLevel } from './dummy.js?v=12250417';
+import { impact } from './fx.js?v=12250417';
+import { play } from './sfx.js?v=12250417';
 
 const DIST = 1.15, HANG = 4.5, HITS = 6;
 const TELL = { easy: 0.75, hard: 0.55, brutal: 0.42 }, GAP = { easy: 1.7, hard: 1.15, brutal: 0.8 };

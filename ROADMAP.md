@@ -9,6 +9,7 @@ tests; that needs a person wearing one.
 - LUCKY, TRIXIE, TENPIN, MOREL
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
+- Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
 - Loot boxes: found in matches, 2 to 4 random things, always free
 - Outfits earned in the middle of a match by playing well
 

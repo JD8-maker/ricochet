@@ -22,15 +22,15 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12250358';
-import * as P from './physics.js?v=12250358';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12250358';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, SHAPES, hooks } from './projectiles.js?v=12250358';
-import { fighters } from './combat.js?v=12250358';
-import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12250358';
-import { stun } from './combat.js?v=12250358';
-import { impact } from './fx.js?v=12250358';
-import { play } from './sfx.js?v=12250358';
+import * as THREE from '../vendor/three.module.min.js?v=12250417';
+import * as P from './physics.js?v=12250417';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12250417';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, SHAPES, hooks } from './projectiles.js?v=12250417';
+import { fighters } from './combat.js?v=12250417';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12250417';
+import { stun } from './combat.js?v=12250417';
+import { impact } from './fx.js?v=12250417';
+import { play } from './sfx.js?v=12250417';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -64,9 +64,10 @@ export const WEAPONS = {
   shrinker:  { name: 'SHRINKER',  ammo: 4, regen: 2.0, cooldown: 0.5, color: 0xc58bff, recoil: [1, 2] },
   beehive:   { name: 'BEEHIVE',   ammo: 2, regen: 4.5, cooldown: 0.8, color: 0xffc21f },
   airhorn:   { name: 'AIRHORN',   ammo: 3, regen: 2.6, cooldown: 0.9, color: 0xff4d4d, recoil: [9, 16] },
+  spray:     { name: 'SPRAY CAN', ammo: 160, regen: 0.035, cooldown: 0.03, color: 0xee1068, auto: true },
 };
 export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade', 'waveboard', 'yanker', 'bricklayer',
-  'molotov', 'bowler', 'stormer', 'freezer', 'disco', 'shrinker', 'beehive', 'airhorn'];
+  'molotov', 'bowler', 'stormer', 'freezer', 'disco', 'shrinker', 'beehive', 'airhorn', 'spray'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -200,6 +201,8 @@ function gunModel(id, parent) {
   } else if (id === 'beehive') {
     add(GEO.box, 0x6a4a1f, 0.06, 0.12, 0.12, 0, -0.02, 0.02); add(SHAPES.hive, 0xf0a020, 0.24, 0.26, 0.24, 0, 0.13, -0.07); add(GEO.sphere, 0x2a1a08, 0.06, 0.06, 0.04, 0, 0.11, -0.19);
     const b = add(GEO.sphere, 0xffe14d, 0.04, 0.03, 0.05, 0.13, 0.2, -0.12); b.userData.spin = true;
+  } else if (id === 'spray') {
+    add(GEO.cyl, 0xee1068, 0.0828, 0.1728, 0.0828, 0.0, -0.0156, -0.0288); add(GEO.cyl, 0xffc524, 0.0864, 0.036, 0.0864, 0.0, -0.0084, -0.0288); add(GEO.cyl, 0x39e6ff, 0.0864, 0.0144, 0.0864, 0.0, -0.0444, -0.0288); add(GEO.sphere, 0xdfe6f4, 0.0792, 0.0504, 0.0792, 0.0, 0.0708, -0.0288); add(GEO.cyl, 0xf8f4e6, 0.036, 0.036, 0.036, 0.0, 0.1032, -0.0288); add(GEO.box, 0x0a0520, 0.013, 0.013, 0.0144, 0.0, 0.1068, -0.0504);
   } else if (id === 'airhorn') {
     add(GEO.cyl, 0xf4f4ff, 0.11, 0.2, 0.11, 0, 0.0, 0.0); add(GEO.cyl, W.color, 0.115, 0.06, 0.115, 0, 0.02, 0.0); add(GEO.cone, 0xff4d4d, 0.2, 0.26, 0.2, 0, 0.13, -0.18, Math.PI / 2);
   } else if (id === 'spindrive') {
@@ -388,6 +391,8 @@ export class Weapons {
     } else if (id === 'flamer') {
       const s = d.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18, (Math.random() - 0.5) * 0.18)).normalize();
       shoot(FLAME, s); if (Math.random() < 0.3) play('whoosh', pos, 0.25); this.hand.pulse(0.15, 20);
+    } else if (id === 'spray') {
+      g.paint.spray(pos, d, now); this.hand.pulse(0.12, 20);
     } else if (id === 'slugger') {
       shoot(SLUG, d); play('punch', pos, 1.2); impact(pos, W.color, null, 0.7); this.hand.pulse(1, 140);
     } else if (id === 'magnum') {
