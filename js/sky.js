@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import { LIGHTS } from './world.js?v=12250324';
-import { GFX } from './gfx.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import { LIGHTS } from './world.js?v=12250340';
+import { GFX } from './gfx.js?v=12250340';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -41,6 +41,16 @@ export const SKIES = {
   lanes: {
     top: 0x0a0428, horizon: 0xb0128f, bottom: 0x1a0850, sun: { dir: [0.35, 0.3, -0.9], color: 0xffc524, size: 0.06, glow: 0.5 },
     stars: 1500, fx: 3, hemi: [0xd8c8ff, 0x5a1a8a, 1.35], light: [0xfff0ff, 2.0], cloud: 0x5b2bd6, sea: 0x2a0a6e,
+  },
+  // the casino: gold haze over a wine-red night
+  vegas: {
+    top: 0x12041e, horizon: 0xd8641a, bottom: 0x2a0618, sun: { dir: [-0.4, 0.25, -0.85], color: 0xffd86b, size: 0.05, glow: 0.7 },
+    stars: 1300, fx: 0, hemi: [0xffe6c8, 0x5a1a3a, 1.3], light: [0xfff0d8, 2.1], cloud: 0x8a2a4a, sea: 0x3a0a2a,
+  },
+  // the trampoline park: bubblegum morning
+  bubblegum: {
+    top: 0x3a7dff, horizon: 0xffb8e6, bottom: 0x8ad8ff, sun: { dir: [0.4, 0.5, -0.7], color: 0xfff4c0, size: 0.04, glow: 0.5 },
+    stars: 0, fx: 0, puffs: 0.8, hemi: [0xffffff, 0xc8a0e8, 1.4], light: [0xfffaf0, 2.2], cloud: 0xffe0f4, sea: 0x5ad0ff,
   },
   // deep space: black, purple nebula, a giant ringed planet, dust floating past
   cosmos: {

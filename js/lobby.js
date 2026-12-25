@@ -3,18 +3,19 @@
 // poke it with your finger. Desktop: look at it (crosshair) and left-click.
 // The screen is a 2D canvas UI: fighter cards with rendered portraits, a detail panel with stat bars, map cards
 // with live thumbnails of the actual maps, option toggles (dual wield, CPU rival) and a fat PLAY button.
-import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12250324';
-import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12250324';
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { GEO, mesh, hex } from './gfx.js?v=12250324';
-import { CHARS, buildFigure } from './characters.js?v=12250324';
-import { MAPS, loadMap } from './maps.js?v=12250324';
-import { updateSky, SKIES } from './sky.js?v=12250324';
-import { drawLogo, onLogo } from './logo.js?v=12250324';
-import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12250324';
-import { play } from './sfx.js?v=12250324';
-import { GAME_MODES, bestText } from './modes.js?v=12250324';
+import { UI, panel, bar as slantBar, headline, chevrons, cutPath } from './uistyle.js?v=12250340';
+import { CPU_LEVELS, CPU_ORDER, getCpuLevel, setCpuLevel } from './dummy.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { GEO, mesh, hex } from './gfx.js?v=12250340';
+import { CHARS, buildFigure } from './characters.js?v=12250340';
+import { MAPS, loadMap } from './maps.js?v=12250340';
+import { updateSky, SKIES } from './sky.js?v=12250340';
+import { drawLogo, onLogo } from './logo.js?v=12250340';
+import { OUTFITS, dressed, ownedBy, wearing } from './outfits.js?v=12250340';
+import { drawStoryPage, tapeCount, tapeTotal } from './story.js?v=12250340';
+import { play } from './sfx.js?v=12250340';
+import { GAME_MODES, bestText } from './modes.js?v=12250340';
 
 export const LOBBY_Y = 600;
 const ORIGIN = new THREE.Vector3(0, LOBBY_Y, 0);
@@ -78,14 +79,16 @@ export class Lobby {
     return c;
   }
 
-  renderPortraits(renderer) {
+  /** One fighter changed clothes: redo their picture. */
+  restyle(id) { this.restyleId = id; this.refresh(); }
+  renderPortraits(renderer, only = null) {
     if (!renderer) return;
     const s = new THREE.Scene();
     s.add(new THREE.HemisphereLight(0xffffff, 0x8888aa, 1.5));
     const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(-2, 4, -5); s.add(dl);
     const cam = new THREE.PerspectiveCamera(28, 256 / 320, 0.1, 50);
-    for (const c of CHARS) {
-      const f = buildFigure(c); f.rotation.y = 0.45; s.add(f);
+    for (const c0 of CHARS) {
+      if (only && c0.id !== only) continue; const c = dressed(c0), f = buildFigure(c); f.rotation.y = 0.45; s.add(f);
       const box = new THREE.Box3().setFromObject(f), hgt = box.max.y - box.min.y, mid = (box.max.y + box.min.y) / 2;
       const dist = hgt / (2 * Math.tan(THREE.MathUtils.degToRad(14))) * 1.12;
       cam.position.set(0, mid + 0.1, -dist); cam.lookAt(0, mid, 0);
@@ -100,7 +103,7 @@ export class Lobby {
       volcano: [[0, 55, 200], [0, 18, 0]], ice: [[30, 40, 120], [0, 2, 0]], space: [[20, 25, 70], [0, 15, -40]],
       rail: [[0, 70, 190], [0, 10, 0]], spires: [[0, 45, 120], [0, 14, 0]],
       tidal: [[100, 55, 120], [0, 12, 0]], pinball: [[65, 45, 90], [0, 7, 0]],
-      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], lanes: [[34, 26, 40], [0, 5, -20]], causeway: [[250, 180, 270], [0, 18, 0]],
+      cloudline: [[78, 48, 110], [0, 8, 0]], close: [[48, 36, 54], [0, 4, 0]], lanes: [[34, 26, 40], [0, 5, -20]], casino: [[40, 30, 52], [0, 5, -12]], airhead: [[42, 32, 50], [0, 3, -4]], causeway: [[250, 180, 270], [0, 18, 0]],
       mall: [[255, 170, 285], [0, 26, 0]], shipyard: [[330, 220, 345], [0, 18, 0]],
       overpass: [[250, 140, 250], [0, 8, 0]], glasshouse: [[190, 130, 210], [0, 18, 0]], lagoon: [[110, 90, 140], [0, 0, 0]], rapids: [[120, 110, 140], [0, 30, 0]], reactor: [[70, 55, 80], [0, 4, 0]], megamix: [[320, 260, 360], [0, 0, 0]], downtown: [[220, 160, 260], [0, 10, 0]] };
     const cam = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 650);
@@ -173,6 +176,10 @@ export class Lobby {
       card(x, px, py, w, h, charColor(c0), '#120838', true);
       x.fillStyle = 'rgba(15,10,28,0.45)'; x.beginPath(); x.roundRect(px + 8, py + 8, w - 16, h - 16, 18); x.fill();
       if (this.portraits[c0.id]) x.drawImage(this.portraits[c0.id], px + 20, py + 18, 280, 404);
+      { const n = ownedBy(c0.id).length, o = OUTFITS.find((q) => q.id === wearing[c0.id]);   // outfit swapper, under the portrait
+        x.fillStyle = 'rgba(5,3,26,0.82)'; x.fillRect(px + 20, py + 366, 280, 56); x.textAlign = 'center'; x.fillStyle = '#ffc524'; x.font = 'italic 900 20px "Arial Black", Impact, sans-serif'; x.fillText(o ? o.name : 'NORMAL CLOTHES', px + 160, py + 390, 190);
+        x.fillStyle = '#c9c2ff'; x.font = '700 14px system-ui, sans-serif'; x.fillText(n ? `outfits ${n} / ${OUTFITS.length}` : 'play well to win outfits', px + 160, py + 411, 190);
+        if (n) for (const d of [-1, 1]) { const bx = d < 0 ? px + 24 : px + 256; x.fillStyle = this.hoverId === 'outfit:' + d ? '#ffc524' : '#5b50ff'; x.fillRect(bx, py + 372, 40, 44); x.fillStyle = '#fff'; x.font = '900 24px system-ui, sans-serif'; x.fillText(d < 0 ? '◀' : '▶', bx + 20, py + 403); R.push({ id: 'outfit:' + d, x: bx, y: py + 366, w: 40, h: 56 }); } x.textAlign = 'left'; }
       const tx = px + 320;
       x.fillStyle = '#4dffd2'; x.font = '900 20px system-ui, sans-serif'; x.fillText('FIGHTER PROFILE', tx + 4, py + 38);
       headline(x, c0.name, tx, py + 80, 72, charColor(c0));
@@ -308,6 +315,7 @@ export class Lobby {
     const S = this.game.settings;
     if (kind === 'story') { this.view = this.view === 'story' ? null : 'story'; play('catch', null, 0.7); }
     if (kind === 'storychar') { const i = CHARS.findIndex((c) => c.id === this.charId); this.charId = CHARS[(i + Number(val) + CHARS.length) % CHARS.length].id; play('grab', null, 0.6); this.game.pickCharacter(CHARS.find((c) => c.id === this.charId)); }
+    if (kind === 'outfit') { this.game.outfits.cycle(this.charId, Number(val)); play('grab', null, 0.8); }
     if (kind === 'char') { this.charId = val; this.game.pickCharacter(CHARS.find((c) => c.id === val)); play('grab', null, 0.8); }
     if (kind === 'map') { this.mapId = val; this.mapPage = Math.floor(MAPS.findIndex((m) => m.id === val) / 7); play('grab', null, 0.7); }
     if (kind === 'mapPage') {
@@ -335,6 +343,7 @@ export class Lobby {
 
   /** Per frame while in the lobby. rays = [{origin, dir, pressed, touchPos, hand, showLaser}] */
   tick(rays, now) {
+    if (this.restyleId) { const id = this.restyleId; this.restyleId = null; this.renderPortraits(this.game.renderer, id); this.refresh(); }
     const n = new THREE.Vector3(0, 0, 1).applyQuaternion(this.screen.getWorldQuaternion(new THREE.Quaternion()));
     const sp = this.screen.getWorldPosition(new THREE.Vector3());
     let hover = null;

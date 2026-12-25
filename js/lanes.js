@@ -1,12 +1,12 @@
 // COSMIC LANES' working bowling alley: three racks of ten giant pins you can bowl, shoot, sword or bodyslam. Knock the lot
 // down within a few seconds of the first one and it's a strike. All thirty pins are two draw calls.
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { makeBody } from './world.js?v=12250324';
-import { toonMap, outlineMat } from './gfx.js?v=12250324';
-import { SHAPES, hooks } from './projectiles.js?v=12250324';
-import { impact } from './fx.js?v=12250324';
-import { play } from './sfx.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { makeBody } from './world.js?v=12250340';
+import { toonMap, outlineMat } from './gfx.js?v=12250340';
+import { SHAPES, hooks } from './projectiles.js?v=12250340';
+import { impact } from './fx.js?v=12250340';
+import { play } from './sfx.js?v=12250340';
 
 const PR = 0.36, PH = 2.6;   // pin height: taller than you
 export const pinSpots = [];   // [{x, z}] head pins, filled in by the map builder, emptied when the map goes
@@ -51,7 +51,7 @@ export class Lanes {
       L.down = down;
       if (!L.scored && now > L.first + (down === 10 ? 0.5 : 3)) {   // the frame is over: score it
         L.scored = true; L.resetAt = now + 7; const at = new THREE.Vector3(L.x, 4.5, L.z), g = this.game, near = g.player.pos.distanceTo(at) < 75;
-        if (down === 10) { impact(at, 0xffc524, 'STRIKE!', 3); play('pins', at, 1); if (near) { g.screens.play('strike', { pri: 3 }); g.overdrive.register('trick'); g.player.addBoost(40); g.player.health = Math.min(g.player.maxHealth || 100, g.player.health + 15); } }
+        if (down === 10) { impact(at, 0xffc524, 'STRIKE!', 3); play('pins', at, 1); if (near) { g.screens.play('strike', { pri: 3 }); g.overdrive.register('trick'); g.outfits.style(40); g.player.addBoost(40); g.player.health = Math.min(g.player.maxHealth || 100, g.player.health + 15); } }
         else { impact(at, 0xffffff, down === 9 ? 'NINE. NINE!' : `${down} DOWN`, 1.8); }
       }
       if (L.resetAt && now > L.resetAt) { this.rack(L); play('catch', L.pins[0].pos, 0.6); }

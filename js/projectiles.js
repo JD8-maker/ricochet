@@ -1,12 +1,12 @@
 // Projectiles are interactable objects: catch, hold, charge, redirect, reflect, ride.
 // Custom kinematic sim (no physics engine): sphere sweeps in small substeps.
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { GEO, mesh, setColor } from './gfx.js?v=12250324';
-import { homingTargets, bodies } from './world.js?v=12250324';
-import { fighters } from './combat.js?v=12250324';
-import { impact } from './fx.js?v=12250324';
-import { play } from './sfx.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { GEO, mesh, setColor } from './gfx.js?v=12250340';
+import { homingTargets, bodies } from './world.js?v=12250340';
+import { fighters } from './combat.js?v=12250340';
+import { impact } from './fx.js?v=12250340';
+import { play } from './sfx.js?v=12250340';
 
 export const BOLT = {
   name: 'Burst Bolt', speed: 32, gravity: 0, radius: 0.07, lifetime: 2, maxBounces: 1, restitution: 0.9, mass: 'light',
@@ -249,7 +249,7 @@ class Projectile {
     { const g = SHAPES[cfg.shape] || GEO.lowSphere; if (this.mesh.geometry !== g) { this.mesh.geometry = g; for (const c of this.mesh.children) c.geometry = g; } this.mesh.rotation.set(0, 0, 0); this.bee = false; this.pins = 0; }
     this.origin = (this.origin || new THREE.Vector3()).copy(pos);
     this.team = team; this.owner = owner; this.shooter = owner;
-    this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false;
+    this.age = 0; this.charge = 0; this.rideTime = 0; this.holdTime = 0; this.bounces = 0; this.bonus = 1; this.thrown = false; this.air = 0; this.slowDone = false; this.banks = 0; this.paid = 0; this.trick = 1; this.lock = null;
     this.rider = null; this.holder = null; this.lastInteract = -99; this.state = 'flying'; this.tagHand = null; this.guide = null; this.orbit = null; this.mine = null; this.vortex = null; this.onReturn = null; this.lastHit = null; this.lastHitT = -9; this.seek = null; this.cpuSeen = null; this.cpuPlan = null; this.trajectoryAction = null;
     if (this.ring) this.ring.visible = false;
     this.mesh.visible = true; this.trail.visible = true;
@@ -299,11 +299,15 @@ class Projectile {
       this.pos.addScaledVector(this.vel, dt); this.mesh.position.copy(this.pos); if (this.deck) this.syncDeck();
       return;
     }
+    if (this.lock) {   // came off a wall with a clear line to somebody: go and get them
+      const f = this.lock; if (ridden || f.health <= 0 || f.active === false || f.arenaOut || f.dead) this.lock = null;
+      else { this.age = 0; this.vel.copy(_v.copy(f.feet()).setY(f.feet().y + (f.height || 1.8) * 0.55).sub(this.pos).normalize().multiplyScalar(Math.max(55, this.vel.length()))); }
+    }
     if (this.guide) this.steer(dt); // only cleaned up once it's way off in space
-    else if (!ridden && !this.seek && !this.cfg.fuse && this.age > 0.06) this.assist(dt);
+    else if (!ridden && !this.lock && !this.seek && !this.cfg.fuse && this.age > 0.06) this.assist(dt);
     if (this.orbit) { this.prev.copy(this.pos); this.pos.addScaledVector(this.vel, dt); this.mesh.position.copy(this.pos); if (this.checkFighters()) return; if (this.deck) this.syncDeck(); this.trailTick(); return; }
     if (this.seek) this.tickSeek(dt);
-    else if (!ridden) this.vel.y -= this.cfg.gravity * dt;
+    else if (!ridden) { if (!this.lock) this.vel.y -= this.cfg.gravity * dt; }
     else if (!this.cfg.fly) this.vel.y += (0 - this.vel.y) * Math.min(1, 10 * dt);
     this.prev.copy(this.pos);
     const dist = this.vel.length() * dt;
@@ -368,11 +372,11 @@ class Projectile {
     }
     if (body && !body.anchor) body.vel.addScaledVector(this.vel, impactMass(this.cfg) / body.mass * 3);
     const tr = col.tags.trampoline;
-    if (tr || this.bounces < this.cfg.maxBounces) {
+    if (tr || this.bounces < (this.owner && this.owner.isPlayer && this.cfg.maxBounces < 3 ? 3 : this.cfg.maxBounces)) {   // your bullets always get three walls
       this.pos.addScaledVector(n, hit.depth + 0.01);
       if (hooks.bounce) hooks.bounce(this, col, n);
       if (this.cfg.plow && !tr && n.y > 0.7) { const vn = this.vel.dot(n); if (vn < 0) this.vel.addScaledVector(n, vn < -5 ? -vn * 1.35 : -vn); if (vn < -5) play('thunk', this.pos, 0.5); return; }   // it rolls, it doesn't skip
-      if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.cfg.restitution);
+      if (this.vel.dot(n) < 0) this.vel.reflect(n).multiplyScalar(tr ? 1.3 : this.owner && this.owner.isPlayer && !this.cfg.fuse ? Math.max(0.92, this.cfg.restitution) : this.cfg.restitution);
       if (this.cfg.maxSpeed) this.vel.clampLength(0, this.cfg.maxSpeed);
       if (this.cfg.bounceGain) setColor(this.mesh, this.cfg.color, Math.min(1, 0.35 + this.bounces * 0.1));
       this.bounces++;

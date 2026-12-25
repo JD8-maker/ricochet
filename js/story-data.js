@@ -45,6 +45,14 @@ export const CAST = {
     arc: ['Sheriff of a town with one law: do not touch the cupcake.', 'He was drawing his gun. The Bean was already running. Obviously they both made it.', 'There are nine thousand cupcakes left in the world. The sheriff has been leaving them where the Bean will find them.'] },
   bean: { rival: 'turtle', want: 'THE cupcake. You know the one', line: "I'm not even hungry. This is personal.", beef: "Slow draw, Sheriff. SLOW. LIKE A TURTLE.",
     arc: ['Wanted in one county for one crime, four hundred times.', 'The Bean has never once finished a whole cupcake. Always leaves half. Nobody asks why.', 'The other half is for the sheriff. He has not worked it out yet.'] },
+  lucky: { rival: 'sable', want: 'to see how the coin lands', line: "Double or nothing. It's always double or nothing.", beef: "You STEAL it, Sable? Where's the sport in that?",
+    arc: ['Card sharp. Flipped a coin for everything they owned, one second before the Stall.', 'The coin is still in the air above the big wheel. LUCKY can see it. LUCKY will not touch it.', 'LUCKY checked, once, with a ladder. The coin has two heads. LUCKY had bet tails.'] },
+  trixie: { rival: 'nova', want: 'the judges to hold up their cards', line: "Watch the landing. Actually, there isn't one.", beef: "A jetpack is CHEATING, Nova. Use your knees.",
+    arc: ['Trampoline champion, mid-routine, eleven metres up. Best run of her life.', 'The judges are frozen with the score cards face down. She has never looked. That would be cheating.', 'She has done the routine nine hundred times since. It has not been as good once.'] },
+  tenpin: { rival: 'brick', want: 'the other nine', line: "You knocked me down. Cute. Everybody does.", beef: "You knock things down, Brick. I get back up. Let's see who's bored first.",
+    arc: ['Mascot of a bowling alley. Was running from a very large ball.', 'There were ten in the suit team. The other nine are still mid-fall on lane six.', 'He sets them upright every morning. They are statues. He tells them the score anyway.'] },
+  morel: { rival: 'mako', want: 'nothing un-stopped, thank you. It is nice and quiet', line: "Don't mind me. I grow on people.", beef: "Salt water, Mako? Rude. I am mostly sponge.",
+    arc: ['A mushroom. Nobody has worked out how a mushroom was moving fast that Tuesday.', 'The things in the bowling shirts are cousins. It is a difficult family.', 'MOREL grew out of the shoe that slipped. MOREL knows whose shoe it was. MOREL is not telling MARCUS.'] },
 };
 
 // one tape per map, in story order. who = the voice on it
@@ -61,6 +69,8 @@ export const TAPES = {
   pinball: ['A CHILD', 'I did not let go! The string broke! Mister balloon, I did NOT let go!'],
   cloudline: ['SABLE', 'A scroll with arenas drawn on it. Older than the park. Older than electricity.'],
   lanes: ['BRICK', 'I bowled a 300 here once. Then the pins stood back up on their own. I do not come here anymore.'],
+  casino: ['LUCKY', 'The wheel has not stopped. Two years. Everybody in here is frozen mid-bet and I am still up four hundred.'],
+  airhead: ['TRIXIE', 'Everyone stopped. I was at the top of a bounce. I have basically not come down.'],
   close: ['MARCUS', 'DJ, if you can hear me: same song. When it comes back on. Same song.'],
   causeway: ['TURTLE', 'Sheriff\'s log. Found crumbs. Heading east. Left half a cupcake on the rock. For evidence.'],
   mall: ['SPROING', 'the escalators work. nobody knows why. up up up. boing.'],

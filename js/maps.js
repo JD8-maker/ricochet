@@ -6,20 +6,23 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250324';
-import { applySky } from './sky.js?v=12250324';
-import { tvMaterial } from './screens.js?v=12250324';
-import { carpet } from './uistyle.js?v=12250324';
-import { rackPins, pinSpots } from './lanes.js?v=12250324';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12250340';
+import { applySky } from './sky.js?v=12250340';
+import { tvMaterial } from './screens.js?v=12250340';
+import { carpet } from './uistyle.js?v=12250340';
+import { rackPins, pinSpots } from './lanes.js?v=12250340';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin } from './venues.js?v=12250340';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12250340';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250324';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12250340';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
   { id: 'lanes', name: 'COSMIC LANES', blurb: 'giant bowling alley · 30 real pins · black light', sky: 'lanes', spawn: [0, 0.1, 16], dummy: [0, 0.1, -8], fog: [140, 520], killY: -36 },
+  { id: 'casino', name: 'HIGH ROLLER HEAVEN', blurb: 'pull the giant slots · ride the roulette wheel · rob the vault', sky: 'vegas', spawn: [0, 0.1, 30], dummy: [0, 0.1, 12], fog: [140, 520], killY: -36 },
+  { id: 'airhead', name: 'AIRHEAD ARENA', blurb: 'trampoline park · dunk yourself · foam pit', sky: 'bubblegum', spawn: [0, 1.1, 30], dummy: [0, 1.1, -30], fog: [170, 560], killY: -36 },
   { id: 'sky', name: 'CORKSCREW HEAVEN', blurb: '48 spiralling islands · sunset', sky: 'sunset', spawn: [0, 0.1, 8], dummy: [0, 0.1, -6], fog: [170, 600] },
   { id: 'city', name: 'INSOMNIA HEIGHTS', blurb: '168 wall-run towers · midnight', sky: 'night', spawn: [0, 12.1, 8], dummy: [0, 12.1, -6], fog: [170, 600] },
   { id: 'volcano', name: 'MAGMA MOSH PIT', blurb: 'lava yeets you · basalt forest', sky: 'inferno', spawn: [0, 6.1, 122], dummy: [0, 6.1, 136], fog: [120, 560] },
@@ -59,14 +62,14 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetBlocks(); raceCourse = null; spires = [];
+  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
-  if (map.id !== 'lanes' && map.id !== 'park') tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
+  if (!['lanes', 'park', 'casino', 'airhead'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
@@ -896,6 +899,66 @@ function buildLanes(scene) {
   drifter(scene, V3(0, 7.5, -22), V3(8, 0.7, 5), V3(17, 0, 0), 11, YEL); dashRing(scene, V3(0, 12, 8), V3(0, -0.05, -1), 34); speedGate(scene, V3(-16, 3, -18), V3(0, 0, 1), 3); speedGate(scene, V3(16, 3, -18), V3(0, 0, 1), 3); bumperChain(scene, [[-12, 6, 30], [-6, 9, 34], [6, 9, 34], [12, 6, 30]]);
   for (let i = 0; i < 5; i++) makeBody(scene, 'ball', V3(-6 + i * 3, 0.6, 20), 1.1, [PINK, IND, CY, YEL, 0x5bff7a][i], { mass: 12, bounce: 0.3 });
   seaAndClouds(scene, 900, 130, { sea: 0x2a0a6e, cloud: 0x5b2bd6, seaY: -36 });
+}
+// ------------------------------------------------------------ HIGH ROLLER HEAVEN
+// A casino built for giants: a roulette wheel you ride, two slot machines you can punch, a bridge of playing cards, chip-stack
+// stairs, dice the size of cars, and a vault that is very much not locked.
+function buildCasino(scene) {
+  const RED = 0xc0143c, GOLD = 0xffc524, PINK = 0xee1068, IND = 0x5b50ff, FELT = 0x0f7a4a, CREAM = 0xf8f4e6, INK = 0x1a1038;
+  slab(scene, V3(0, -1, 0), V3(92, 2, 92), INK); carpetFloor(scene, 0, 0.02, 0, 90, 90); for (const [x, z, w, d] of [[0, 45.6, 92, 0.8], [0, -45.6, 92, 0.8], [45.6, 0, 0.8, 92], [-45.6, 0, 0.8, 92]]) slab(scene, V3(x, 0.35, z), V3(w, 0.7, d), GOLD);
+  // the wheel, dead centre, with a stepped rim
+  column(scene, 0, 0, 13.4, 0, 0.7, 0x6b3d20, { geo: GEO.cyl, wallrun: false }); rouletteWheel(scene, 0, 1.3, 0, 12);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + 0.39; column(scene, Math.cos(a) * 14.6, Math.sin(a) * 14.6, 0.45, 0, 3, GOLD, { geo: GEO.cyl, emissive: 0.4 }); }
+  slotMachine(scene, -13, 0, -40, 1.25); slotMachine(scene, 13, 0, -40, 1.25); tv(scene, V3(0, 24, -46), 22); sign(scene, 'HIGH ROLLER HEAVEN', V3(0, 36, -46), '#ffc524', 5); sign(scene, 'HIT THE LEVER', V3(-13, 19.5, -38), '#39e6ff', 1.3); sign(scene, 'HIT THE LEVER', V3(13, 19.5, -38), '#39e6ff', 1.3);
+  // chip stacks: stairs up both sides
+  const chips = (x, z, h, c, r = 2) => { column(scene, x, z, r, 0, h, c, { geo: GEO.cyl }); for (let y = 0.4; y < h; y += 0.8) { const b = mesh(GEO.cyl, y % 1.6 < 0.8 ? CREAM : c, { parent: scene, outline: false }); b.scale.set(r * 2.06, 0.26, r * 2.06); b.position.set(x, y, z); } const t = mesh(GEO.cyl, CREAM, { parent: scene, outline: false }); t.scale.set(r * 1.2, 0.06, r * 1.2); t.position.set(x, h + 0.02, z); };
+  for (const s of [-1, 1]) [[24, 24, 1.6, RED], [28, 20, 3.2, IND], [32, 15, 4.8, 0x19a86a], [33, 9, 6.4, PINK], [33, 3, 8, INK]].forEach(([x, z, h, c]) => chips(s * x, z, h, c));
+  // the card bridges at the top of the stairs: over the wheel and back
+  const deck = (x, y, z, w, d, rank, k, ry = 0) => { slab(scene, V3(x, y, z), V3(w, 0.4, d), CREAM); card(scene, rank, k, V3(x, y + 0.23, z), ry ? d : w, ry ? w : d, -Math.PI / 2, ry); };
+  [['A', 0], ['K', 1], ['Q', 2], ['J', 3], ['10', 0]].forEach(([r, k], i) => deck(-24 + i * 12, 9.2 + (i === 2 ? 1 : i % 4 ? 0.6 : 0), -3, 8, 11, r, k));
+  for (const s of [-1, 1]) { deck(s * 36, 9.6, -14, 8, 11, '7', s > 0 ? 1 : 3); wallrunWall(scene, V3(s * 40 - 0.3, 0, -34), V3(s * 40 + 0.3, 14, -20), CREAM); card(scene, s > 0 ? 'Q' : 'K', 1, V3(s * 39.6, 7, -27), 9, 13, 0, -s * Math.PI / 2); launchPad(scene, V3(s * 30, 0, -22), V3(s * 36, 9.8, -14), 4); makeRail(scene, [[s * 33, 9.6, 1], [s * 30, 13, -18], [s * 14, 18.5, -37], [0, 15, -30], [s * -10, 12, -14], [s * -4, 11.4, -3]], s > 0 ? GOLD : PINK, { posts: false }); }
+  // craps tables, felt on top, with dice you can throw
+  for (const s of [-1, 1]) { slab(scene, V3(s * 20, 0.8, 34), V3(12, 1.6, 6), 0x6b3d20); slab(scene, V3(s * 20, 1.65, 34), V3(11, 0.12, 5), FELT); sign(scene, s > 0 ? 'CRAPS' : 'BLACKJACK', V3(s * 20, 5.6, 34), '#ffc524', 1.2); for (let i = 0; i < 2; i++) dieSkin(makeBody(scene, 'crate', V3(s * 20 + i * 3 - 1.5, 2.7, 34), 1.8, 0xffffff, { mass: 6, bounce: 0.45 })); }
+  for (const [x, z] of [[-8, 20], [8, 20]]) dieSkin(makeBody(scene, 'crate', V3(x, 1.3, z), 2.4, 0xffffff, { mass: 9, bounce: 0.4 }));
+  bank(scene, -34, 36, 18, 16, 2, { vault: 45 }); building(scene, 35, 37, 14, 14, 3, RED, { trim: GOLD }); sign(scene, 'HOTEL', V3(35, 17, 44), '#ff5a9a', 2);
+  // chandelier lift, neon pillars, rings to fly through
+  drifter(scene, V3(0, 6, 22), V3(5, 0.6, 5), V3(0, 5, 0), 9, GOLD); for (const [x, z, c] of [[-42, -42, PINK], [42, -42, GOLD], [-42, 12, IND], [42, 12, PINK]]) column(scene, x, z, 1.2, 0, 20, c, { geo: GEO.cyl, emissive: 0.35 });
+  dashRing(scene, V3(0, 14, 16), V3(0, 0, -1), 32); boostPad(scene, V3(0, 0.12, 24), V3(0, 0, -1), { speed: 26, w: 4, l: 4 }); makeTrampoline(scene, scene, V3(-20, 0, 6), GOLD, { launchSpeed: 22 }); makeTrampoline(scene, scene, V3(20, 0, 6), PINK, { launchSpeed: 22 }); makeTrampoline(scene, scene, V3(0, 0, -30), IND, { launchSpeed: 26 }); bumperChain(scene, [[-20, 13, -30], [-10, 16, -26], [10, 16, -26], [20, 13, -30]]);
+  seaAndClouds(scene, 900, 130, { sea: 0x3a0a2a, cloud: 0x8a2a4a, seaY: -36 });
+}
+// ------------------------------------------------------------ AIRHEAD ARENA
+// A trampoline park. Six rows of beds with padded walkways, sloped wall beds down the sides, hoops you jump through yourself,
+// a foam pit and an inflatable castle. Bounce without touching the pads and every bounce goes higher.
+function bed(scene, x, y, z, w, d, color, speed = 19) {
+  const v = mesh(GEO.box, 0x1a1038, { parent: scene, outline: false }); v.scale.set(w - 0.5, 0.12, d - 0.5); v.position.set(x, y, z); v.userData.keep = true; for (const s of [-1, 1]) { const a = mesh(GEO.box, color, { parent: v, outline: false, emissive: 0.5 }); a.scale.set(0.5, 1.2, 0.05); a.position.set(0, 0, s * 0.18); const b = mesh(GEO.box, color, { parent: v, outline: false, emissive: 0.5 }); b.scale.set(0.05, 1.2, 0.4); b.position.set(s * 0.225, 0, 0); }
+  const col = P.addBox(V3(x - w / 2, y - 0.5, z - d / 2), V3(x + w / 2, y + 0.05, z + d / 2)), t = { col, vis: v, bed: y, normal: V3(0, 1, 0), launchSpeed: speed, dir: null, blend: 0, mover: null, lastLaunch: 0, squash: 1, baseScaleY: 1 }; col.tags.trampoline = t; trampolines.push(t); return t;
+}
+function buildAirhead(scene) {
+  const PINK = 0xee1068, GOLD = 0xffc524, CY = 0x39e6ff, IND = 0x5b50ff, LIME = 0x5bff7a, CREAM = 0xf8f4e6, cols = [PINK, GOLD, CY, IND, LIME], Y = 1;
+  slab(scene, V3(0, -1.2, 0), V3(86, 1.6, 86), IND);
+  // the grid: 5 x 5 beds of 8 m on a 10.4 m pitch, pads between them
+  const g = 10.4, half = g * 2.5; for (let i = 0; i <= 5; i++) { slab(scene, V3(-half + i * g, 0.3, 0), V3(2.4, 1.4, half * 2 + 2.4), i % 2 ? PINK : CREAM); } for (let i = 0; i < 5; i++) for (let j = 0; j <= 5; j++) slab(scene, V3(-half + (i + 0.5) * g, 0.28, -half + j * g), V3(g - 2.4, 1.4, 2.4), (i + j) % 2 ? GOLD : CREAM);
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (!(i === 2 && j === 2)) bed(scene, -half + (i + 0.5) * g, 0.8, -half + (j + 0.5) * g, g - 2.4, g - 2.4, cols[(i * 2 + j) % 5], (i + j) % 4 === 0 ? 24 : 19);
+  bed(scene, 0, 0.8, 0, g - 2.4, g - 2.4, 0xffffff, 32);   // the big one in the middle
+  // spawn decks front and back
+  for (const s of [-1, 1]) { slab(scene, V3(0, 0.3, s * 34), V3(86, 1.4, 14), s > 0 ? CREAM : 0xffd6ec); }
+  // wall beds: run at them and they fire you back across the park
+  for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) {
+    const x = s * 31, z = k * 15, c = cols[(k + 3 + (s > 0)) % 5], v = mesh(GEO.box, 0x1a1038, { parent: scene }); v.scale.set(0.5, 8, 12); v.position.set(x, 6, z); const e = mesh(GEO.box, c, { parent: scene, emissive: 0.5, outline: false }); e.scale.set(0.56, 4, 6); e.position.set(x, 6, z); const f = mesh(GEO.box, 0x1a1038, { parent: scene, outline: false }); f.scale.set(0.62, 3, 5); f.position.set(x, 6, z);
+    const col = P.addBox(V3(x - 0.3, 2, z - 6), V3(x + 0.3, 10, z + 6)); col.tags.trampoline = { col, vis: v, bed: 6, normal: V3(-s, 0, 0), launchSpeed: 24, dir: V3(-s * 0.78, 0.62, 0).normalize(), blend: 0.75, mover: null, lastLaunch: 0, squash: 1 }; trampolines.push(col.tags.trampoline); slab(scene, V3(x, 1.3, z), V3(1.2, 1.4, 12.4), CREAM);
+    slab(scene, V3(s * 37, 0.3, z), V3(10.5, 1.4, 15), k ? GOLD : PINK);
+  }
+  // hoops: over the corner beds and one stupidly high one in the middle
+  for (const [x, z, y, r] of [[-20.8, -20.8, 11, 0], [20.8, -20.8, 11, 0], [-20.8, 20.8, 11, Math.PI], [20.8, 20.8, 11, Math.PI]]) hoop(scene, x, y, z, r); hoop(scene, 0, 21, 0, 0, 2.6); sign(scene, 'DUNK YOURSELF', V3(0, 28, -4), '#ff7a1a', 2.4);
+  for (let i = 0; i < 7; i++) makeBody(scene, 'ball', V3(-9 + i * 3, 2, 32), 1.2, [0xff7a1a, PINK, CY, LIME][i % 4], { mass: 2.5, bounce: 0.85 });
+  // foam pit behind spawn, sunk into its own box, with a climb out
+  slab(scene, V3(0, -1.4, 53), V3(30, 1, 24), IND); for (const [x, z, w, d] of [[-15, 53, 1.4, 24], [15, 53, 1.4, 24], [0, 65, 31.4, 1.4]]) slab(scene, V3(x, 0.4, z), V3(w, 3, d), PINK); foamPit(scene, 0, 53, 28, 23, 1.2, 2.1, [PINK, GOLD, CY, IND, LIME, 0xff7a1a]); slab(scene, V3(0, 12, 60), V3(8, 0.8, 6), GOLD); launchPad(scene, V3(-20, 1, 38), V3(0, 12.6, 60), 5); sign(scene, 'FOAM PIT', V3(0, 6, 65), '#39e6ff', 2);
+  // the inflatable castle at the far end
+  const cz = -54; slab(scene, V3(0, 0, cz), V3(34, 2, 26), PINK); for (let i = -1; i <= 1; i++) bed(scene, i * 9, 1.4, cz, 8.4, 14, cols[i + 2], 21); for (const [x, z] of [[-16, cz - 12], [16, cz - 12], [-16, cz + 12], [16, cz + 12]]) { column(scene, x, z, 2.6, 0, 13, x < 0 ? GOLD : CY, { geo: GEO.cyl }); const c = mesh(GEO.cone, PINK, { parent: scene }); c.scale.set(6.4, 6, 6.4); c.position.set(x, 16, z); }
+  wallrunWall(scene, V3(-14, 1, cz - 13), V3(14, 10, cz - 11), CY); for (const s of [-1, 1]) wallrunWall(scene, V3(s * 16 - 0.8, 1, cz - 10), V3(s * 16 + 0.8, 8, cz + 10), GOLD); slab(scene, V3(0, 9.4, cz + 12), V3(28, 1.4, 1.6), LIME); tv(scene, V3(0, 22, cz - 14), 20); sign(scene, 'AIRHEAD ARENA', V3(0, 33, cz - 14), '#ee1068', 5);
+  for (const s of [-1, 1]) makeRail(scene, [[s * 38, 3, 36], [s * 40, 12, 14], [s * 38, 15, -14], [s * 24, 14, -36], [s * 8, 11.4, cz + 12]], s > 0 ? CY : PINK, { posts: false });
+  dashRing(scene, V3(0, 14, 22), V3(0, 0, -1), 32); dashRing(scene, V3(0, 14, -22), V3(0, 0, 1), 32); bumperChain(scene, [[-14, 15, 0], [-7, 18, 5], [7, 18, 5], [14, 15, 0]]); building(scene, 37, 53, 14, 12, 2, 0xff8ad8, { trim: CREAM, y0: -0.4 }); slab(scene, V3(37, -0.9, 52), V3(18, 1, 23), IND); sign(scene, 'SOCKS €4', V3(37, 11, 60), '#ffc524', 1.4);
+  seaAndClouds(scene, 900, 130, { sea: 0x5ad0ff, cloud: 0xffe0f4, seaY: -36 });
 }
 function buildClose(scene) {
   const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];

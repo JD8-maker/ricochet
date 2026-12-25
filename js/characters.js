@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import { GEO, mesh, toon, toonVC, toonMap } from './gfx.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import { GEO, mesh, toon, toonVC, toonMap } from './gfx.js?v=12250340';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -65,6 +65,18 @@ export const CHARS = [
   { id: 'bean', plus: 'Bullets pass through you mid-dash. Cupcakes find you', minus: 'Tiny and light: one good punch and you are gone', name: 'BEAN', role: 'CUPCAKE BANDIT', blurb: 'From TURTLE VS BEAN. Dash THROUGH bullets. A cupcake drops nearby every 18 s: eat it for HP + full boost.',
     jumps: 3, speed: 1.22, grav: 0.95, weight: 0.68, punch: 0.88, boost: 37, boostRegen: 28, dash: 1.25, airDashes: 3, special: 'bean',
     colors: { body: 0x9a5f38, accent: 0x6b3d20, shoe: 0x4a2814, glove: 0x6b3d20, extra: 0xff7aa8, extra2: 0xffe6be }, style: 'bean' },
+  { id: 'lucky', plus: 'One hit in seven is a JACKPOT for 2.4x damage', minus: 'The other six are slightly soft: long fights are a coin flip', name: 'LUCKY', role: 'CARD SHARP', blurb: 'Every hit rolls the dice. One in seven lands for 2.4x. The other six pretend that was the plan.',
+    jumps: 2, speed: 1.1, grav: 0.98, weight: 0.92, punch: 1.05, boost: 33, boostRegen: 23, dash: 1.12, airDashes: 2, special: 'gamble',
+    colors: { body: 0x7a1238, accent: 0x1a1422, shoe: 0xf8f4e6, glove: 0xf8f4e6, extra: 0xffc524, extra2: 0x19a86a, ui: 0xff5a8a }, style: 'lucky' },
+  { id: 'trixie', plus: 'Hold jump when you land: bounce back up as hard as you fell', minus: 'Weak punches, and very predictable from below', name: 'TRIXIE', role: 'TRAMPOLINIST', blurb: 'Hold jump as you land and the floor becomes a trampoline. The further you fall, the higher you go.',
+    jumps: 3, speed: 1.08, grav: 0.88, weight: 0.8, punch: 0.9, boost: 32, boostRegen: 24, dash: 1.1, airDashes: 3, special: 'rebound',
+    colors: { body: 0x39c8e8, accent: 0xffffff, shoe: 0xee1068, glove: 0xffffff, extra: 0xee1068, extra2: 0xffa21a }, style: 'trixie' },
+  { id: 'tenpin', plus: 'Knocked out? Stands back up with 30 HP. Once per life', minus: 'Big wobbly target with a slow dash', name: 'TENPIN', role: 'MASCOT', blurb: 'A person in a bowling pin suit. Beat them and they stand back up, once per life. Everyone hates it.',
+    jumps: 2, speed: 0.95, grav: 1.04, weight: 1.3, punch: 1.2, boost: 29, boostRegen: 20, dash: 0.95, airDashes: 2, special: 'getup',
+    colors: { body: 0xf8f4e6, accent: 0xee1068, shoe: 0x5b50ff, glove: 0xffc524, extra: 0xee1068, extra2: 0x05031a }, style: 'tenpin' },
+  { id: 'morel', plus: 'Every punch heals you for a third of what it did', minus: 'Slow, and guns heal nothing: you have to get close', name: 'MOREL', role: 'FUNGUS AMONG US', blurb: 'Polite, damp and hungry. Melee hits heal you for a third of the damage. Related to the zombies. Awkward.',
+    jumps: 2, speed: 0.93, grav: 0.92, weight: 1.15, punch: 1.2, boost: 29, boostRegen: 21, dash: 1.0, airDashes: 2, special: 'leech',
+    colors: { body: 0xe8d8b8, accent: 0xa8845a, shoe: 0x6b4a34, glove: 0xe8d8b8, extra: 0xb6ff4d, extra2: 0x9b3bd6, ui: 0xb6ff4d }, style: 'morel' },
 ];
 
 // ---------------------------------------------------------------- full-body figure (selection screen)
@@ -72,7 +84,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12250324').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12250340').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);
@@ -128,7 +140,7 @@ export function buildFigure(c) {
   };
   const legs = (len, thick, gap, color, shoe, shoeSize = 1, y0 = 0.08) => {
     for (const s of [-1, 1]) {
-      add(GEO.limb, color, thick, len, thick, s * gap, y0 + len / 2, 0);
+      add(GEO.limb, color, thick, len + 0.14, thick, s * gap, y0 + len / 2 + 0.07, 0);   // tucked up into the body
       add(GEO.capsule, shoe, 0.14 * shoeSize, 0.08 * shoeSize, 0.14 * shoeSize, s * gap, 0.06 * shoeSize, -0.05, Math.PI / 2);
     }
   };
@@ -585,6 +597,50 @@ export function buildFigure(c) {
       add(GEO.cyl, 0x8d2f2f, 0.375, 0.05, 0.375, 0, 1.73, -0.05);                                               // hat band
       break;
     }
+    case 'lucky': { // LUCKY: riverboat card sharp. Waistcoat, bow tie, slicked hair, visor, fan of cards, chip on the belt
+      const skin = 0xd89a6a; legs(0.44, 0.075, 0.11, k.accent, k.shoe, 1);
+      add(GEO.capsule, k.shoe, 0.33, 0.29, 0.26, 0, 0.92, 0.01); add(GEO.capsule, k.body, 0.35, 0.27, 0.27, 0, 0.88, 0.02);            // shirt + waistcoat
+      add(GEO.cone, k.shoe, 0.17, 0.32, 0.05, 0, 1.0, -0.14, Math.PI, 0, 0, 0, false); for (let i = 0; i < 3; i++) add(GEO.sphere, k.extra, 0.028, 0.028, 0.02, 0, 0.88 - i * 0.075, -0.16, 0, 0, 0, 0.4, false);
+      for (const s of [-1, 1]) add(GEO.cone, k.extra2, 0.1, 0.13, 0.06, s * 0.055, 1.13, -0.14, 0, 0, s * Math.PI / 2); add(GEO.box, k.extra, 0.36, 0.05, 0.28, 0, 0.68, 0, 0, 0, 0, 0.2);
+      add(GEO.cyl, 0xee1030, 0.12, 0.03, 0.12, -0.12, 0.68, -0.16, Math.PI / 2); add(GEO.cyl, 0xffffff, 0.06, 0.035, 0.06, -0.12, 0.68, -0.16, Math.PI / 2, 0, 0, 0, false);     // chip
+      arms(1.08, 0.18, 0.33, 0.07, k.shoe, k.glove, 0.11, 0.3, k.extra);
+      for (let i = 0; i < 4; i++) { const a = -0.55 + i * 0.36; add(GEO.box, 0xffffff, 0.12, 0.18, 0.008, 0.33 + Math.sin(a) * 0.1, 0.86 + Math.cos(a) * 0.07, -0.13 - i * 0.012, 0, 0, -a); add(GEO.box, i % 2 ? 0xee1030 : 0x160a44, 0.045, 0.045, 0.01, 0.33 + Math.sin(a) * 0.1, 0.86 + Math.cos(a) * 0.07, -0.135 - i * 0.012, 0, 0, Math.PI / 4 - a, 0, false); }
+      add(GEO.sphere, skin, 0.33, 0.36, 0.32, 0, 1.4, 0); add(GEO.sphere, 0x2a1a14, 0.36, 0.24, 0.35, 0, 1.51, 0.035); add(GEO.sphere, 0x2a1a14, 0.16, 0.1, 0.16, 0.07, 1.6, -0.09, 0.3, 0, -0.3);   // slick hair + quiff
+      eyes(1.42, -0.145, 0.07, 0.085, 0xffffff, 0x14301e, 0.75); add(GEO.box, 0x2a1a14, 0.09, 0.02, 0.02, -0.07, 1.48, -0.16, 0, 0, 0.1); add(GEO.box, 0x2a1a14, 0.09, 0.02, 0.02, 0.075, 1.5, -0.16, 0, 0, 0.35);
+      add(GEO.sphere, skin, 0.05, 0.06, 0.06, 0, 1.365, -0.165, 0, 0, 0, 0, false); for (const s of [-1, 1]) add(GEO.cone, 0x2a1a14, 0.025, 0.1, 0.02, s * 0.05, 1.325, -0.165, 0, 0, s * (Math.PI / 2 - 0.25), 0, false); add(SMILE, 0x4a1d29, 0.09, 0.05, 0.02, 0.02, 1.295, -0.15, 0, 0, Math.PI + 0.15, 0, false);
+      add(GEO.torus, k.extra2, 0.36, 0.34, 0.12, 0, 1.52, 0, Math.PI / 2, 0, 0, 0.2); add(GEO.cyl, k.extra2, 0.4, 0.015, 0.34, 0, 1.52, -0.13, 0.12, 0, 0, 0.5);                 // dealer's visor
+      break;
+    }
+    case 'trixie': { // TRIXIE: trampolinist. Leotard with a star, huge ponytail on a coil spring, springs for shins, chalky hands
+      const skin = 0x8a5a3a; for (const s of [-1, 1]) { add(GEO.limb, skin, 0.075, 0.24, 0.075, s * 0.1, 0.56, 0); add(GEO.sphere, k.extra, 0.1, 0.1, 0.1, s * 0.1, 0.44, 0); coil(s * 0.1, 0.13, 0.4, 0.12, 0xd8dde6, 5); add(GEO.capsule, k.shoe, 0.13, 0.07, 0.13, s * 0.1, 0.06, -0.05, Math.PI / 2); }
+      add(GEO.capsule, k.body, 0.27, 0.27, 0.22, 0, 0.9, 0); add(GEO.box, k.accent, 0.08, 0.38, 0.015, 0.085, 0.92, -0.115, 0, 0, -0.25, 0, false); add(GEO.box, k.accent, 0.08, 0.38, 0.015, -0.085, 0.92, -0.115, 0, 0, 0.25, 0, false);
+      for (let i = 0; i < 5; i++) add(GEO.cone, k.extra2, 0.065, 0.11, 0.02, Math.sin(i * 1.2566) * 0.055, 1.0 + Math.cos(i * 1.2566) * 0.055, -0.135, 0, 0, -i * 1.2566, 0.5, false);
+      add(GEO.torus, k.extra, 0.3, 0.26, 0.2, 0, 0.72, 0, Math.PI / 2); for (const s of [-1, 1]) { limbTo(GEO.limb, skin, 0.055, s * 0.15, 1.08, 0, s * 0.36, 1.0, -0.04); limbTo(GEO.limb, skin, 0.05, s * 0.36, 1.0, -0.04, s * 0.42, 1.26, -0.1); add(GEO.cyl, k.extra, 0.08, 0.05, 0.08, s * 0.41, 1.2, -0.09, -0.2); add(GEO.sphere, k.glove, 0.11, 0.11, 0.11, s * 0.425, 1.31, -0.11); }   // arms up: she's landed it
+      add(GEO.sphere, skin, 0.32, 0.33, 0.31, 0, 1.37, 0); add(GEO.sphere, 0x2a1410, 0.35, 0.26, 0.35, 0, 1.46, 0.03); add(GEO.torus, k.extra, 0.35, 0.34, 0.16, 0, 1.45, 0, Math.PI / 2 - 0.12, 0, 0, 0.2);
+      add(GEO.torus, k.extra2, 0.12, 0.12, 0.16, 0, 1.56, 0.16, 0.9); for (let i = 0; i < 4; i++) add(GEO.sphere, 0x2a1410, 0.17 - i * 0.015, 0.17 - i * 0.015, 0.17 - i * 0.015, 0, 1.62 - i * i * 0.028 + i * 0.03, 0.22 + i * 0.1); add(GEO.cone, 0x2a1410, 0.1, 0.18, 0.1, 0, 1.36, 0.58, 2.6);
+      eyes(1.375, -0.14, 0.075, 0.105, 0xffffff, 0x1a2a4a); for (const s of [-1, 1]) add(GEO.sphere, 0xe07a6a, 0.055, 0.035, 0.02, s * 0.115, 1.31, -0.12, 0, 0, 0, 0, false); add(GEO.sphere, skin, 0.04, 0.035, 0.04, 0, 1.33, -0.16, 0, 0, 0, 0, false); add(SMILE, 0x4a1420, 0.12, 0.09, 0.02, 0, 1.28, -0.135, 0, 0, Math.PI, 0, false);
+      break;
+    }
+    case 'tenpin': { // TENPIN: somebody in a foam pin suit. Face poking out of a hole in the neck, red stripes, one crack with a plaster on it
+      legs(0.24, 0.1, 0.13, k.extra2, k.shoe, 1.25); const b = k.body;
+      add(GEO.sphere, b, 0.66, 0.86, 0.62, 0, 0.72, 0); add(GEO.sphere, b, 0.56, 0.6, 0.53, 0, 0.98, 0); add(GEO.cyl, b, 0.36, 0.4, 0.35, 0, 1.26, 0); add(GEO.sphere, b, 0.43, 0.5, 0.42, 0, 1.6, 0);   // belly, waist, neck, crown
+      for (const y of [1.27, 1.36]) add(GEO.cyl, k.accent, 0.375, 0.045, 0.365, 0, y, 0);
+      add(GEO.sphere, 0x05031a, 0.32, 0.28, 0.1, 0, 1.58, -0.17); add(GEO.sphere, 0xe8b088, 0.27, 0.235, 0.12, 0, 1.58, -0.175, 0, 0, 0, 0, false);                  // face hole + face
+      eyes(1.6, -0.235, 0.06, 0.075, 0xffffff, 0x1c120c); for (const s of [-1, 1]) add(GEO.box, 0x5a3416, 0.075, 0.02, 0.02, s * 0.06, 1.655, -0.245, 0, 0, s * -0.3); add(GEO.box, 0x4a1420, 0.09, 0.018, 0.015, 0, 1.52, -0.24, 0, 0, 0.1, 0, false);   // the face of someone paid by the hour
+      add(GEO.cyl, k.accent, 0.3, 0.02, 0.3, 0, 0.8, -0.3, Math.PI / 2); add(GEO.cyl, 0xffffff, 0.23, 0.025, 0.23, 0, 0.8, -0.303, Math.PI / 2, 0, 0, 0, false); add(GEO.box, k.accent, 0.035, 0.13, 0.03, 0.06, 0.8, -0.31, 0, 0, 0, 0, false); add(GEO.torus, k.accent, 0.075, 0.125, 0.05, -0.035, 0.8, -0.31, 0, 0, 0, 0, false);   // number 10
+      add(GEO.box, 0xffc8a0, 0.15, 0.045, 0.02, 0.16, 1.06, -0.235, 0.2, -0.35, 0.6); add(GEO.box, 0xffc8a0, 0.15, 0.045, 0.021, 0.16, 1.06, -0.236, 0.2, -0.35, -0.6);
+      arms(1.0, 0.3, 0.3, 0.09, k.extra2, k.glove, 0.17, 0.5); break;
+    }
+    case 'morel': { // MOREL: a gentleman mushroom. Honeycomb cap, waistcoat of moss, monocle, walking root
+      for (const s of [-1, 1]) { add(GEO.limb, k.accent, 0.11, 0.44, 0.11, s * 0.12, 0.35, 0); add(GEO.sphere, k.shoe, 0.2, 0.13, 0.28, s * 0.13, 0.065, -0.04); for (let i = -1; i <= 1; i++) add(GEO.sphere, k.shoe, 0.07, 0.06, 0.08, s * 0.13 + i * 0.06, 0.04, -0.17); }
+      add(GEO.capsule, k.body, 0.42, 0.3, 0.38, 0, 0.8, 0); add(GEO.sphere, 0x5a8a3a, 0.45, 0.42, 0.41, 0, 0.7, 0.01); add(GEO.cone, k.body, 0.22, 0.34, 0.06, 0, 0.76, -0.19, Math.PI, 0, 0, 0, false); for (let i = 0; i < 2; i++) add(GEO.sphere, k.extra2, 0.045, 0.045, 0.03, 0, 0.7 - i * 0.09, -0.22, 0, 0, 0, 0, false);
+      add(GEO.torus, 0xfff4dc, 0.44, 0.42, 0.34, 0, 1.03, 0, Math.PI / 2); arms(1.0, 0.21, 0.36, 0.075, k.body, k.glove, 0.14, 0.32);
+      add(GEO.sphere, k.body, 0.4, 0.38, 0.37, 0, 1.24, 0); eyes(1.27, -0.165, 0.08, 0.09, 0xffffff, 0x2a1a3a, 0.7); add(GEO.torus, k.extra2, 0.13, 0.13, 0.08, 0.08, 1.27, -0.2, 0, 0, 0, 0.3); add(SMILE, 0x5a3a2a, 0.09, 0.05, 0.02, 0, 1.16, -0.18, 0, 0, Math.PI, 0, false); for (const s of [-1, 1]) add(GEO.cone, 0xfff4dc, 0.05, 0.16, 0.04, s * 0.06, 1.19, -0.19, 0, 0, s * (Math.PI / 2 + 0.25));   // monocle + moustache
+      add(GEO.sphere, k.accent, 0.62, 0.3, 0.6, 0, 1.44, 0.01); add(GEO.sphere, k.accent, 0.54, 0.52, 0.52, 0, 1.56, 0.01); add(GEO.sphere, k.accent, 0.36, 0.42, 0.35, 0, 1.74, 0.02);
+      for (let i = 0; i < 26; i++) { const t = (i + 0.5) / 26, a = i * 2.4, y = 1.42 + t * 0.46, r = 0.3 * Math.sqrt(Math.max(0.04, 1 - t * t * 0.95)); add(GEO.sphere, 0x5a3a24, 0.09, 0.115, 0.07, Math.cos(a) * r, y, 0.01 + Math.sin(a) * r, 0, -a + Math.PI / 2, 0, 0, false); }
+      for (const [x, y, z] of [[-0.24, 1.0, 0.12], [0.22, 0.6, 0.15]]) { add(GEO.sphere, k.extra, 0.1, 0.06, 0.1, x, y + 0.05, z, 0, 0, 0, 0.7); add(GEO.cyl, 0xfff4dc, 0.03, 0.06, 0.03, x, y, z); }
+      break;
+    }
     case 'bean': { // BEAN (from TURTLE VS BEAN): one curved kidney bean with furious eyebrows, stubby feet and a cupcake
       const b = k.body, d = k.accent;
       for (const s of [-1, 1]) {
@@ -648,6 +704,21 @@ export function buildFigure(c) {
       attachMarcusModel(g);
       break;
     }
+  }
+  if (c.hat) {   // outfit headgear, sat on whatever this fighter calls a head
+    let top = 0, hw = 0.3; for (const m of g.children) if (m.isMesh && Math.abs(m.position.x) < 0.09) top = Math.max(top, m.position.y + m.scale.y * (m.geometry === GEO.sphere ? 0.5 : 0.45)); for (const m of g.children) if (m.isMesh && Math.abs(m.position.x) < 0.09 && m.position.y > top - 0.35) hw = Math.max(hw, Math.min(0.5, m.scale.x)); if (c.style === 'marcus') { top = 1.6; hw = 0.42; }
+    const y = top - 0.03, w = hw, e1 = k.extra, e2 = k.extra2 ?? k.accent;
+    ({ visor: () => { add(GEO.torus, k.accent, w * 1.05, w * 1.05, 0.2, 0, y - 0.06, 0, Math.PI / 2); add(GEO.cyl, k.accent, w * 1.1, 0.025, w * 0.9, 0, y - 0.06, -w * 0.5, 0.15); },
+      tophat: () => { add(GEO.cyl, 0x16121f, w * 1.5, 0.035, w * 1.5, 0, y, 0); add(GEO.cyl, 0x16121f, w * 0.95, 0.34, w * 0.95, 0, y + 0.18, 0); add(GEO.cyl, e1, w * 0.98, 0.06, w * 0.98, 0, y + 0.06, 0, 0, 0, 0, 0.3); add(GEO.box, 0xffffff, 0.09, 0.13, 0.01, w * 0.3, y + 0.14, -w * 0.45, 0.1, 0, -0.3); },
+      sweatband: () => { add(GEO.torus, 0xffffff, w * 1.08, w * 1.08, 0.32, 0, y - 0.09, 0, Math.PI / 2); add(GEO.torus, e1, w * 1.1, w * 1.1, 0.1, 0, y - 0.09, 0, Math.PI / 2); },
+      beanie: () => { add(GEO.sphere, k.extra2 ?? k.accent, w * 1.12, 0.3, w * 1.12, 0, y - 0.02, 0); add(GEO.torus, k.accent, w * 1.08, w * 1.08, 0.28, 0, y - 0.07, 0, Math.PI / 2); add(GEO.sphere, 0xffffff, 0.12, 0.12, 0.12, 0, y + 0.17, 0); },
+      flame: () => { for (let i = 0; i < 6; i++) { const a = i * 1.047; add(GEO.cone, i % 2 ? 0xff7a1a : 0xffc524, w * 0.45, 0.3 + (i % 3) * 0.07, w * 0.45, Math.cos(a) * w * 0.27, y + 0.09, Math.sin(a) * w * 0.27, Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2, 0.8); } add(GEO.cone, 0xffee8a, w * 0.5, 0.46, w * 0.5, 0, y + 0.16, 0, 0, 0, 0, 0.9); },
+      antenna: () => { add(GEO.torus, k.accent, w * 1.05, w * 1.05, 0.2, 0, y - 0.07, 0, Math.PI / 2); for (const s of [-1, 1]) { add(GEO.cyl, 0xd8dde6, 0.018, 0.24, 0.018, s * 0.075, y + 0.08, 0, 0, 0, s * -0.3); add(GEO.sphere, e1, 0.075, 0.075, 0.075, s * 0.11, y + 0.2, 0, 0, 0, 0, 0.9); } },
+      snorkel: () => { add(GEO.torus, e2, w * 0.75, 0.2, 0.3, 0, y - 0.03, -w * 0.42, 0.5); add(GEO.box, 0x9ff0ff, w * 0.6, 0.11, 0.02, 0, y - 0.03, -w * 0.44, 0.5, 0, 0, 0.3); add(GEO.torus, 0x18242e, w * 1.05, w * 1.05, 0.16, 0, y - 0.07, 0, Math.PI / 2); add(GEO.cyl, e2, 0.045, 0.34, 0.045, 0.085, y + 0.12, 0.06, 0, 0, -0.12); add(GEO.cyl, 0xff7a1a, 0.05, 0.06, 0.05, 0.105, y + 0.28, 0.06, 0, 0, -0.12); },
+      flower: () => { add(GEO.cyl, 0xe8c87a, w * 1.8, 0.03, w * 1.8, 0, y - 0.02, 0); add(GEO.sphere, 0xe8c87a, w * 1.02, 0.28, w * 1.02, 0, y, 0); for (let i = 0; i < 6; i++) add(GEO.sphere, e1, 0.085, 0.085, 0.04, 0.06 + Math.cos(i * 1.047) * 0.07, y + 0.07 + Math.sin(i * 1.047) * 0.07, -w * 0.5); add(GEO.sphere, 0xffe14d, 0.07, 0.07, 0.06, 0.06, y + 0.07, -w * 0.52, 0, 0, 0, 0.4); },
+      hardhat: () => { add(GEO.sphere, 0xffc524, w * 1.15, 0.34, w * 1.2, 0, y - 0.02, 0); add(GEO.cyl, 0xffc524, w * 1.3, 0.03, w * 1.45, 0, y - 0.03, -0.03); add(GEO.box, 0xffe88a, 0.06, 0.08, w * 1.0, 0, y + 0.13, 0); add(GEO.cyl, 0xffffff, 0.1, 0.05, 0.1, 0, y + 0.06, -w * 0.6, Math.PI / 2, 0, 0, 0.9); },
+      party: () => { add(GEO.cone, e1, w * 0.75, 0.42, w * 0.75, 0, y + 0.17, 0, 0, 0, 0.08); add(GEO.torus, 0xffe14d, w * 0.6, w * 0.6, 0.16, 0, y + 0.08, 0, Math.PI / 2); add(GEO.torus, 0x5bffd8, w * 0.38, w * 0.38, 0.14, -0.01, y + 0.2, 0, Math.PI / 2); add(GEO.sphere, 0xffffff, 0.1, 0.1, 0.1, -0.03, y + 0.39, 0); },
+      crown: () => { add(GEO.cyl, 0xffc524, w * 0.95, 0.11, w * 0.95, 0, y + 0.03, 0, 0, 0, 0, 0.35); for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.52; add(GEO.cone, 0xffc524, 0.1, 0.17, 0.06, Math.cos(a) * w * 0.42, y + 0.15, Math.sin(a) * w * 0.42, 0, 0, 0, 0.35); add(GEO.sphere, i % 2 ? 0xee1068 : 0x39e6ff, 0.05, 0.05, 0.05, Math.cos(a) * w * 0.49, y + 0.04, Math.sin(a) * w * 0.49, 0, 0, 0, 0.6, false); } } })[c.hat]?.();
   }
   // Turn the existing low-poly pieces into simple procedural joints. Their zero pose is unchanged,
   // while CPUs can now run, brace, jab, and tumble without replacing any character's bespoke model.
@@ -745,6 +816,10 @@ export const BODY_STYLE = {
   bastion:{ torso: 'box', tScale: [0.66, 0.58, 0.48], glove: 'box', gloveSize: 0.22, armThick: 0.1, legThick: 0.12 },
   turtle: { torso: 'ball', tScale: [0.6, 0.66, 0.5], glove: 'sphere', gloveSize: 0.15, armThick: 0.07, legThick: 0.09 },
   bean:   { torso: 'capsule', tScale: [0.32, 0.27, 0.3], glove: 'sphere', gloveSize: 0.11, armThick: 0.035, legThick: 0.05 },
+  lucky:  { torso: 'capsule', tScale: [0.33, 0.31, 0.27], glove: 'sphere', gloveSize: 0.11, armThick: 0.05, legThick: 0.065 },
+  trixie: { torso: 'capsule', tScale: [0.27, 0.29, 0.23], glove: 'sphere', gloveSize: 0.105, armThick: 0.042, legThick: 0.058 },
+  tenpin: { torso: 'ball', tScale: [0.62, 0.74, 0.56], glove: 'sphere', gloveSize: 0.15, armThick: 0.07, legThick: 0.085 },
+  morel:  { torso: 'capsule', tScale: [0.42, 0.32, 0.38], glove: 'sphere', gloveSize: 0.13, armThick: 0.055, legThick: 0.08 },
   grit:   { torso: 'capsule', tScale: [0.4, 0.34, 0.34], glove: 'sphere', gloveSize: 0.19, armThick: 0.07, legThick: 0.075 },
 };
 
@@ -772,6 +847,10 @@ export function buildTorsoExtras(c) {
   if (c.style === 'bastion') { for (const s of [-1, 1]) add(GEO.box, k.extra2, 0.26, 0.2, 0.32, s * 0.42, 0.3, 0); add(GEO.box, k.extra, 0.12, 0.08, 0.03, 0, 0.1, -0.25, 0, 0, 0, 1); }
   if (c.style === 'grit') add(GEO.box, k.extra, 0.44, 0.06, 0.36, 0, -0.2, 0, 0, 0, 0, 0.2);
   if (c.style === 'turtle') { add(GEO.sphere, 0x3f8a3c, 0.7, 0.72, 0.36, 0, 0, 0.2); add(GEO.sphere, 0xe8d99a, 0.46, 0.56, 0.16, 0, 0, -0.2); for (let i = 0; i < 5; i++) add(GEO.cone, k.extra, 0.05, 0.08, 0.02, -0.12 + Math.sin(i * 1.2566) * 0.045, 0.16 + Math.cos(i * 1.2566) * 0.045, -0.27, 0, 0, -i * 1.2566, 0.4); add(GEO.box, 0x5a3416, 0.08, 0.18, 0.12, 0.3, -0.25, 0); }
+  if (c.style === 'lucky') { add(GEO.cone, k.shoe, 0.16, 0.3, 0.05, 0, 0.1, -0.15, Math.PI); for (const s of [-1, 1]) add(GEO.cone, k.extra2, 0.1, 0.12, 0.05, s * 0.05, 0.25, -0.15, 0, 0, s * Math.PI / 2); add(GEO.box, k.extra, 0.34, 0.05, 0.28, 0, -0.22, 0, 0, 0, 0, 0.2); }
+  if (c.style === 'trixie') { for (let i = 0; i < 5; i++) add(GEO.cone, k.extra2, 0.06, 0.1, 0.02, Math.sin(i * 1.2566) * 0.05, 0.1 + Math.cos(i * 1.2566) * 0.05, -0.14, 0, 0, -i * 1.2566, 0.5); add(GEO.torus, k.extra, 0.28, 0.25, 0.2, 0, -0.18, 0, Math.PI / 2); }
+  if (c.style === 'tenpin') { for (const y of [0.24, 0.31]) add(GEO.cyl, k.accent, 0.42, 0.035, 0.4, 0, y, 0); add(GEO.cyl, k.accent, 0.24, 0.02, 0.24, 0, 0, -0.28, Math.PI / 2); add(GEO.cyl, 0xffffff, 0.18, 0.025, 0.18, 0, 0, -0.283, Math.PI / 2); }
+  if (c.style === 'morel') { add(GEO.torus, 0xfff4dc, 0.44, 0.42, 0.3, 0, 0.2, 0, Math.PI / 2); add(GEO.sphere, 0x5a8a3a, 0.46, 0.4, 0.42, 0, -0.08, 0.01); add(GEO.sphere, k.extra, 0.09, 0.06, 0.09, 0.2, 0.14, -0.1, 0, 0, 0, 0.7); }
   if (c.style === 'bean') add(GEO.torus, k.extra, 0.42, 0.42, 0.36, 0, 0.2, 0, Math.PI / 2, 0, 0, 0.1);
   if (c.style === 'marcus') {
      add(GEO.sphere, k.extra, 0.21, 0.085, 0.025, 0, 0.05, -0.18);

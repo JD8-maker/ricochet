@@ -1,9 +1,9 @@
 // Momentum motor: a persistent velocity bent by states. Same design as the Unity PlayerMotor.
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { stun } from './combat.js?v=12250324';
-import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250324';
-import { CHARS } from './characters.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { stun } from './combat.js?v=12250340';
+import { GRAVITY, FALL_MUL, ENV, trampolineLaunch, nearestRail, railPoint, railTangent, gates, loops } from './world.js?v=12250340';
+import { CHARS } from './characters.js?v=12250340';
 
 export const T = {
   walk: 5, sprint: 9, groundAccel: 45, friction: 35, overspeedDecay: 3.5, overspeedTurn: 3, maxGroundAngleCos: Math.cos(50 * Math.PI / 180),
@@ -121,6 +121,8 @@ export class Player {
       if (ENV.bouncy && this.preVy < -5 && !this.stomping) {
         // BOUNCE HOUSE event: the floor throws you back up with 85% of your fall speed
         this.vel.y = -this.preVy * 0.85; this.jumped = true; this.onEvent('trampoline');
+      } else if (this.char.special === 'rebound' && this.jumpHeld && this.preVy < -6 && !this.stomping) {
+        this.vel.y = Math.min(36, Math.max(14, -this.preVy * 1.04)); this.refill(); this.t.grounded = -99; this.jumped = true; this.onEvent('trampoline');   // TRIXIE: the whole world is a trampoline
       } else {
         this.state = 'ground'; this.t.landed = this.now;
         if (this.preVy < -13) this.onEvent('slam');
@@ -548,7 +550,7 @@ export class Player {
     if (performance.now() - tr.lastLaunch < 200) return;
     trampolineLaunch(tr, this.vel, this.jumpHeld, this.vel);
     this.state = 'air'; this.refill(); this.t.grounded = -99; this.jumped = true;
-    this.onEvent('trampoline');
+    this.onEvent('trampoline'); this.onBed && this.onBed(tr);
   }
 
   // ------------------------------------------------------------ grind rails

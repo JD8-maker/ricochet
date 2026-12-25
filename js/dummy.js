@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12250324';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12250324';
-import { makeHittable, ringOut } from './combat.js?v=12250324';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, active as projectiles } from './projectiles.js?v=12250324';
-import { GUN_VORTEX } from './weapons.js?v=12250324';
-import { impact } from './fx.js?v=12250324';
-import { play } from './sfx.js?v=12250324';
-import { CAST } from './story-data.js?v=12250324';
-import { nearestRail, railPoint, pads } from './world.js?v=12250324';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12250324';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12250340';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12250340';
+import { makeHittable, ringOut } from './combat.js?v=12250340';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, active as projectiles } from './projectiles.js?v=12250340';
+import { GUN_VORTEX } from './weapons.js?v=12250340';
+import { impact } from './fx.js?v=12250340';
+import { play } from './sfx.js?v=12250340';
+import { CAST } from './story-data.js?v=12250340';
+import { nearestRail, railPoint, pads } from './world.js?v=12250340';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12250340';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -97,7 +97,7 @@ export class Dummy {
     this.fig = this.figCache[this.char.id] || (this.figCache[this.char.id] = buildFigure(this.char));
     this.fig.scale.setScalar(1.05); this.root.add(this.fig);
     this.vis.visible = false;
-    this.weight = this.char.weight; this.jumpsLeft = this.char.jumps; this.nextPunch = 0; this.windup = 0;
+    this.gotUp = null; this.weight = this.char.weight; this.jumpsLeft = this.char.jumps; this.nextPunch = 0; this.windup = 0;
     this.lastGround = this.spawn.clone(); this.edgeT = 0; this.edgeAhead = false; this.voidBelow = false;
     if (!globalThis.RICOCHET?.modes?.isArena) impact(this.root.position.clone().setY(this.root.position.y + 2), 0xff5fa8, 'CPU: ' + this.char.name, 1.2);
   }
@@ -333,7 +333,7 @@ export class Dummy {
     const cpu = this.mode === CPU && this.char;
     this.vel.y -= GRAVITY * ENV.grav * dt * (cpu ? this.char.grav : 1);
     this.grounded = false;
-    const steps = Math.max(1, Math.ceil((this.vel.length() * dt) / 0.2));
+    const steps = Math.max(1, Math.ceil((this.vel.length() * dt) / 0.2)), fell = this.vel.y;
     for (let s = 0; s < steps; s++) {
       pos.addScaledVector(this.vel, dt / steps);
       for (const o of [this.radius, 0.9, this.height - this.radius]) {
@@ -347,6 +347,7 @@ export class Dummy {
           if (n.y > 0.6 && !cpu) { this.vel.x *= 1 - Math.min(1, 6 * dt / steps); this.vel.z *= 1 - Math.min(1, 6 * dt / steps); }
         });
         pos.add(c.sub(before));
+        if (cpu && this.char.special === 'rebound' && this.grounded && fell < -13 && this.vel.y <= 0.5) { this.vel.y = Math.min(20, -fell * 0.8); play('boing', pos, 0.5); }
         if (tramp && this.vel.y <= 0.5) { trampolineLaunch(tramp, this.vel, false, this.vel); play('boing', pos, 0.6); }
       }
     }

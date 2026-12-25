@@ -11,24 +11,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12250324';
-import * as THREE from '../vendor/three.module.min.js?v=12250324';
-import * as P from './physics.js?v=12250324';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12250324';
-import { dressSword } from './bladeart.js?v=12250324';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12250324';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12250324';
-import { impact } from './fx.js?v=12250324';
-import { play } from './sfx.js?v=12250324';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12250324';
-import { CHARS, buildFigure } from './characters.js?v=12250324';
-import { Dummy, getCpuLevel } from './dummy.js?v=12250324';
-import { Boss } from './boss.js?v=12250324';
-import { Siege } from './siege.js?v=12250324';
-import { Horde } from './zombies.js?v=12250324';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12250324';
-import { SLOTS, WEAPONS } from './weapons.js?v=12250324';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12250324';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12250340';
+import * as THREE from '../vendor/three.module.min.js?v=12250340';
+import * as P from './physics.js?v=12250340';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12250340';
+import { dressSword } from './bladeart.js?v=12250340';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12250340';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12250340';
+import { impact } from './fx.js?v=12250340';
+import { play } from './sfx.js?v=12250340';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12250340';
+import { CHARS, buildFigure } from './characters.js?v=12250340';
+import { Dummy, getCpuLevel } from './dummy.js?v=12250340';
+import { Boss } from './boss.js?v=12250340';
+import { Siege } from './siege.js?v=12250340';
+import { Horde } from './zombies.js?v=12250340';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12250340';
+import { SLOTS, WEAPONS } from './weapons.js?v=12250340';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12250340';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -328,7 +328,7 @@ export class Modes {
   }
   bigMap() { return this.map !== 'park'; }
 
-  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, lanes: 48, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
+  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, lanes: 48, casino: 48, airhead: 44, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
   /** Random solid-ground spawn points around the map (shuffled fresh every match). */
   randomSpawns(n) {
     const pts = this.spots(n * 2, 6, this.mapRange(), 0.3).filter((q) => P.raycast(q.clone().setY(q.y + 0.5), new THREE.Vector3(0, -1, 0), 3, (c) => !c.tags.projectile && !c.tags.lava, 0.3));
@@ -388,7 +388,7 @@ export class Modes {
 
   spawnHealingPickups() {
     const count = Math.min(6, Math.max(3, Math.ceil((Number(this.game.settings.arenaPlayers) || 8) / 6)));
-    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, lanes: 44, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
+    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, lanes: 44, casino: 46, airhead: 42, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
     const points = this.spots(count, 14, range, 1.05);
     const origin = this.game.player.spawn;
     for (let i = points.length; i < count; i++) {
