@@ -18,12 +18,26 @@ tests; that needs a person wearing one.
 - Outfits earned in the middle of a match by playing well
 
 ## Next: maps
+- [ ] Nacho cannon: sticky stretchy cheese you can swing on
+- [ ] Jukebox hammer: hits on the beat get bigger
+- [ ] Bowling shoe nunchucks: fast, and the smell stuns
+- [ ] Remote control pin: drive a bomb from a wrist screen
+- [ ] Confetti cannon
+- [ ] Web gun: swing, stick people to walls, yank them (original design)
+- [ ] Vending machines: punch for a random soda
+- [ ] Mode: the floor is lava (rising lava, last one up wins)
+- [ ] Mode: prop hunt
+- [ ] Mode: gun ladder (new weapon every K.O.)
+- [ ] Map: pinball machine, with flippers and tilt
+- [ ] Map: car wash
+- [ ] Map: 90s video store at night, posters turn the room into a movie
+- [ ] Map: laundromat in space
 - [ ] Haunted theme park: rollercoaster, ghost train, ferris wheel
 - [ ] Smashable walls, windows and bridges (one map first, check the frame rate)
 - [ ] Map disasters mid-match
 - [ ] Walkable hub instead of the menu
 - [ ] Sky convoy: several planes and helicopters you jump between
-- [ ] Dead mall: escalators to grind, food court, fountain, toy store
+- [ ] Shopping mall (picked twice, do this one early): escalators to grind, food court, fountain, toy store
 - [ ] Inside an arcade cabinet: every room a different fake retro game
 - [ ] Giant kitchen: bug-sized, burners, sink whirlpool, toaster launch, cat paw
 - [ ] Runaway subway: on top of and inside a moving train
