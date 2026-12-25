@@ -22,15 +22,15 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12252308';
-import * as P from './physics.js?v=12252308';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12252308';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12252308';
-import { fighters } from './combat.js?v=12252308';
-import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12252308';
-import { stun } from './combat.js?v=12252308';
-import { impact } from './fx.js?v=12252308';
-import { play } from './sfx.js?v=12252308';
+import * as THREE from '../vendor/three.module.min.js?v=12252322';
+import * as P from './physics.js?v=12252322';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12252322';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12252322';
+import { fighters } from './combat.js?v=12252322';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12252322';
+import { stun } from './combat.js?v=12252322';
+import { impact } from './fx.js?v=12252322';
+import { play } from './sfx.js?v=12252322';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -61,6 +61,7 @@ export const WEAPONS = {
   stormer:   { name: 'STORMER',   ammo: 5, regen: 1.3, cooldown: 0.5, color: 0x8fe3ff, recoil: [1, 2] },
   freezer:   { name: 'FREEZER',   ammo: 45, regen: 0.11, cooldown: 0.07, color: 0xa8efff, recoil: [0.1, 0.25], auto: true },
   disco:     { name: 'DISCO',     ammo: 2, regen: 5.0, cooldown: 0.8, color: 0xff5fe0 },
+  web:       { name: 'WEB GUN',   ammo: Infinity, cooldown: 0.25, color: 0xf4f4ff },
   grower:    { name: 'GROW RAY',  ammo: 1, regen: 24, cooldown: 1, color: 0x5bff7a, recoil: [0, 0] },
   shrinker:  { name: 'SHRINKER',  ammo: 4, regen: 2.0, cooldown: 0.5, color: 0xc58bff, recoil: [1, 2] },
   beehive:   { name: 'BEEHIVE',   ammo: 2, regen: 4.5, cooldown: 0.8, color: 0xffc21f },
@@ -72,7 +73,7 @@ export const WEAPONS = {
   yoyo:      { name: 'YO-YO',     ammo: Infinity, cooldown: 0, color: 0xffc524 },
 };
 export const SLOTS = ['blaster', 'shotgun', 'sniper', 'rocket', 'grapple', 'bouncer', 'boomerang', 'vortex', 'bomb', 'clasher', 'spindrive', 'stinger', 'swarm', 'railmaker', 'portal', 'flamer', 'slugger', 'magnum', 'sawblade', 'waveboard', 'yanker', 'bricklayer',
-  'molotov', 'bowler', 'stormer', 'freezer', 'disco', 'shrinker', 'grower', 'beehive', 'airhorn', 'spray', 'rifle', 'bazooka', 'rodeo', 'yoyo'];
+  'molotov', 'bowler', 'stormer', 'freezer', 'disco', 'shrinker', 'grower', 'web', 'beehive', 'airhorn', 'spray', 'rifle', 'bazooka', 'rodeo', 'yoyo'];
 export const GUN_VORTEX = { ...VORTEX, speed: 18, lifetime: 1.3 };
 
 /** Recoil as momentum: shove the player opposite to `dir`, on top of whatever speed they already have. */
@@ -200,6 +201,8 @@ export function gunModel(id, parent) {
     add(GEO.cone, W.color, 0.13, 0.22, 0.13, 0, 0.04, -0.22, Math.PI / 2);
   } else if (id === 'disco') {
     add(GEO.cyl, 0x6a2a7a, 0.05, 0.16, 0.05, 0, 0.0, 0.0); const b = add(SHAPES.disco, 0xdfe6ff, 0.22, 0.22, 0.22, 0, 0.17, -0.02); b.userData.spin = true; add(GEO.ring, W.color, 0.16, 0.16, 0.2, 0, 0.07, -0.0, Math.PI / 2);
+  } else if (id === 'web') {
+    add(GEO.box, 0x2a1a5a, 0.08, 0.09, 0.18, 0, 0.0, 0.0); add(GEO.sphere, 0xf4f4ff, 0.15, 0.15, 0.15, 0, 0.08, -0.02); add(GEO.cyl, 0xee1068, 0.07, 0.1, 0.07, 0, 0.03, -0.14, Math.PI / 2); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) add(GEO.box, 0x2a1a5a, 0.1, 0.014, 0.014, s * 0.09, 0.07, 0.04 - i * 0.05, 0, 0, s * 0.5);
   } else if (id === 'grower') {
     add(GEO.box, 0xffc524, 0.09, 0.12, 0.2, 0, 0.0, 0.0); for (let i = 0; i < 3; i++) add(GEO.cyl, W.color, 0.07 + i * 0.05, 0.05, 0.07 + i * 0.05, 0, 0.05, -0.12 - i * 0.07, Math.PI / 2);
     add(GEO.sphere, 0xee1068, 0.09, 0.09, 0.09, 0, 0.15, 0.03);
@@ -296,6 +299,8 @@ export class Weapons {
     return true;
   }
 
+  slotOf(id) { return SLOTS.indexOf(id); }
+  nameOf(id) { return WEAPONS[id].name; }
   tellName(now) { this.nameLabel.visible = true; this.nameUntil = now + 1.2; }
   select(i, now) {
     const index = typeof i === 'string' ? SLOTS.indexOf(i) : ((i % SLOTS.length) + SLOTS.length) % SLOTS.length;
@@ -351,6 +356,7 @@ export class Weapons {
     const W = WEAPONS[this.current], h = frame[this.hand.side];
     if (this.hand.holding || (h.grip.held && !this.hand.drawing)) { this.releaseHook(); return; }
     if (this.current === 'yoyo') { this.releaseHook(); if (!this.follow) this.game.arsenal.yoyo(h, this, now); return; }
+    if (this.current === 'web') { this.game.extras.web(h, this, dt, now); return; }
     if (this.current === 'grapple') { this.tickGrapple(h, dt, now); return; }
     if ((W.auto ? h.trigger.held : h.trigger.pressed) && now >= this.nextFire) {
       if (this.ammo[this.current] <= 0) { play('block', this.hand.worldPos(new THREE.Vector3()), 0.3); this.nextFire = now + 0.25; return; }

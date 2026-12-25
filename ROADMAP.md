@@ -10,6 +10,7 @@ tests; that needs a person wearing one.
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
+- Web gun, vending machines, GUN LADDER mode, THE FLOOR IS LAVA mode (COSMIC LANES only so far)
 - Grow ray, shield surfing, paint that bounces / speeds / sticks, taunts, K.O. cartoons by kill type, end-of-match scoresheet
 - Mutator wheel, blacklight, time stop, sword finishers, triple threat, wall splats, mimic boxes, S P A R E letters
 - Hip and back holsters, instant grapple button, 7 shields (one is your skateboard)
@@ -23,11 +24,7 @@ tests; that needs a person wearing one.
 - [ ] Bowling shoe nunchucks: fast, and the smell stuns
 - [ ] Remote control pin: drive a bomb from a wrist screen
 - [ ] Confetti cannon
-- [ ] Web gun: swing, stick people to walls, yank them (original design)
-- [ ] Vending machines: punch for a random soda
-- [ ] Mode: the floor is lava (rising lava, last one up wins)
 - [ ] Mode: prop hunt
-- [ ] Mode: gun ladder (new weapon every K.O.)
 - [ ] Map: pinball machine, with flippers and tilt
 - [ ] Map: car wash
 - [ ] Map: 90s video store at night, posters turn the room into a movie

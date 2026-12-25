@@ -1,15 +1,15 @@
 // LOOT BOXES. They turn up around the map and drop out of people you K.O. Touch one, punch one or shoot one and 2 to 4 things
 // come flying out. Pure luck, always free: nothing here is ever sold, and the odds are printed on the site.
-import * as THREE from '../vendor/three.module.min.js?v=12252308';
-import * as P from './physics.js?v=12252308';
-import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12252308';
-import { fighters, hitHooks, stun } from './combat.js?v=12252308';
-import { makeBody, ENV } from './world.js?v=12252308';
-import { active } from './projectiles.js?v=12252308';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12252308';
-import { SHIELD_FINDS } from './shields.js?v=12252308';
-import { impact } from './fx.js?v=12252308';
-import { play } from './sfx.js?v=12252308';
+import * as THREE from '../vendor/three.module.min.js?v=12252322';
+import * as P from './physics.js?v=12252322';
+import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12252322';
+import { fighters, hitHooks, stun } from './combat.js?v=12252322';
+import { makeBody, ENV } from './world.js?v=12252322';
+import { active } from './projectiles.js?v=12252322';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12252322';
+import { SHIELD_FINDS } from './shields.js?v=12252322';
+import { impact } from './fx.js?v=12252322';
+import { play } from './sfx.js?v=12252322';
 
 export const TIERS = [
   { name: 'COMMON', color: 0x7fd8ff }, { name: 'RARE', color: 0x5bff7a }, { name: 'EPIC', color: 0xb45bff }, { name: 'LEGENDARY', color: 0xffc524 },
@@ -50,7 +50,7 @@ export function fill(tier, g, sure = false, rnd = Math.random) {
   return out.sort((a, b) => a.t - b.t);   // best thing last
 }
 
-const MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'zombies', 'hill', 'boss']), MAX = 6, _v = new THREE.Vector3(), _h = new THREE.Vector3();
+const MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'zombies', 'hill', 'boss', 'ladder']), MAX = 6, _v = new THREE.Vector3(), _h = new THREE.Vector3();
 export class Loot {
   constructor(game) {
     this.game = game; this.boxes = []; this.flying = []; this.balls = []; this.mulT = 0; this.dry = 0; this.free = [];

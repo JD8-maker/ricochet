@@ -1,11 +1,11 @@
 // The strange end of the armoury: the YO-YO, the LANE BREAKER's limit meter, and slashing the ground to throw yourself up.
-import * as THREE from '../vendor/three.module.min.js?v=12252308';
-import * as P from './physics.js?v=12252308';
-import { GEO, mesh } from './gfx.js?v=12252308';
-import { BLADES } from './blades.js?v=12252308';
-import { fighters, hitHooks, stun } from './combat.js?v=12252308';
-import { impact } from './fx.js?v=12252308';
-import { play } from './sfx.js?v=12252308';
+import * as THREE from '../vendor/three.module.min.js?v=12252322';
+import * as P from './physics.js?v=12252322';
+import { GEO, mesh } from './gfx.js?v=12252322';
+import { BLADES } from './blades.js?v=12252322';
+import { fighters, hitHooks, stun } from './combat.js?v=12252322';
+import { impact } from './fx.js?v=12252322';
+import { play } from './sfx.js?v=12252322';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), LEN = 8;
 export class Arsenal {

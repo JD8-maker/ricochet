@@ -1,9 +1,9 @@
 // OUTFITS. Play well in a match and your fighter changes clothes on the spot, and keeps the outfit for good.
 // Style points come from K.O.s, ricochets, combos, tricks, dunks and strikes. Looks only: no outfit changes a single stat.
-import * as THREE from '../vendor/three.module.min.js?v=12252308';
-import { impact } from './fx.js?v=12252308';
-import { play } from './sfx.js?v=12252308';
-import { hitHooks } from './combat.js?v=12252308';
+import * as THREE from '../vendor/three.module.min.js?v=12252322';
+import { impact } from './fx.js?v=12252322';
+import { play } from './sfx.js?v=12252322';
+import { hitHooks } from './combat.js?v=12252322';
 
 // maps = the stages that hand this one out first. hat = what goes on your head (built in characters.js)
 export const OUTFITS = [

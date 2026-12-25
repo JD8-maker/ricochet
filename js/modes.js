@@ -11,24 +11,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252308';
-import * as THREE from '../vendor/three.module.min.js?v=12252308';
-import * as P from './physics.js?v=12252308';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252308';
-import { dressSword } from './bladeart.js?v=12252308';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12252308';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252308';
-import { impact } from './fx.js?v=12252308';
-import { play } from './sfx.js?v=12252308';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252308';
-import { CHARS, buildFigure } from './characters.js?v=12252308';
-import { Dummy, getCpuLevel } from './dummy.js?v=12252308';
-import { Boss } from './boss.js?v=12252308';
-import { Siege } from './siege.js?v=12252308';
-import { Horde } from './zombies.js?v=12252308';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252308';
-import { SLOTS, WEAPONS } from './weapons.js?v=12252308';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12252308';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252322';
+import * as P from './physics.js?v=12252322';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252322';
+import { dressSword } from './bladeart.js?v=12252322';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12252322';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252322';
+import { impact } from './fx.js?v=12252322';
+import { play } from './sfx.js?v=12252322';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252322';
+import { CHARS, buildFigure } from './characters.js?v=12252322';
+import { Dummy, getCpuLevel } from './dummy.js?v=12252322';
+import { Boss } from './boss.js?v=12252322';
+import { Siege } from './siege.js?v=12252322';
+import { Horde } from './zombies.js?v=12252322';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252322';
+import { SLOTS, WEAPONS } from './weapons.js?v=12252322';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12252322';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -39,6 +39,8 @@ export const GAME_MODES = [
   { id: 'team', name: 'TEAM BRAWL', desc: '4–32 fighters · 100 HP · medkits · three lives' },
   { id: 'royale', name: 'BATTLE ROYALE', desc: '4–32 fighters · medkits · three lives · last standing' },
   { id: 'sudden', name: 'SUDDEN DEATH', desc: 'one life · 50 HP · quick eliminations' },
+  { id: 'ladder', name: 'GUN LADDER', desc: 'every K.O. swaps your weapon · 10 weapons · last one is your fists' },
+  { id: 'lava', name: 'THE FLOOR IS LAVA', desc: 'it rises · climb or cook · one life · last one up wins', map: 'lanes' },
   { id: 'sword', name: 'BLADE DUEL', desc: '100 HP · medkits · twin-blade fighters · no guns' },
   { id: 'storm', name: 'BULLET STORM', desc: 'brawl while bullets rain down. grab them!' },
   { id: 'laststand', name: 'LAST STAND', desc: '100 HP · medkits · survive 60 seconds of rising bullet rain' },
@@ -127,10 +129,10 @@ export class Modes {
   }
 
   get dummyActive() { return this.mode === 'free' || this.mode === 'tutorial' || this.isBrawl || this.isArena || this.mode === 'hill'; }
-  get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword'; }
-  get isArena() { return this.mode === 'team' || this.mode === 'royale'; }
-  get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'boss', 'zombies'].includes(this.mode) || this.isSiege; }
-  get lives() { return this.mode === 'sudden' || this.mode === 'sword' ? 1 : 3; }
+  get isBrawl() { return this.mode === 'shootout' || this.mode === 'brawl' || this.mode === 'sudden' || this.mode === 'storm' || this.mode === 'sword' || this.mode === 'ladder'; }
+  get isArena() { return this.mode === 'team' || this.mode === 'royale' || this.mode === 'lava'; }
+  get usesHealth() { return ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'boss', 'zombies', 'ladder', 'lava'].includes(this.mode) || this.isSiege; }
+  get lives() { return this.mode === 'ladder' ? 99 : this.mode === 'sudden' || this.mode === 'sword' || this.mode === 'lava' ? 1 : 3; }
   get isSiege() { return this.mode.startsWith('siege'); }
   get name() { return (GAME_MODES.find((m) => m.id === this.mode) || GAME_MODES[0]).name; }
 
@@ -152,10 +154,11 @@ export class Modes {
     else if (mode === 'tutorial') { d.setMode(0); d.root.visible = true; }
     else if (mode === 'free') { if (d.mode === 4 && !g.settings.cpu) d.setMode(0); d.root.visible = true; }
     else { d.setMode(0); d.root.visible = false; d.root.position.set(0, -900, 0); d.vel.set(0, 0, 0); }
-    const gunMode = mode === 'sword' ? 'off' : mode === 'explore' || mode === 'tutorial' ? 'all' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
+    const gunMode = mode === 'sword' || mode === 'ladder' ? 'off' : mode === 'explore' || mode === 'tutorial' ? 'all' : ['map', 'all', 'off'].includes(g.settings.guns) ? g.settings.guns : 'map';
     // Let the player find a weapon before CPUs start hunting pickups.
     this.gunBotPickupReady = gunMode === 'map' ? (g.now || 0) + 7.5 : 0;
     for (const cpu of [d, ...this.extraDummies]) cpu.setGunMode(gunMode);
+    if (mode === 'ladder') d.setGunMode('map');
     if (gunMode === 'map') this.spawnGunPickups();
     if (gunMode !== 'all' && !['race', 'rings'].includes(mode)) this.spawnSwordPickups();
     if (this.usesHealth) this.spawnHealingPickups();
@@ -760,6 +763,7 @@ export class Modes {
     if (this.phase === 'done' && now > this.doneAt) { this.stop(); g.enterLobby(); return; }
 
     if (this.isBrawl) this.tickBrawl(now);
+    if (this.mode === 'lava' && this.phase !== 'done') g.extras.tickLava(dt, now, this.phase === 'live', this.t, this.arenaRoster);
     if (this.isArena) this.tickArena(now);
     if (this.mode === 'zombies') this.tickZombies(dt, now);
     if (this.mode === 'hill' && this.phase === 'live') this.tickHill(dt, now);
@@ -896,6 +900,11 @@ export class Modes {
       return;
     }
     const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
+    if (this.mode === 'ladder') {
+      if (this.phase === 'done') return; if (pk > this.lastPK) this.say('THEY MOVED UP', '#ff4d4d', 1.2, `CPU IS ON WEAPON ${Math.min(10, pk + 1)} OF 10`); this.lastPK = pk; this.lastCK = ck;
+      if (pk < 10 && ck < 10) { g.extras.ladder(ck, pk, now); return; }
+      const win = ck >= 10; this.phase = 'done'; this.doneAt = now + 5; this.say(win ? 'TOP OF THE LADDER!' : 'CPU WINS', win ? '#4dff66' : '#ff4d4d', 4.6, `${ck} — ${pk} · ${fmt(this.t)}`); play(win ? 'overdrive' : 'ringout', null, 1); g.bulletTime(1.4); g.screens.play(win ? 'win' : 'lose', { pri: 9 }); return;
+    }
     if (pk !== this.lastPK || ck !== this.lastCK) {
       if (this.lastPK !== undefined && this.phase === 'live') {
         if (pk > this.lastPK) this.say(pk >= this.lives ? 'YOU GOT WRECKED' : `YOU'RE OUT · ${this.lives - pk} LEFT`, '#ff4d4d', 1.6);
@@ -1099,6 +1108,8 @@ export class Modes {
       const pk = g.player.ringOuts - this.playerKO0, ck = g.dummy.ringOuts - this.cpuKO0;
       const chain = g.now < this.style.until ? this.style.chain : 0;
       txt = `SHOOTOUT  ${ck} — ${pk} YOU—CPU · YOU ${Math.ceil(g.player.health ?? 100)} HP · CPU ${Math.ceil(g.dummy.health ?? 100)} HP · STYLE ${this.style.score} ${trajectoryRank(this.style.score)} · CHAIN ${chain} · BEST ${this.styleBest}`;
+    } else if (this.mode === 'ladder') { txt = `GUN LADDER  YOU ${Math.min(10, g.dummy.ringOuts - this.cpuKO0 + 1)}/10  ·  CPU ${Math.min(10, g.player.ringOuts - this.playerKO0 + 1)}/10  ·  ${Math.ceil(g.player.health)} HP`;
+    } else if (this.mode === 'lava') { txt = `${this.arenaRoster.filter((f) => !f.arenaOut).length} LEFT  ·  LAVA ${Math.max(0, g.player.pos.y - g.extras.level).toFixed(0)} M BELOW YOU  ·  ${Math.ceil(g.player.health)} HP`;
     } else if (this.mode === 'laststand') {
       const lost = g.player.ringOuts - this.playerKO0, remaining = Math.max(0, this.lives - lost);
       txt = `LAST STAND  ${'●'.repeat(remaining)}${'○'.repeat(this.lives - remaining)}   ${fmt(Math.max(0, 60 - this.t))}   YOU ${Math.ceil(g.player.health)} HP`;
