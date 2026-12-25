@@ -88,14 +88,15 @@ namespace Ricochet.EditorTools
         [MenuItem("RICOCHET/Build Quest APK only", priority = 20)] static void BuildApk() => Build(BuildTarget.Android, "Builds/ricochet.apk", BuildOptions.None);
         [MenuItem("RICOCHET/Build Windows game", priority = 21)] static void BuildPc() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/RICOCHET.exe", BuildOptions.None);
 
-        static void Build(BuildTarget target, string path, BuildOptions options)
+        static bool Build(BuildTarget target, string path, BuildOptions options)
         {
-            bool quest = target == BuildTarget.Android; if (quest && !AndroidReady()) return;
-            if (quest && (XrSetup() == null || PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)) { Say("Run RICOCHET > 1. Set up for Quest first."); return; }
-            Basics(); if (!File.Exists(ScenePath)) return; Directory.CreateDirectory(Path.GetDirectoryName(path)); if (quest) EditorUserBuildSettings.buildAppBundle = false;
+            bool quest = target == BuildTarget.Android; if (quest && !AndroidReady()) return false;
+            if (quest && (XrSetup() == null || PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android) != ScriptingImplementation.IL2CPP)) { Say("Run RICOCHET > 1. Set up for Quest first."); return false; }
+            Basics(); if (!File.Exists(ScenePath)) return false; Directory.CreateDirectory(Path.GetDirectoryName(path)); if (quest) EditorUserBuildSettings.buildAppBundle = false;
             var s = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = target, targetGroup = BuildPipeline.GetBuildTargetGroup(target), options = options }).summary;
-            if (s.result == BuildResult.Succeeded) { Debug.Log($"RICOCHET built: {Path.GetFullPath(path)} ({s.totalSize / 1048576} MB)"); if (options == BuildOptions.None) EditorUtility.RevealInFinder(path); }
+            if (s.result == BuildResult.Succeeded) { Debug.Log($"RICOCHET built: {Path.GetFullPath(path)} ({s.totalSize / 1048576} MB)"); if (options == BuildOptions.None && !Application.isBatchMode) EditorUtility.RevealInFinder(path); }
             else if (s.result != BuildResult.Cancelled) Say("The build failed. The red lines in the Console window say why." + (quest ? "\n\nIf it only failed at the very end, the headset probably isn't plugged in, or USB debugging isn't allowed on it yet." : ""));
+            return s.result == BuildResult.Succeeded;
         }
 
         static bool AndroidReady()
@@ -103,6 +104,18 @@ namespace Ricochet.EditorTools
             if (BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android)) return true;
             Say("This Unity has no Android support, and the Quest is an Android device.\n\nUnity Hub > Installs > the cog on this version > Add modules > tick Android Build Support and everything under it. Then restart Unity."); return false;
         }
-        static void Say(string s) => EditorUtility.DisplayDialog("RICOCHET", s, "OK");
+        static void Say(string s) { if (Application.isBatchMode) Debug.Log("[RICOCHET] " + s); else EditorUtility.DisplayDialog("RICOCHET", s, "OK"); }
+
+        // ---------------------------------------------------------------- builds without a window:  Unity -batchmode -quit -projectPath unity -executeMethod Ricochet.EditorTools.RicochetMenu.BatchWindows
+        public static void BatchWindows() => Batch(() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/RICOCHET.exe", BuildOptions.None));
+        public static void BatchLinux() => Batch(() => Build(BuildTarget.StandaloneLinux64, "Builds/Linux/RICOCHET.x86_64", BuildOptions.None));
+        /// <summary>Quest takes two runs: this one downloads the VR packages, then BatchQuest (a fresh start, so they are compiled) sets up and builds.</summary>
+        public static void BatchQuestPackages() => Batch(() =>
+        {
+            Basics(); var r = Client.AddAndRemove(new[] { "com.unity.inputsystem", "com.unity.xr.management", "com.unity.xr.openxr" }); while (!r.IsCompleted) System.Threading.Thread.Sleep(100);
+            if (r.Status != StatusCode.Success) throw new Exception("VR packages: " + r.Error?.message); return true;
+        });
+        public static void BatchQuest() => Batch(() => { if (XrSetup() == null) throw new Exception("The VR packages are missing. Run BatchQuestPackages first."); FinishSetup(); return Build(BuildTarget.Android, "Builds/ricochet.apk", BuildOptions.None); });
+        static void Batch(Func<bool> work) { bool ok = false; try { ok = work(); } catch (Exception e) { Debug.LogException(e); } if (!ok) EditorApplication.Exit(1); }
     }
 }

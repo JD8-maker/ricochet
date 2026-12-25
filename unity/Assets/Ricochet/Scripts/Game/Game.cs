@@ -9,7 +9,7 @@ namespace Ricochet
     public sealed class Game : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Boot() { if (UnityEngine.Object.FindObjectOfType<Game>() == null) DontDestroyOnLoad(new GameObject("RICOCHET").AddComponent<Game>().gameObject); }
+        static void Boot() { if (UnityEngine.Object.FindAnyObjectByType<Game>() == null) DontDestroyOnLoad(new GameObject("RICOCHET").AddComponent<Game>().gameObject); }
 
         public static readonly string[] MapOrder = { "park", "downtown", "sky", "city", "volcano", "ice", "space", "mall", "pinball", "rail", "lagoon", "glasshouse", "shipyard", "overpass", "causeway", "rapids", "cloudline", "reactor", "spires", "tidal", "close", "megamix" };
         public readonly Prefs prefs = new Prefs(); public List<FighterDef> roster; public List<GunDef> guns; public Story story; public string[] maps; public Sounds sounds;
@@ -22,7 +22,7 @@ namespace Ricochet
             try
             {
                 Application.targetFrameRate = 120; QualitySettings.antiAliasing = 4; Art.Init(); prefs.Load(); roster = FighterDef.Load(Bytes("Fighters/fighters")); guns = GunDef.Load(Bytes("Guns/guns")); story = Story.Load(Bytes("Story/story")); foreach (var id in PlayerPrefs.GetString("rc.tapes", "").Split(',')) if (id != "") story.found.Add(id); story.save = () => { PlayerPrefs.SetString("rc.tapes", string.Join(",", story.found)); PlayerPrefs.Save(); };
-                maps = MapOrder; prefs.fighter = Mathf.Clamp(prefs.fighter, 0, roster.Count - 1); prefs.map = Mathf.Clamp(prefs.map, 0, maps.Length - 1); foreach (var c in Camera.allCameras) c.gameObject.SetActive(false); foreach (var l in FindObjectsOfType<AudioListener>()) l.enabled = false;
+                maps = MapOrder; prefs.fighter = Mathf.Clamp(prefs.fighter, 0, roster.Count - 1); prefs.map = Mathf.Clamp(prefs.map, 0, maps.Length - 1); foreach (var c in Camera.allCameras) c.gameObject.SetActive(false); foreach (var l in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) l.enabled = false;
                 rig = new GameObject("Rig").transform; rig.SetParent(transform, false); cam = Art.Node("Eyes", rig).transform; cam.gameObject.tag = "MainCamera"; eye = cam.gameObject.AddComponent<Camera>(); eye.nearClipPlane = 0.04f; eye.farClipPlane = 1500; eye.fieldOfView = 80; eye.clearFlags = CameraClearFlags.Skybox; eye.allowHDR = false; cam.gameObject.AddComponent<AudioListener>();
                 sounds = Art.Node("Sounds", transform).AddComponent<Sounds>(); sounds.Build(); Fx.OnSound = sounds.Play; Fx.OnHaptic = Buzz; vigMat = new Material(Art.Vignette); vigGo = Art.Node("Vignette", cam); Art.Show(vigGo, new Geo().Ball(Vector3.zero, Vector3.one * 0.3f, Quaternion.identity, Color.white).Bake("vignette"), vigMat);
                 menu = new Menu(this); LoadWorld(maps[prefs.map]); Park(); Application.onBeforeRender += LatePose; ready = true; OpenMenu();

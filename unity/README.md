@@ -51,7 +51,8 @@ The game lands in the headset's library under **Unknown Sources**. The file is `
 ## What has and hasn't been tested
 
 - Tested outside Unity: the game rules on every map, and the real menu, camera and drawing code running against a small imitation of Unity.
-- **Not tested yet:** the real Unity Editor, the shaders on a real graphics card, the Quest build, and the feel in VR.
+- Compiled with no errors against the real Unity 6000.3.31f1: the game, the RICOCHET menu, the Quest player code, and the Quest setup with its real VR packages (`tools/unity-export/real/run.sh`).
+- **Not tested yet:** actually running it in the Unity Editor, the shaders on a real graphics card, the finished Quest build, and the feel in VR.
 
 If something is red in the **Console** window, copy the first red line. That is the one that matters.
 
