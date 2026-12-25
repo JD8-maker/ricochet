@@ -1,14 +1,14 @@
 // OUTFITS. Play well in a match and your fighter changes clothes on the spot, and keeps the outfit for good.
 // Style points come from K.O.s, ricochets, combos, tricks, dunks and strikes. Looks only: no outfit changes a single stat.
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import { impact } from './fx.js?v=12252322';
-import { play } from './sfx.js?v=12252322';
-import { hitHooks } from './combat.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import { impact } from './fx.js?v=12252342';
+import { play } from './sfx.js?v=12252342';
+import { hitHooks } from './combat.js?v=12252342';
 
 // maps = the stages that hand this one out first. hat = what goes on your head (built in characters.js)
 export const OUTFITS = [
   { id: 'league', name: 'LEAGUE NIGHT', maps: ['lanes', 'park'], hat: 'visor', c: { body: 0xee1068, accent: 0xffc524, shoe: 0xf8f4e6, glove: 0x5b50ff, extra: 0x39e6ff, extra2: 0xf8f4e6 } },
-  { id: 'roller', name: 'HIGH ROLLER', maps: ['casino', 'mall'], hat: 'tophat', c: { body: 0x9a1440, accent: 0x2a2438, shoe: 0x16121f, glove: 0xf8f4e6, extra: 0xffc524, extra2: 0xee1030 } },
+  { id: 'roller', name: 'HIGH ROLLER', maps: ['casino', 'mall', 'deadmall'], hat: 'tophat', c: { body: 0x9a1440, accent: 0x2a2438, shoe: 0x16121f, glove: 0xf8f4e6, extra: 0xffc524, extra2: 0xee1030 } },
   { id: 'gym', name: 'P.E. KIT', maps: ['airhead', 'skatepark', 'close'], hat: 'sweatband', c: { body: 0xff7a1a, accent: 0x2a6adf, shoe: 0xffffff, glove: 0xffffff, extra: 0x39e6ff, extra2: 0xffc524 } },
   { id: 'snow', name: 'SNOW DAY', maps: ['ice', 'cloudline'], hat: 'beanie', c: { body: 0xbfe6ff, accent: 0x3a6ab8, shoe: 0x6b4a34, glove: 0xee3048, extra: 0xffffff, extra2: 0xee3048 } },
   { id: 'lava', name: 'LAVA LAMP', maps: ['volcano'], hat: 'flame', c: { body: 0xff4a1a, accent: 0x4a1020, shoe: 0xffb31a, glove: 0xffc524, extra: 0xffe14d, extra2: 0x7a1030 } },

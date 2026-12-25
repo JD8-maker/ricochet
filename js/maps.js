@@ -6,24 +6,26 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import * as P from './physics.js?v=12252322';
-import { RampKit } from './skate.js?v=12252322';
-import { tagSpot, resetTags } from './paint.js?v=12252322';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12252322';
-import { applySky } from './sky.js?v=12252322';
-import { tvMaterial } from './screens.js?v=12252322';
-import { carpet } from './uistyle.js?v=12252322';
-import { rackPins, pinSpots } from './lanes.js?v=12252322';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12252322';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import * as P from './physics.js?v=12252342';
+import { RampKit } from './skate.js?v=12252342';
+import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12252342';
+import { tagSpot, resetTags } from './paint.js?v=12252342';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12252342';
+import { applySky } from './sky.js?v=12252342';
+import { tvMaterial } from './screens.js?v=12252342';
+import { carpet } from './uistyle.js?v=12252342';
+import { rackPins, pinSpots } from './lanes.js?v=12252342';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12252342';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12252342';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12252322';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12252342';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
   { id: 'lanes', name: 'COSMIC LANES', blurb: 'giant bowling alley · 30 real pins · black light', sky: 'lanes', spawn: [0, 0.1, 16], dummy: [0, 0.1, -8], fog: [140, 520], killY: -36 },
   { id: 'skatepark', name: 'GUTTERBALL PLAZA', blurb: 'skatepark · ramps, bowl, rails · 6 walls to tag', sky: 'rollerdusk', spawn: [0, 0.1, 32], dummy: [0, 0.1, -14], fog: [170, 620], killY: -40, starter: ['blaster', 'spray'] },
+  { id: 'deadmall', name: 'CLEARANCE SALE', blurb: 'dead 90s mall · smash the windows · do not look away from the mannequins', sky: 'rollerdusk', spawn: [0, 0.1, 40], dummy: [0, 0.1, 24], fog: [170, 620], killY: -36 },
   { id: 'couch', name: 'LOST IN THE COUCH', blurb: 'fall between the cushions · there is another couch in there', sky: 'lamplight', spawn: [0, 0.1, 7], dummy: [18, 0.1, 0], fog: [55, 175], killY: -40 },
   { id: 'laser', name: 'TAG, YOU\'RE TOAST', blurb: 'laser tag maze · mirror walls · hack the beacons', sky: 'blacklight', spawn: [0, 0.1, 33], dummy: [0, 0.1, -33], fog: [50, 190], killY: -36, starter: 'blaster' },
   { id: 'aero', name: 'BUBBLE BATH BEACH', blurb: 'pool party · swim · waterslides · ride the bubbles', sky: 'aero', spawn: [0, 0.1, 24], dummy: [0, 0.1, -32], fog: [220, 700], killY: -40 },
@@ -68,14 +70,14 @@ export function loadMap(id, scene) {
     root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
-  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetTags(); resetBlocks(); raceCourse = null; spires = [];
+  P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetMall(); resetTags(); resetBlocks(); raceCourse = null; spires = [];
   root = new THREE.Group(); root.name = 'map:' + map.id; scene.add(root);
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, skatepark: buildSkatepark, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, skatepark: buildSkatepark, deadmall: buildDeadmall, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
-  if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch', 'skatepark'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
+  if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch', 'skatepark', 'deadmall'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
   P.endMap();
   // merge everything that never moves; props, movers, trampolines (they squash) and bumpers stay separate
@@ -1115,6 +1117,70 @@ function buildSkatepark(scene) {
   for (const [x, z, h] of [[34, -62, 30], [46, -64, 38], [58, -60, 28], [-66, 30, 34], [66, 40, 32], [-64, 50, 26]]) bigPin(scene, x, -4, z, h, false); for (const s of [-1, 1]) bigPin(scene, s * 11.5, 0, 47, 9);
   for (let i = 0; i < 4; i++) makeBody(scene, 'ball', V3(-6 + i * 4, 0.6, 17), 1.1, [PINK, CY, GOLD, LIME][i], { mass: 9, bounce: 0.35 }); speedGate(scene, V3(0, 3, -22), V3(0, 0, 1), 3); dashRing(scene, V3(-37, 10, -6), V3(0, 0.1, -1), 24); makeTrampoline(scene, scene, V3(18, 0, 38), GOLD, { launchSpeed: 20 });
   K.finish(); seaAndClouds(scene, 900, 140, { sea: 0x3a0f9a, cloud: 0xff8a5a, seaY: -36 });
+}
+// ------------------------------------------------------------ CLEARANCE SALE
+// A 90s mall that shut and never got the memo. Six shops with windows you can jump through, two floors, escalators, a food
+// court of giant junk food, a fountain full of rings and mannequins that move when you look away.
+function buildDeadmall(scene) {
+  const PINK = 0xee1068, GOLD = 0xffc524, CY = 0x39e6ff, LIME = 0x5bff7a, VIO = 0x8a5bff, OR = 0xff7a1a, CREAM = 0xf8f0dc, TEAL = 0x159a96, INK = 0x1a1048, FUR = 0x9a5a2a, PI = Math.PI, K = new RampKit(scene), U = 7;
+  const deco = (g, c, sx, sy, sz, x, y, z, e = 0, o = false) => { const m = mesh(g, c, { parent: scene, emissive: e ? 1 : 0, outline: o }); m.scale.set(sx, sy, sz); m.position.set(x, y, z); return m; }, box = (c, sx, sy, sz, x, y, z, e, o) => deco(GEO.box, c, sx, sy, sz, x, y, z, e, o);
+  // floor, in tiles so there's something to find in every corner. Pastel zigzag down the middle, shop carpet at the sides
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) slab(scene, V3(i * 18.4, -1, j * 19.2), V3(18.4, 2, 19.2), (i + j) % 2 ? 0xe9dcc4 : 0xd9c8b4);
+  for (let k = 0; k < 22; k++) for (const s of [-1, 1]) { const m = box([PINK, TEAL][k % 2], 3.2, 0.04, 0.8, s * 16.5, 0.03, -32 + k * 3.1); m.rotation.y = (k % 2 ? 1 : -1) * 0.7; } carpetFloor(scene, 0, 0.03, 40.5, 91, 14.6); carpetFloor(scene, 0, 0.03, -40.5, 91, 14.6);
+  // outside walls, with a neon stripe, and a skylight with most of the glass gone
+  for (const [a, b] of [[[-47, 0, -49], [47, 17, -48]], [[-47, 0, 48], [47, 17, 49]], [[-47, 0, -48], [-46, 17, 48]], [[46, 0, -48], [47, 17, 48]]]) wallrunWall(scene, V3(...a), V3(...b), 0x3b2a8a);
+  for (const s of [-1, 1]) { box(PINK, 0.15, 0.5, 96, s * 45.95, 14.5, 0, 1); box(CY, 0.15, 0.2, 96, s * 45.95, 13.8, 0, 1); box(PINK, 92, 0.5, 0.15, 0, 14.5, s * 47.95, 1); } for (let i = 0; i < 7; i++) slab(scene, V3(0, 19, -42 + i * 14), V3(94, 0.8, 1.2), 0x5a4ac0); for (const x of [-46, -16, 16, 46]) slab(scene, V3(x, 18.6, 0), V3(1.2, 0.8, 96), 0x5a4ac0);
+  // ------------------------------------------------ shops, ground floor
+  const NAMES = { '-1': ['TOY PROBLEM', 'DUMMIES & SONS', 'QUARTER EATERS'], 1: ['SOLE SURVIVOR', 'BROKEN RECORDS', 'MATTRESS MASSACRE'] }, COL = { '-1': [GOLD, PINK, VIO], 1: [LIME, CY, OR] };
+  for (const s of [-1, 1]) {
+    for (const z of [-32, -11, 10, 31]) slab(scene, V3(s * 36.4, 3.2, z), V3(19.2, 6.4, 0.5), CREAM);
+    for (let j = -1; j <= 1; j++) for (const x of [18.6, 27.8, 40]) slab(scene, V3(s * (x === 18.6 ? 18.6 : x === 27.8 ? 28.6 : 40), U - 0.3, j * 21.33), V3(x === 18.6 ? 9.2 : x === 27.8 ? 10.8 : 12, 0.6, 21.33), (j + (x > 20 ? 1 : 0)) % 2 ? 0xd9c8b4 : 0xe9dcc4);   // upstairs floor
+    [-21.5, -0.5, 20.5].forEach((zc, i) => {
+      const c = COL[s][i], n = NAMES[s][i], x = s * 27; slab(scene, V3(x, 5.45, zc), V3(0.7, 1.9, 21), c); for (const d of [-1, 1]) { pane(scene, x, 0.5, zc + d * 6.5, 7.6, 4, 'x'); slab(scene, V3(x, 0.25, zc + d * 6.5), V3(0.5, 0.5, 7.8), INK); column(scene, x, zc + d * 2.6, 0.22, 0, 4.5, GOLD, { geo: GEO.cyl, wallrun: false }); }
+      box(c, 0.1, 0.14, 20.6, x - s * 0.42, 4.55, zc, 1); sign(scene, n, V3(x - s * 1.1, 5.5, zc), '#' + new THREE.Color(c).getHexString(), 1.35); box(c, 18, 0.06, 20, s * 36.6, 0.03, zc, 0, false); box(CREAM, 8, 0.1, 1, s * 36, 6.3, zc, 1); shops.push({ name: n, p: V3(s * 33, 0, zc) });
+      // upstairs: shuttered units you can climb on
+      const u = [VIO, OR, TEAL, PINK, GOLD, 0x5b50ff][(i + (s > 0 ? 3 : 0)) % 6]; slab(scene, V3(s * 43, U + 2.6, zc), V3(6, 5.2, 17), u); for (let k = 0; k < 8; k++) box(0x9a9eb8, 0.12, k % 2 ? 0.42 : 0.3, 14, s * 39.95, U + 0.5 + k * 0.45, zc); sign(scene, ['CLOSED', 'GONE BOWLING', 'BACK IN 5 MIN'][(i + (s > 0 ? 1 : 0)) % 3], V3(s * 39.2, U + 4.6, zc), '#ffffff', 0.8);
+    });
+  }
+  // TOY PROBLEM: blocks, a bear, a drum, a train that goes round
+  [[-40, -28, 2.4, PINK], [-37.4, -28.4, 1.5, CY], [-40.4, -25.4, 1.6, GOLD], [-31, -14.4, 2, LIME]].forEach(([x, z, h, c]) => { slab(scene, V3(x, h / 2, z), V3(2.5, h, 2.5), c); box(CREAM, 1.5, 0.05, 1.5, x, h + 0.03, z); });
+  for (const [x, y, z, r, c, solid] of [[-42, 1.5, -17, 1.6, FUR, 1], [-42, 3.7, -17, 1.15, FUR, 1], [-42.4, 4.7, -16.1, 0.42, FUR], [-42.4, 4.7, -17.9, 0.42, FUR], [-41, 3.5, -17, 0.5, CREAM], [-40.55, 3.65, -17, 0.18, INK], [-41.05, 4.1, -16.55, 0.14, INK], [-41.05, 4.1, -17.45, 0.14, INK], [-40.9, 0.6, -15.7, 0.65, FUR], [-40.9, 0.6, -18.3, 0.65, FUR]]) { deco(GEO.sphere, c, r * 2, r * 2, r * 2, x, y, z, 0, !!solid); if (solid) P.addSphere(V3(x, y, z), r); }
+  makeTrampoline(scene, scene, V3(-34, 0, -26), PINK, { launchSpeed: 14 }); drifter(scene, V3(-35, 0.5, -20), V3(4, 1, 1.8), V3(5, 0, 0), 8, PINK); for (let i = 0; i < 4; i++) makeBody(scene, 'ball', V3(-31 - i * 1.6, 0.7, -22), 1.1, [PINK, CY, GOLD, LIME][i], { mass: 5, bounce: 0.7 });
+  // DUMMIES & SONS: little stages, big mirrors, too many of them
+  for (const [x, z] of [[-31, -6], [-31, 5], [-37, -7], [-37, 6], [-42, -4], [-42, 3]]) { column(scene, x, z, 1.1, 0, 0.35, VIO, { geo: GEO.cyl, wallrun: false }); mannequin(x, 0.35, z, -PI / 2); } mannequin(-20, U, -14, 0); mannequin(20, U, 14, PI); for (const z of [-8, 7]) box(0x9fe8ff, 0.1, 4, 3, -45.8, 2.4, z, 0.5); slab(scene, V3(-39, 0.6, -0.5), V3(5, 1.2, 1.4), GOLD);
+  // QUARTER EATERS: rows of cabinets and a telly
+  for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) { const x = -33 - r * 6.5, z = 14 + i * 4.2, c = [PINK, CY, GOLD, LIME, OR, VIO, TEAL, PINK][r * 4 + i]; slab(scene, V3(x, 1.2, z), V3(1.6, 2.4, 1.5), INK); box(c, 0.08, 0.8, 1.1, x + 0.84, 1.6, z, 0.9); box(c, 1.7, 0.35, 1.55, x, 2.55, z, 0.6); } tv(scene, V3(-45.6, 3.6, 20.5), 5, PI / 2);
+  // SOLE SURVIVOR: one shoe. you'll see. plus a wall of boxes
+  slab(scene, V3(37, 0.35, -21), V3(4.2, 0.7, 11), 0xffffff); box(PINK, 4.26, 0.2, 11.06, 37, 0.35, -21); slab(scene, V3(37, 1.45, -20.1), V3(3.5, 1.5, 5), PINK); slab(scene, V3(37, 2.4, -17), V3(3.5, 3.4, 2.6), CY); deco(GEO.sphere, 0xffffff, 3.7, 2.9, 5.4, 37, 0.75, -23.7, 0, true); P.addSphere(V3(37, 0.6, -24), 1.6); for (const q of [-1, 1]) for (let k = 0; k < 2; k++) { const m = box(GOLD, 0.08, 1.2, 0.4, 37 + q * 1.79, 1.45, -20.8 + k * 1); m.rotation.x = 0.5; }
+  for (let k = 0; k < 4; k++) { const m = box(0xffffff, 2.6, 0.14, 0.26, 37, 2.28, -22 + k * 0.95); m.rotation.y = k % 2 ? 0.3 : -0.3; } box(INK, 2.6, 0.1, 1.7, 37, 4.1, -17); for (let i = 0; i < 6; i++) makeBody(scene, 'crate', V3(43.5 - (i % 2) * 1.6, 0.6 + Math.floor(i / 2) * 1.05, -28), 1, [OR, CREAM, TEAL][i % 3], { mass: 2, bounce: 0.2 });
+  // BROKEN RECORDS: a staircase of vinyl and a jukebox
+  const vinyl = (x, y, z, r, c, solid = 1) => { if (solid) column(scene, x, z, r, 0, y, 0x120a24, { geo: GEO.cyl, wallrun: false }); deco(GEO.cyl, 0x120a24, r * 2.05, 0.16, r * 2.05, x, y, z); deco(GEO.cyl, c, r * 0.8, 0.18, r * 0.8, x, y + 0.02, z); deco(GEO.cyl, 0xffffff, r * 0.12, 0.2, r * 0.12, x, y + 0.03, z); };
+  vinyl(32, 0.8, -7, 1.9, PINK); vinyl(35.4, 1.7, -7.6, 1.9, GOLD); vinyl(38.8, 2.6, -7.2, 1.9, CY); vinyl(42, 3.5, -5.6, 1.9, LIME); column(scene, 43, 5.5, 1.7, 0, 4, OR, { geo: GEO.cyl, emissive: 1 }); for (const y of [0.8, 1.8, 2.8, 3.8]) deco(GEO.cyl, [CY, PINK][Math.round(y) % 2], 3.55, 0.16, 3.55, 43, y, 5.5, 1); slab(scene, V3(33, 0.55, 4), V3(1.6, 1.1, 6), VIO);
+  // MATTRESS MASSACRE: exactly what it sounds like
+  bed(scene, 33, 0.9, 15, 4.5, 6, CREAM, 13); bed(scene, 40.5, 0.9, 15, 5, 6, CY, 13); bed(scene, 37, 0.9, 25.5, 9, 5, PINK, 13);
+  // ------------------------------------------------ the middle: bridge, escalators, fountain
+  slab(scene, V3(0, U - 0.3, -7), V3(28, 0.6, 10), CREAM); for (const s of [-1, 1]) for (const [zb, ry, d] of [[12, PI, 1], [-26, 0, -1]]) {
+    const col = K.ramp({ x: s * 9.5, z: zb, ry, w: 3.6, L: 14, H: U, deck: 0.05, mat: '#5a5f86', side: '#2a1a7a', cope: 0 }), dz = Math.cos(ry), top = V3(s * 9.5, U, zb + dz * 14); escalator(V3(s * 9.5, 0, zb), top, 3.3, d, col); for (const e of [-s]) { box(d > 0 ? CY : PINK, 0.12, 0.12, 0.12, s * 9.5 + e * 1.95, 1.1, zb); makeRail(scene, [[s * 9.5 + e * 1.95, 1.1, zb], [s * 9.5 + e * 1.95, 1.1 + U / 2, zb + dz * 7], [s * 9.5 + e * 1.95, 1.1 + U, zb + dz * 14]], d > 0 ? CY : PINK, { posts: false }); } sign(scene, d > 0 ? 'UP' : 'DOWN', V3(s * 9.5, 3.2, zb - dz * 1.2), d > 0 ? '#5bff7a' : '#ff5a5a', 0.9);
+  }
+  column(scene, 0, 5, 5, 0, 0.9, CREAM, { geo: GEO.cyl, wallrun: false }); deco(GEO.cyl, CY, 9, 0.1, 9, 0, 0.95, 5, 0.6); column(scene, 0, 5, 1.6, 0.9, 2.6, TEAL, { geo: GEO.cyl }); deco(GEO.cyl, CY, 2.8, 0.1, 2.8, 0, 2.65, 5, 0.6); deco(PIN_GEO, CREAM, 3, 3, 3, 0, 4.1, 5, 0, true); ringVaults.push({ pos: V3(0, 1.3, 8), n: 24 }); sign(scene, 'WISHES 25¢ · NO REFUNDS', V3(0, 6.6, 5), '#39e6ff', 0.7);
+  // carts, palms, benches
+  [[0, -17, OR, 'PHONE CASES FOR NO PHONES'], [0, 15, VIO, 'AIRBRUSH SHIRTS'], [-19.5, 24, TEAL, null], [19.5, -24, PINK, null]].forEach(([x, z, c, t]) => { slab(scene, V3(x, 0.7, z), V3(3.6, 1.4, 2.4), c); slab(scene, V3(x, 3.1, z), V3(4.4, 0.25, 3.2), GOLD); for (const [a, b] of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) deco(GEO.cyl, 0xffffff, 0.14, 1.7, 0.14, x + a, 2.2, z + b); if (t) sign(scene, t, V3(x, 3.9, z), '#ffffff', 0.55); });
+  const palm = (x, y, z) => { column(scene, x, z, 1.1, y, y + 0.8, TEAL, { geo: GEO.cyl, wallrun: false }); deco(GEO.cyl, FUR, 0.36, 3.6, 0.36, x, y + 2.4, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, l = deco(GEO.cone, 0x2fae5a, 0.7, 2.4, 0.14, x + Math.cos(a) * 0.95, y + 4.1, z + Math.sin(a) * 0.95); l.rotation.set(0, -a, 0); l.rotateZ(-1.9); } };
+  for (const [x, y, z] of [[-19, 0, -8], [19, 0, 8], [-12, 0, 34], [12, 0, 34], [-20, U, 4], [20, U, -4], [-30, U, 28], [30, U, -28]]) palm(x, y, z); for (const s of [-1, 1]) for (const z of [-17, 14]) { slab(scene, V3(s * 22, 0.45, z), V3(1.2, 0.9, 5), PINK); slab(scene, V3(s * 30, U + 0.45, z), V3(1.2, 0.9, 5), CY); }
+  // ------------------------------------------------ the food court
+  [[-30, 'HOT DOG?', PINK], [0, 'PIZZA, PROBABLY', GOLD], [30, 'SOUP TO GO', LIME]].forEach(([x, t, c]) => { slab(scene, V3(x, 0.7, -44), V3(14, 1.4, 1.4), c); slab(scene, V3(x, 4.6, -45.6), V3(15, 0.5, 4.6), c); box(CREAM, 13, 1, 0.1, x, 3.7, -47.8, 1); sign(scene, t, V3(x, 5.8, -44), '#ffffff', 1.2); });
+  for (const [x, z] of [[-34, -37], [-24, -38.5], [24, -38.5], [34, -37], [-8, -39], [8, -39]]) { column(scene, x, z, 1.5, 0.95, 1.15, CREAM, { geo: GEO.cyl, wallrun: false }); deco(GEO.cyl, 0x9a9eb8, 0.3, 1, 0.3, x, 0.5, z); for (let k = 0; k < 3; k++) { const a = k * 2.09; deco(GEO.cyl, PINK, 0.8, 0.6, 0.8, x + Math.cos(a) * 2.2, 0.3, z + Math.sin(a) * 2.2); } }
+  column(scene, -16, -38, 2.6, 0, 6.6, 0xffffff, { geo: GEO.cyl }); for (const [y, c] of [[2, PINK], [3.4, CY], [4.8, PINK]]) deco(GEO.cyl, c, 5.3, 0.7, 5.3, -16, y, -38); deco(GEO.cyl, 0x120a24, 4.8, 0.1, 4.8, -16, 6.66, -38); makeRail(scene, [[-16, 7.4, -38], [-14, 11, -36], [-6, 13, -30], [0, 11, -20], [0, 8.4, -10]], PINK, { posts: false });   // the straw
+  for (const [y, h, r, c] of [[0.6, 1.2, 3.2, 0xe8a548], [1.5, 0.6, 3.3, FUR], [2, 0.4, 3.5, GOLD], [2.35, 0.3, 3.4, 0x2fae5a]]) deco(GEO.cyl, c, r * 2, h, r * 2, 16, y, -38, 0, true); P.addCyl(16, -38, 3.2, 0, 2.5); deco(GEO.sphere, 0xe8a548, 6.6, 3.6, 6.6, 16, 2.6, -38, 0, true); P.addSphere(V3(16, 1.2, -38), 3.2); launchPad(scene, V3(-26, 0, -34.5), V3(-20, U + 0.2, -26), 4); launchPad(scene, V3(26, 0, -34.5), V3(20, U + 0.2, -26), 4); tv(scene, V3(0, 11.5, -47.4), 11);
+  // ------------------------------------------------ front doors
+  slab(scene, V3(0, 5.4, 46), V3(18, 0.6, 4), GOLD); for (const x of [-6, 0, 6]) box(0x9fe8ff, 4.6, 4.6, 0.12, x, 2.4, 47.85, 0.5); sign(scene, 'CLEARANCE SALE', V3(0, 9.5, 46.5), '#ff3f8a', 3); sign(scene, 'EVERYTHING MUST GO. INCLUDING YOU', V3(0, 7, 46.5), '#ffc524', 0.9); launchPad(scene, V3(-26, 0, 36), V3(-20, U + 0.2, 28), 4); launchPad(scene, V3(26, 0, 36), V3(20, U + 0.2, 28), 4);
+  for (const [x, z] of [[-34, 41], [34, 41]]) { slab(scene, V3(x, 0.6, z), V3(6, 1.2, 3), VIO); box(CREAM, 5.4, 2.6, 0.2, x, 2.4, z, 0.3); sign(scene, x < 0 ? 'YOU ARE HERE. SORRY' : 'LOST KIDS · 12 LEFT', V3(x, 4.4, z), '#ffffff', 0.7); }
+  // rails to grind: both balconies, and one big loop round the skylight
+  for (const s of [-1, 1]) for (const [a, b] of [[-31, -13], [-1, 31]]) makeRail(scene, [[s * 14.1, U + 1.1, a], [s * 14.1, U + 1.1, (a + b) / 2], [s * 14.1, U + 1.1, b]], s > 0 ? GOLD : CY); makeRail(scene, [[-24, U + 2, 26], [-30, 12, 36], [-10, 15, 42], [12, 15, 42], [30, 13, 34], [37, 13.6, 10], [37, 13.6, -14], [28, 13, -34], [6, 15, -42], [-14, 13, -40], [-30, 12.6, -32], [-37, 13.4, -10], [-36, 13, 12], [-24, U + 2, 26]], LIME, { posts: false });
+  dashRing(scene, V3(0, 12, 26), V3(0, 0, -1), 32); drifter(scene, V3(0, 4, 28), V3(5, 0.5, 5), V3(0, 3.6, 0), 9, GOLD); makeTrampoline(scene, scene, V3(0, 0, -30), VIO, { launchSpeed: 24 }); bumperChain(scene, [[-12, 14, 18], [-4, 16, 14], [4, 16, 14], [12, 14, 18]]); boostPad(scene, V3(0, 0.12, 36), V3(0, 0, -1), { speed: 26, w: 4, l: 4 });
+  tagSpot(scene, V3(-45.9, 11, 40), V3(1, 0, 0), 9, 0); tagSpot(scene, V3(45.9, 11, 40), V3(-1, 0, 0), 9, 3); tagSpot(scene, V3(-22, 10.5, -47.9), V3(0, 0, 1), 9, 5); tagSpot(scene, V3(22, 10.5, -47.9), V3(0, 0, 1), 9, 4);
+  for (const [i, x, y, z] of [[0, 0, 17, 0], [1, -10, 16.5, 26], [2, 10, 16.5, -26]]) sign(scene, ['90% OFF', '95% OFF', 'JUST TAKE IT'][i], V3(x, y, z), ['#ff3f8a', '#39e6ff', '#ffc524'][i], 2.4);
+  K.finish(); seaAndClouds(scene, 900, 130, { sea: 0x3a0f7a, cloud: 0xff5a9a, seaY: -36 });
 }
 function buildClose(scene) {
   const neon = [0xff4d9a, 0x48f0d4, 0xffd84d, 0x9b7bff];

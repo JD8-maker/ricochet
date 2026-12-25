@@ -11,24 +11,24 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252322';
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import * as P from './physics.js?v=12252322';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252322';
-import { dressSword } from './bladeart.js?v=12252322';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12252322';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252322';
-import { impact } from './fx.js?v=12252322';
-import { play } from './sfx.js?v=12252322';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252322';
-import { CHARS, buildFigure } from './characters.js?v=12252322';
-import { Dummy, getCpuLevel } from './dummy.js?v=12252322';
-import { Boss } from './boss.js?v=12252322';
-import { Siege } from './siege.js?v=12252322';
-import { Horde } from './zombies.js?v=12252322';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252322';
-import { SLOTS, WEAPONS } from './weapons.js?v=12252322';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12252322';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import * as P from './physics.js?v=12252342';
+import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252342';
+import { dressSword } from './bladeart.js?v=12252342';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12252342';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252342';
+import { impact } from './fx.js?v=12252342';
+import { play } from './sfx.js?v=12252342';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252342';
+import { CHARS, buildFigure } from './characters.js?v=12252342';
+import { Dummy, getCpuLevel } from './dummy.js?v=12252342';
+import { Boss } from './boss.js?v=12252342';
+import { Siege } from './siege.js?v=12252342';
+import { Horde } from './zombies.js?v=12252342';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252342';
+import { SLOTS, WEAPONS } from './weapons.js?v=12252342';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12252342';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -318,6 +318,8 @@ export class Modes {
       if (dist < 9 || dist > maxR || p.y > spawn.y + 75 || p.y < ENV.killY + 6) continue;
       cand.push(p.setY(p.y + lift));
     }
+    const inside = (p) => this.map !== 'deadmall' || (Math.abs(p.x) < 44 && Math.abs(p.z) < 46 && p.y < 16);   // it has walls
+    for (let i = cand.length - 1; i >= 0; i--) if (!inside(cand[i])) cand.splice(i, 1);
     for (let i = cand.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [cand[i], cand[j]] = [cand[j], cand[i]]; }
     const out = [];
     for (const p of cand) { if (out.length >= n) break; if (out.every((q) => q.distanceTo(p) > minGap)) out.push(p); }
@@ -325,13 +327,13 @@ export class Modes {
     for (let tries = 0; out.length < n && tries < 400; tries++) {
       const a = R() * Math.PI * 2, d = 10 + R() * (maxR - 10);
       const p = new THREE.Vector3(spawn.x + Math.cos(a) * d, spawn.y + lift + 1.5 + R() * 9, spawn.z + Math.sin(a) * d);
-      if (out.every((q) => q.distanceTo(p) > minGap)) out.push(p);
+      if (inside(p) && out.every((q) => q.distanceTo(p) > minGap)) out.push(p);
     }
     return out;
   }
   bigMap() { return this.map !== 'park'; }
 
-  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, lanes: 48, skatepark: 50, couch: 44, laser: 40, aero: 52, casino: 48, airhead: 44, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
+  mapRange() { return ({ park: 32, close: 44, pinball: 52, cloudline: 72, lanes: 48, skatepark: 50, deadmall: 84, couch: 44, laser: 40, aero: 52, casino: 48, airhead: 44, causeway: 210, spires: 90, mall: 170, shipyard: 225, megamix: 245, reactor: 40, lagoon: 60, rapids: 60 })[this.map] || 170; }
   /** Random solid-ground spawn points around the map (shuffled fresh every match). */
   randomSpawns(n) {
     const pts = this.spots(n * 2, 6, this.mapRange(), 0.3).filter((q) => P.raycast(q.clone().setY(q.y + 0.5), new THREE.Vector3(0, -1, 0), 3, (c) => !c.tags.projectile && !c.tags.lava, 0.3));
@@ -391,7 +393,7 @@ export class Modes {
 
   spawnHealingPickups() {
     const count = Math.min(6, Math.max(3, Math.ceil((Number(this.game.settings.arenaPlayers) || 8) / 6)));
-    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, lanes: 44, skatepark: 46, couch: 36, laser: 36, aero: 48, casino: 46, airhead: 42, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
+    const range = ({ park: 28, close: 42, pinball: 52, cloudline: 72, lanes: 44, skatepark: 46, deadmall: 80, couch: 36, laser: 36, aero: 48, casino: 46, airhead: 42, causeway: 180, mall: 150, shipyard: 190, overpass: 145, glasshouse: 125 })[this.map] || (this.bigMap() ? 135 : 48);
     const points = this.spots(count, 14, range, 1.05);
     const origin = this.game.player.spawn;
     for (let i = points.length; i < count; i++) {

@@ -12,8 +12,8 @@
 //              'hover'      NOVA:  hold jump while falling = jetpack hover (burns boost meter)
 //              'wallmaster' KAI:   wall-runs never run out, unlimited wall jumps
 //              'sword'      RONIN: twin blades extend melee reach; committed swings hit harder
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import { GEO, mesh, toon, toonVC, toonMap } from './gfx.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import { GEO, mesh, toon, toonVC, toonMap } from './gfx.js?v=12252342';
 const SMILE = new THREE.TorusGeometry(0.5, 0.16, 6, 14, Math.PI); // half ring: rotate z by PI for a smile
 
 export const CHARS = [
@@ -84,7 +84,7 @@ export const CHARS = [
 // normal mouth (we don't ship the giant-lips caricature); everything else is their model as-is.
 let marcusPromise = null;
 function loadMarcus() {
-  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12252322').then(({ GLTFLoader }) => new Promise((res, rej) =>
+  if (!marcusPromise) marcusPromise = import('../vendor/addons/GLTFLoader.js?v=12252342').then(({ GLTFLoader }) => new Promise((res, rej) =>
     new GLTFLoader().load('assets/marcus.glb', (gltf) => {
       const m = gltf.scene;
       m.updateMatrixWorld(true);

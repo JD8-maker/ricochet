@@ -10,6 +10,7 @@ tests; that needs a person wearing one.
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
+- CLEARANCE SALE: dead mall with smashable windows, escalators, creeping mannequins and blue light specials
 - Web gun, vending machines, GUN LADDER mode, THE FLOOR IS LAVA mode (COSMIC LANES only so far)
 - Grow ray, shield surfing, paint that bounces / speeds / sticks, taunts, K.O. cartoons by kill type, end-of-match scoresheet
 - Mutator wheel, blacklight, time stop, sword finishers, triple threat, wall splats, mimic boxes, S P A R E letters
@@ -34,7 +35,6 @@ tests; that needs a person wearing one.
 - [ ] Map disasters mid-match
 - [ ] Walkable hub instead of the menu
 - [ ] Sky convoy: several planes and helicopters you jump between
-- [ ] Shopping mall (picked twice, do this one early): escalators to grind, food court, fountain, toy store
 - [ ] Inside an arcade cabinet: every room a different fake retro game
 - [ ] Giant kitchen: bug-sized, burners, sink whirlpool, toaster launch, cat paw
 - [ ] Runaway subway: on top of and inside a moving train

@@ -3,14 +3,14 @@
 //   - an enemy it hits gets punched (and the fist comes back)
 //   - a wall/floor it hits: CLANG, it comes back
 // VR: make a full fist (grip + trigger) and punch hard. Desktop: H.
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import * as P from './physics.js?v=12252322';
-import { GEO, mesh, setColor } from './gfx.js?v=12252322';
-import { active as projectiles } from './projectiles.js?v=12252322';
-import { bodies } from './world.js?v=12252322';
-import { fighters } from './combat.js?v=12252322';
-import { impact } from './fx.js?v=12252322';
-import { play } from './sfx.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import * as P from './physics.js?v=12252342';
+import { GEO, mesh, setColor } from './gfx.js?v=12252342';
+import { active as projectiles } from './projectiles.js?v=12252342';
+import { bodies } from './world.js?v=12252342';
+import { fighters } from './combat.js?v=12252342';
+import { impact } from './fx.js?v=12252342';
+import { play } from './sfx.js?v=12252342';
 
 const OUT_SPEED = 42, BACK_SPEED = 55, RANGE = 18, COOLDOWN = 0.55, R = 0.28;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();

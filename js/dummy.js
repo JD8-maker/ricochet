@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import * as P from './physics.js?v=12252322';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12252322';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12252322';
-import { makeHittable, ringOut } from './combat.js?v=12252322';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12252322';
-import { GUN_VORTEX } from './weapons.js?v=12252322';
-import { impact } from './fx.js?v=12252322';
-import { play } from './sfx.js?v=12252322';
-import { CAST } from './story-data.js?v=12252322';
-import { nearestRail, railPoint, pads } from './world.js?v=12252322';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import * as P from './physics.js?v=12252342';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12252342';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12252342';
+import { makeHittable, ringOut } from './combat.js?v=12252342';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12252342';
+import { GUN_VORTEX } from './weapons.js?v=12252342';
+import { impact } from './fx.js?v=12252342';
+import { play } from './sfx.js?v=12252342';
+import { CAST } from './story-data.js?v=12252342';
+import { nearestRail, railPoint, pads } from './world.js?v=12252342';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12252342';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;

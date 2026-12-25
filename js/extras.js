@@ -1,11 +1,11 @@
 // EXTRAS: the web gun, vending machines, GUN LADDER and THE FLOOR IS LAVA.
-import * as THREE from '../vendor/three.module.min.js?v=12252322';
-import * as P from './physics.js?v=12252322';
-import { GEO, mesh, textSprite } from './gfx.js?v=12252322';
-import { fighters, stun } from './combat.js?v=12252322';
-import { impact } from './fx.js?v=12252322';
-import { play } from './sfx.js?v=12252322';
-import { ballistic, pads, trampolines } from './world.js?v=12252322';
+import * as THREE from '../vendor/three.module.min.js?v=12252342';
+import * as P from './physics.js?v=12252342';
+import { GEO, mesh, textSprite } from './gfx.js?v=12252342';
+import { fighters, stun } from './combat.js?v=12252342';
+import { impact } from './fx.js?v=12252342';
+import { play } from './sfx.js?v=12252342';
+import { ballistic, pads, trampolines } from './world.js?v=12252342';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), HOT = [0xee1068, 0xffc524, 0x39e6ff, 0x5bff7a];
 export const LADDER = ['rifle', 'shotgun', 'magnum', 'bouncer', 'sawblade', 'bowler', 'boomerang', 'bazooka', 'sniper', 'FISTS'];
