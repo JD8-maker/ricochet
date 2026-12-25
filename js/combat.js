@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12250353';
-import { impact } from './fx.js?v=12250353';
-import { play } from './sfx.js?v=12250353';
+import * as THREE from '../vendor/three.module.min.js?v=12250358';
+import { impact } from './fx.js?v=12250358';
+import { play } from './sfx.js?v=12250358';
 
 export const fighters = [];
 export const clashHooks = [];  // (target, attacker, info) when two melee hits cancel
@@ -44,7 +44,7 @@ export function applyHit(f, h) {
   // CLOSE-UP BONUS: melee hits 15% harder than bullets (was 25% + a heal: rushing was a free win)
   const closeUp = h.melee ? 1.15 : 1, who = h.source?.char?.special;
   const luck = who === 'gamble' ? (Math.random() < 1 / 7 ? 2.4 : 0.92) : 1;   // LUCKY: one hit in seven is a jackpot
-  const dmg = Math.max(0, h.damage * guard * closeUp * luck * (h.source?.duelMul ?? 1) * (h.source?.dealMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
+  const dmg = Math.max(0, h.damage * guard * closeUp * luck * (h.source?.lootMul ?? 1) * (h.source?.duelMul ?? 1) * (h.source?.dealMul ?? 1)), base = h.base * guard, growth = h.growth * guard;
   // Health is the combat clock. Two HP per legacy damage point keeps existing weapon tuning readable.
   f.health = Math.max(0, f.health - dmg * 2);
   if (luck > 1) { impact(h.point.clone().setY(h.point.y + 0.9), 0xffc524, 'JACKPOT!', 1.7); play('catch', h.point, 0.9); }

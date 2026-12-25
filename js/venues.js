@@ -1,14 +1,14 @@
 // The machines inside HIGH ROLLER HEAVEN and AIRHEAD ARENA: a slot machine you punch, a roulette wheel you ride, hoops you
 // dunk yourself through and trampolines that send you higher every time you don't touch the floor.
 // The map builders fill the lists below; loading another map empties them.
-import * as THREE from '../vendor/three.module.min.js?v=12250353';
-import * as P from './physics.js?v=12250353';
-import { GEO, mesh, toonMap, setColor } from './gfx.js?v=12250353';
-import { fighters, stun } from './combat.js?v=12250353';
-import { bodies, GRAVITY, ENV } from './world.js?v=12250353';
-import { active, spawn, BOMB } from './projectiles.js?v=12250353';
-import { impact } from './fx.js?v=12250353';
-import { play } from './sfx.js?v=12250353';
+import * as THREE from '../vendor/three.module.min.js?v=12250358';
+import * as P from './physics.js?v=12250358';
+import { GEO, mesh, toonMap, setColor } from './gfx.js?v=12250358';
+import { fighters, stun } from './combat.js?v=12250358';
+import { bodies, GRAVITY, ENV } from './world.js?v=12250358';
+import { active, spawn, BOMB } from './projectiles.js?v=12250358';
+import { impact } from './fx.js?v=12250358';
+import { play } from './sfx.js?v=12250358';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), _a = V(0, 0, 0);
 export const wheels = [], slots = [], hoops = [], foams = [];
