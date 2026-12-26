@@ -1,8 +1,8 @@
 // THE ART. Airbrushed 90s bowling alley: chrome, flames, lightning, squiggles, black light. Everything is painted in code.
 // Graffiti tags, stickers, skateboard decks and wall murals all come from here.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import { paintWith } from './screens.js?v=12252342';
-import { drawLogo } from './logo.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import { paintWith } from './screens.js?v=12260031';
+import { drawLogo } from './logo.js?v=12260031';
 
 export const NEON = ['#ee1068', '#ffc524', '#39e6ff', '#5bff7a', '#8a5bff', '#ff7a1a'];
 const TAU = Math.PI * 2, W = 256, H = 192, rnd = (n) => ((Math.sin(n * 127.1) * 43758.5453) % 1 + 1) % 1;

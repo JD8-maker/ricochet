@@ -10,6 +10,7 @@ tests; that needs a person wearing one.
 - Ricochets: bullets off a wall snap to the closest target with a clear line, slow time from 2 walls, pay damage, HP, boost, ammo
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
+- Lag pass (js/perf.js): merged maps, instanced gun orbs, HUD/TV repaint budget, text cleanup, 72 Hz. Needs a real headset reading
 - CLEARANCE SALE: dead mall with smashable windows, escalators, creeping mannequins and blue light specials
 - Web gun, vending machines, GUN LADDER mode, THE FLOOR IS LAVA mode (COSMIC LANES only so far)
 - Grow ray, shield surfing, paint that bounces / speeds / sticks, taunts, K.O. cartoons by kill type, end-of-match scoresheet

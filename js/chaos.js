@@ -1,11 +1,11 @@
 // CHAOS: the mutator wheel, time stop, finishers, wall splats, mimic boxes and the skatepark's S-P-A-R-E letters.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { GEO, mesh, textSprite } from './gfx.js?v=12252342';
-import { ENV, LIGHTS, makeBody } from './world.js?v=12252342';
-import { fighters, hitHooks, makeHittable, stun, RULES } from './combat.js?v=12252342';
-import { impact } from './fx.js?v=12252342';
-import { play } from './sfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { GEO, mesh, textSprite } from './gfx.js?v=12260031';
+import { ENV, LIGHTS, makeBody } from './world.js?v=12260031';
+import { fighters, hitHooks, makeHittable, stun, RULES } from './combat.js?v=12260031';
+import { impact } from './fx.js?v=12260031';
+import { play } from './sfx.js?v=12260031';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), STOP = 4.5, COOL = 28, HOT = [0xee1068, 0xffc524, 0x39e6ff, 0x5bff7a];
 const alive = (f) => f.feet && f.health > 0 && f.active !== false && !f.arenaOut && !f.dead;

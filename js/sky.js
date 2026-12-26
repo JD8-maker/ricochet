@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import { LIGHTS } from './world.js?v=12252342';
-import { GFX } from './gfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import { LIGHTS } from './world.js?v=12260031';
+import { GFX } from './gfx.js?v=12260031';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -173,7 +173,7 @@ function planet() {
 }
 
 // particle layer that lives in a 120 m box around the player and wraps, so it's always "everywhere"
-const FX_N = 1400, BOX = 120;
+const FX_N = 700, BOX = 120;
 function particles(kind) {
   const pos = new Float32Array(FX_N * 3);
   for (let i = 0; i < FX_N * 3; i++) pos[i] = (Math.random() - 0.5) * BOX;
@@ -186,7 +186,7 @@ function particles(kind) {
 
 export function applySky(scene, id) {
   const s = SKIES[id] || SKIES.noon; current = s;
-  if (group) scene.remove(group);
+  if (group) { scene.remove(group); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
   group = new THREE.Group(); group.name = 'sky';
   dome = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 20), domeMat); dome.frustumCulled = false; dome.renderOrder = 8;   // drawn after the world, so only the sky you can SEE gets shaded
   group.add(dome);

@@ -1,9 +1,10 @@
 // THE ALLEY TV. You know the cartoon that plays over the lane when you bowl a strike? That. Tiny canvas (256x192), 15 fps,
 // lathe-turned pins, a chrome ball and spinning gold letters, all faked in 2D so it costs nothing on a headset.
 // screens.play('strike') pops a TV up in the corner of your view. The same picture is on the big TVs in the maps.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import { drawLogo } from './logo.js?v=12252342';
-import { play as sfx } from './sfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import { mayPaint } from './gfx.js?v=12260031';
+import { drawLogo } from './logo.js?v=12260031';
+import { play as sfx } from './sfx.js?v=12260031';
 
 const W = 256, H = 192, FPS = 15, TAU = Math.PI * 2;
 const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -119,7 +120,7 @@ export class Screens {
   ko(now, f) { this.kos = now - this.koT < 9 ? this.kos + 1 : 1; this.koT = now; const n = this.kos; this.play(n === 1 ? this.game.party.toon(f, now) : n === 2 ? 'double' : n === 3 ? 'turkey' : 'hambone', { pri: Math.min(4, n + 1), text: n > 3 ? `${n} IN A ROW!` : '' }); }
   draw(now) {
     if (this.show && (now >= this.t0 + SHOWS[this.show.name][0] || now < this.t0)) this.show = null;
-    const s = this.show, frame = Math.floor(now * (s ? FPS : 8)); if (frame === this.last) return; this.last = frame;
+    const s = this.show, frame = Math.floor(now * (s ? 12 : 4)); if (frame === this.last || !mayPaint()) return; this.last = frame;
     x.globalAlpha = 1; if (s) SHOWS[s.name][1](now - this.t0, s); else SHOWS.idle[1](now % 900, {});
     x.fillStyle = 'rgba(5,3,26,0.22)'; for (let y = frame % 2; y < H; y += 3) x.fillRect(0, y, W, 1);   // it's a CRT, let it be a CRT
     tex.needsUpdate = true;

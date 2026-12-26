@@ -11,24 +11,25 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12252342';
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { GEO, mesh, hex, textSprite } from './gfx.js?v=12252342';
-import { dressSword } from './bladeart.js?v=12252342';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12252342';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12252342';
-import { impact } from './fx.js?v=12252342';
-import { play } from './sfx.js?v=12252342';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12252342';
-import { CHARS, buildFigure } from './characters.js?v=12252342';
-import { Dummy, getCpuLevel } from './dummy.js?v=12252342';
-import { Boss } from './boss.js?v=12252342';
-import { Siege } from './siege.js?v=12252342';
-import { Horde } from './zombies.js?v=12252342';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12252342';
-import { SLOTS, WEAPONS } from './weapons.js?v=12252342';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12252342';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { GEO, mesh, hex, textSprite, mayPaint } from './gfx.js?v=12260031';
+const flat = (c) => { const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+import { dressSword } from './bladeart.js?v=12260031';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12260031';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12260031';
+import { impact } from './fx.js?v=12260031';
+import { play } from './sfx.js?v=12260031';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12260031';
+import { CHARS, buildFigure } from './characters.js?v=12260031';
+import { Dummy, getCpuLevel } from './dummy.js?v=12260031';
+import { Boss } from './boss.js?v=12260031';
+import { Siege } from './siege.js?v=12260031';
+import { Horde } from './zombies.js?v=12260031';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12260031';
+import { SLOTS, WEAPONS } from './weapons.js?v=12260031';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12260031';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -102,18 +103,18 @@ export class Modes {
     };
     hitHooks.push(this.shooterHitHook);
     // head-locked status line
-    this.sc = document.createElement('canvas'); this.sc.width = 1024; this.sc.height = 112;
-    this.stex = new THREE.CanvasTexture(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
+    this.sc = document.createElement('canvas'); this.sc.width = 768; this.sc.height = 84; this.sc.getContext('2d').scale(0.75, 0.75); this.statusAt = 0;
+    this.stex = flat(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
     this.status = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.061), new THREE.MeshBasicMaterial({ map: this.stex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
     this.status.renderOrder = 1000; this.status.position.set(0, 0.2, -0.85); this.status.visible = false; camera.add(this.status);
-    this.rc = document.createElement('canvas'); this.rc.width = 1024; this.rc.height = 160;
-    this.rtex = new THREE.CanvasTexture(this.rc); this.rtex.colorSpace = THREE.SRGBColorSpace;
+    this.rc = document.createElement('canvas'); this.rc.width = 768; this.rc.height = 120; this.rc.getContext('2d').scale(0.75, 0.75);
+    this.rtex = flat(this.rc); this.rtex.colorSpace = THREE.SRGBColorSpace;
     this.radar = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.112), new THREE.MeshBasicMaterial({ map: this.rtex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
     this.radar.renderOrder = 999; this.radar.position.set(0, 0.11, -0.86); this.radar.visible = false; camera.add(this.radar);
     this.radarAt = 0;
     // banner
-    this.bc = document.createElement('canvas'); this.bc.width = 1024; this.bc.height = 320;
-    this.btex = new THREE.CanvasTexture(this.bc); this.btex.colorSpace = THREE.SRGBColorSpace;
+    this.bc = document.createElement('canvas'); this.bc.width = 768; this.bc.height = 240; this.bc.getContext('2d').scale(0.75, 0.75);
+    this.btex = flat(this.bc); this.btex.colorSpace = THREE.SRGBColorSpace;
     this.banner = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.406), new THREE.MeshBasicMaterial({ map: this.btex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
     this.banner.renderOrder = 1001; this.banner.position.set(0, 0.08, -1.5); this.banner.visible = false; camera.add(this.banner);
     this.bannerUntil = 0;
@@ -356,13 +357,10 @@ export class Modes {
     this.gunPickups = SLOTS.flatMap((id, i) => Array.from({ length: copies }, (_, copy) => {
       const index = i * copies + copy, W = WEAPONS[id], obj = new THREE.Group();
       obj.position.copy(points[index]); this.scene.add(obj); this.objs.push(obj);
-      const orb = mesh(GEO.sphere, W.color, { parent: obj, emissive: 0.7 });
-      orb.scale.setScalar(0.4);
-      const ring = mesh(GEO.ring, 0xffffff, { parent: obj, emissive: 0.8, outline: false });
-      ring.rotation.x = Math.PI / 2; ring.scale.setScalar(0.68);
       const label = textSprite(W.name, hex(W.color), 0.2);
       label.position.y = 0.66; obj.add(label);
-      return { id, obj, orb, ring, label, homeY: points[index].y, phase: index * 0.73, respawnAt: 0 };
+      return { id, obj, spin: index, label,   // the orb itself is drawn by perf.js
+        homeY: points[index].y, phase: index * 0.73, respawnAt: 0 };
     }));
   }
 
@@ -466,7 +464,7 @@ export class Modes {
         pickup.obj.visible = true;
       }
       pickup.obj.position.y = pickup.homeY + Math.sin(now * 2.2 + pickup.phase) * 0.14;
-      pickup.ring.rotation.z += dt * 1.8;
+      pickup.spin += dt * 1.8;
       const playerNear = g.player && pickup.obj.position.distanceTo(g.player.center(new THREE.Vector3())) <= 1.25;
       let bot = null;
       if (!playerNear && now >= this.gunBotPickupReady) for (const f of fighters) {
@@ -1051,8 +1049,8 @@ export class Modes {
     }
     const wasHidden = !this.radar.visible;
     this.radar.visible = true;
-    if (!wasHidden && now < this.radarAt) return;
-    this.radarAt = now + 0.1;
+    if ((!wasHidden && now < this.radarAt && now > this.radarAt - 1) || !mayPaint()) return;
+    this.radarAt = now + 0.14;
     const facing = this.camera.getWorldDirection(new THREE.Vector3());
     const yaw = Math.atan2(facing.x, -facing.z);
     const points = roster.map((f) => {
@@ -1145,8 +1143,8 @@ export class Modes {
     else if (this.mode === 'explore') txt = g.story ? g.story.exploreStatus() : 'EXPLORE';
     else if (this.isSiege) txt = `${fmt(this.t)}   ${this.siege.statusText()}`;
     else if (this.mode === 'boss') { const lost = g.player.ringOuts - this.playerKO0, b = this.boss; txt = `OVERCLOCK ${Math.max(0, Math.ceil(b.health / b.maxHealth * 100))}% · PHASE ${b.phase}   ${'●'.repeat(Math.max(0, 3 - lost))}${'○'.repeat(Math.min(3, lost))}   YOU ${Math.ceil(g.player.health)} HP   ${fmt(this.t)}`; }
-    if (txt === this.lastStatus) return;
-    this.lastStatus = txt;
+    if (txt === this.lastStatus || (g.now < this.statusAt && g.now > this.statusAt - 1) || !mayPaint()) return;
+    this.lastStatus = txt; this.statusAt = g.now + 0.2;
     const x = this.sc.getContext('2d');
     x.clearRect(0, 0, 1024, 112);
     x.fillStyle = 'rgba(18,10,34,0.75)'; x.beginPath(); x.roundRect(4, 4, 1016, 104, 30); x.fill();

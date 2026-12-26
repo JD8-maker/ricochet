@@ -1,12 +1,12 @@
 // WHERE YOUR STUFF LIVES. Gun on the right hip, sword on the left hip, shield on your back.
 // VR: put the hand there and squeeze GRIP to put it away or take it out. Desktop: I gun, O sword, P shield.
 // RIGHT GRIP + B (desktop Y) = the GRAPPLE is in your hand right now. Same again = back to what you had.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import { GEO, mesh } from './gfx.js?v=12252342';
-import { gunModel } from './weapons.js?v=12252342';
-import { BLADES } from './blades.js?v=12252342';
-import { dressSword } from './bladeart.js?v=12252342';
-import { play } from './sfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import { GEO, mesh } from './gfx.js?v=12260031';
+import { gunModel } from './weapons.js?v=12260031';
+import { BLADES } from './blades.js?v=12260031';
+import { dressSword } from './bladeart.js?v=12260031';
+import { play } from './sfx.js?v=12260031';
 
 const UP = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

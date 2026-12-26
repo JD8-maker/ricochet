@@ -1,12 +1,12 @@
 // COSMIC LANES' working bowling alley: three racks of ten giant pins you can bowl, shoot, sword or bodyslam. Knock the lot
 // down within a few seconds of the first one and it's a strike. All thirty pins are two draw calls.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { makeBody } from './world.js?v=12252342';
-import { toonMap, outlineMat } from './gfx.js?v=12252342';
-import { SHAPES, hooks } from './projectiles.js?v=12252342';
-import { impact } from './fx.js?v=12252342';
-import { play } from './sfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { makeBody } from './world.js?v=12260031';
+import { toonMap, outlineMat } from './gfx.js?v=12260031';
+import { SHAPES, hooks } from './projectiles.js?v=12260031';
+import { impact } from './fx.js?v=12260031';
+import { play } from './sfx.js?v=12260031';
 
 const PR = 0.36, PH = 2.6;   // pin height: taller than you
 export const pinSpots = [];   // [{x, z}] head pins, filled in by the map builder, emptied when the map goes

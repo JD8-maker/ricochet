@@ -6,20 +6,20 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { RampKit } from './skate.js?v=12252342';
-import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12252342';
-import { tagSpot, resetTags } from './paint.js?v=12252342';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12252342';
-import { applySky } from './sky.js?v=12252342';
-import { tvMaterial } from './screens.js?v=12252342';
-import { carpet } from './uistyle.js?v=12252342';
-import { rackPins, pinSpots } from './lanes.js?v=12252342';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12252342';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { RampKit } from './skate.js?v=12260031';
+import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12260031';
+import { tagSpot, resetTags } from './paint.js?v=12260031';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12260031';
+import { applySky } from './sky.js?v=12260031';
+import { tvMaterial } from './screens.js?v=12260031';
+import { carpet } from './uistyle.js?v=12260031';
+import { rackPins, pinSpots } from './lanes.js?v=12260031';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12260031';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12260031';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12252342';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12260031';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -67,7 +67,7 @@ export function loadMap(id, scene) {
   if (root) {
     // free per-map GPU geometry (baked merges, one-off shapes); the shared GEO primitives stay
     const shared = new Set([...Object.values(GEO), SKIRT]);
-    root.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
+    root.traverse((o) => { if (o.isSprite) { o.material.map?.dispose(); o.material.dispose(); return; } if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); });
     scene.remove(root);
   }
   P.clearMap(); resetWorldLists(); pinSpots.length = 0; resetVenues(); resetWet(); resetCouch(); resetMall(); resetTags(); resetBlocks(); raceCourse = null; spires = [];
@@ -90,7 +90,7 @@ export function loadMap(id, scene) {
   for (const m of blockMeshes) dyn.add(m);
   for (const h of homingTargets) if (h.kind === 'bounce' && h.ref) dyn.add(h.ref);
   bakeStatic(root, (o) => dyn.has(o));
-  scene.fog = map.fog ? new THREE.Fog(sky.horizon, map.fog[0], map.fog[1]) : null;
+  scene.fog = map.fog ? new THREE.Fog(sky.horizon, map.fog[0], map.fog[1]) : new THREE.Fog(sky.horizon, 1e6, 2e6);   // never null: fog on/off makes every shader compile again
   currentMap = map;
   for (const fn of mapHooks) fn(map);
   return map;

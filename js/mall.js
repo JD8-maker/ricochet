@@ -1,13 +1,13 @@
 // CLEARANCE SALE's moving parts: shop windows that smash, escalators that carry you, mannequins that only move when you
 // aren't looking, and a tannoy that hates you. The map builder fills the lists; loading another map empties them.
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { GEO, mesh, toonMap, textSprite } from './gfx.js?v=12252342';
-import { fighters, makeHittable } from './combat.js?v=12252342';
-import { active as shots } from './projectiles.js?v=12252342';
-import { ENV } from './world.js?v=12252342';
-import { impact } from './fx.js?v=12252342';
-import { play } from './sfx.js?v=12252342';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { GEO, mesh, toonMap, textSprite } from './gfx.js?v=12260031';
+import { fighters, makeHittable } from './combat.js?v=12260031';
+import { active as shots } from './projectiles.js?v=12260031';
+import { ENV } from './world.js?v=12260031';
+import { impact } from './fx.js?v=12260031';
+import { play } from './sfx.js?v=12260031';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), _m = new THREE.Matrix4(), _v = V(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 export const panes = [], stairs = [], stands = [], shops = [];
@@ -33,7 +33,7 @@ function dummyGeo() {
 const LINES = [['ATTENTION SHOPPERS', 'WE CLOSED IN 1997. PLEASE LEAVE'], ['ATTENTION SHOPPERS', 'THE MANNEQUINS ARE NOT FOR SALE'], ['ATTENTION SHOPPERS', 'WHOEVER IS IN THE FOUNTAIN: GET OUT'], ['ATTENTION SHOPPERS', 'YOUR MOM IS AT THE FRONT DESK']];
 
 export class Mall {
-  constructor(game) { this.game = game; this.list = []; this.steps = null; this.special = null; this.next = 0; this.n = 0; this.signs = []; this.cull(); }
+  constructor(game) { this.game = game; this.list = []; this.steps = null; this.special = null; this.next = 0; this.n = 0; this.signs = []; }
   clear() { for (const d of [...this.list]) this.drop(d); if (this.steps) { this.game.scene.remove(this.steps); this.steps.dispose(); this.steps = null; } if (this.special) { this.game.scene.remove(this.special.g); this.special = null; } this.live = false; }
   drop(d) { this.game.scene.remove(d.m); let i = this.list.indexOf(d); if (i >= 0) this.list.splice(i, 1); i = fighters.indexOf(d); if (i >= 0) fighters.splice(i, 1); }
   reset() { this.clear(); for (const p of panes) if (!p.col) this.mend(p); }
@@ -73,13 +73,10 @@ export class Mall {
     const s = shops[Math.floor(Math.random() * shops.length)]; g.modes.say('BLUE LIGHT SPECIAL', '#39a0ff', 2.8, 'FREE BOX AT ' + s.name); play('overdrive', null, 0.6); if (g.loot.on) g.loot.drop(s.p.clone().setY(s.p.y + 1.2), 2).safe = true;
     const o = new THREE.Group(); o.position.copy(s.p); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 13, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0x39a0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); b.position.y = 6.5; o.add(b); o.userData.keep = true; g.scene.add(o); this.special = { g: o, t: now + 16 };
   }
-  /** Only while drawing: skip small things that are miles off, or in a shop you can't see into. */
-  cull() {
-    const g = this.game, sc = g.scene, hid = []; const before = (r, sce, cam) => {
-      if (!this.live) return; _v.setFromMatrixPosition(cam.matrixWorld); const cx = _v.x, cy = _v.y, cz = _v.z, m = g.modes, down = cy < 7, test = (o, far) => { if (!o || !o.visible) return; const p = o.position, d = Math.hypot(p.x - cx, p.y - cy, p.z - cz), low = p.y < 6.6, room = low && Math.abs(p.x) > 27.5 && Math.abs(p.z) < 31; if (d > far || (d > 7 && low !== down && Math.abs(p.x) > 16) || (room && d > 13 && (Math.abs(cz - p.z) > 17 || cx * p.x > 27 * 27.5 && Math.abs(cz - p.z) > 11))) { o.visible = false; hid.push(o); } };
-      for (const l of [m.gunPickups, m.swordPickups, m.healingPickups]) if (l) for (const p of l) test(p.obj, 36); for (const p of g.shields.picks) test(p.g, 34); for (const b of g.skate.boards) test(b.g, 34); for (const v of g.extras.vend) test(v.g, 45); for (const s of this.signs) test(s, 42);
-    };
-    sc.onBeforeRender = before; sc.onAfterRender = () => { for (const o of hid) o.visible = true; hid.length = 0; };
+  /** Only while drawing: skip small things that are miles off, or in a shop you can't see into. (perf.js calls this) */
+  before(hide, eye) {
+    if (!this.live) return; const g = this.game, m = g.modes, cx = eye.x, cy = eye.y, cz = eye.z, down = cy < 7, test = (o, far) => { if (!o || !o.visible) return; const p = o.position, d = Math.hypot(p.x - cx, p.y - cy, p.z - cz), low = p.y < 6.6, room = low && Math.abs(p.x) > 27.5 && Math.abs(p.z) < 31; if (d > far || (d > 7 && low !== down && Math.abs(p.x) > 16) || (room && d > 13 && (Math.abs(cz - p.z) > 17 || cx * p.x > 27 * 27.5 && Math.abs(cz - p.z) > 11))) hide(o); };
+    for (const l of [m.swordPickups, m.healingPickups]) for (const p of l) test(p.obj, 36); for (const p of g.shields.picks) test(p.g, 34); for (const b of g.skate.boards) test(b.g, 34); for (const v of g.extras.vend) test(v.g, 45); for (const s of this.signs) test(s, 42);
   }
   tick(dt, now) { const g = this.game; if (g.inLobby || !panes.length) { if (this.live) this.clear(); return; } if (dt <= 0) return; if (!this.live) this.build(); this.tickGlass(dt, now); this.tickSteps(now); this.tickCreeps(g.worldDt ?? dt, now); this.tannoy(now); }
 }

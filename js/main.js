@@ -1,57 +1,58 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import { SwordRack } from './blades.js?v=12252342';
-import { Shadows } from './shadows.js?v=12252342';
-import { GFX } from './gfx.js?v=12252342';
-import * as THREE from '../vendor/three.module.min.js?v=12252342';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12252342';
-import { Events } from './events.js?v=12252342';
-import { Juice } from './juice.js?v=12252342';
-import { updateBlocks } from './blocks.js?v=12252342';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12252342';
-import { Rings } from './rings.js?v=12252342';
-import { Lobby } from './lobby.js?v=12252342';
-import { Player } from './player.js?v=12252342';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12252342';
-import { Hand } from './hands.js?v=12252342';
-import { Tricks } from './tricks.js?v=12252342';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12252342';
-import { Frontiers } from './frontiers.js?v=12252342';
-import { Commander } from './command.js?v=12252342';
-import { Pause } from './pause.js?v=12252342';
-import { CHARS } from './characters.js?v=12252342';
-import { updateSky } from './sky.js?v=12252342';
-import { ArmShot } from './armshot.js?v=12252342';
-import { drawLogo } from './logo.js?v=12252342';
-import { Music } from './music.js?v=12252342';
-import { Modes, GAME_MODES } from './modes.js?v=12252342';
-import { Weapons, WEAPONS } from './weapons.js?v=12252342';
-import { Gadgets } from './gadgets.js?v=12252342';
-import { Screens } from './screens.js?v=12252342';
-import { Lanes } from './lanes.js?v=12252342';
-import { Venues, Wet, Couch } from './venues.js?v=12252342';
-import { Loot } from './loot.js?v=12252342';
-import { Skate } from './skate.js?v=12252342';
-import { Chaos } from './chaos.js?v=12252342';
-import { Party } from './party.js?v=12252342';
-import { Extras } from './extras.js?v=12252342';
-import { Mall } from './mall.js?v=12252342';
-import { Holsters } from './holsters.js?v=12252342';
-import { Shields } from './shields.js?v=12252342';
-import { Arsenal } from './arsenal.js?v=12252342';
-import { Paint } from './paint.js?v=12252342';
-import { Ricochets } from './ricochet.js?v=12252342';
-import { Outfits, dressed, ownedBy } from './outfits.js?v=12252342';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12252342';
-import { SkyDuel } from './skyduel.js?v=12252342';
-import { Story } from './story.js?v=12252342';
-import * as P from './physics.js?v=12252342';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12252342';
-import { Body } from './body.js?v=12252342';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12252342';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12252342';
-import { initFx, updateFx, impact } from './fx.js?v=12252342';
-import { initAudio, play } from './sfx.js?v=12252342';
-import { GEO, mesh, setColor } from './gfx.js?v=12252342';
+import { SwordRack } from './blades.js?v=12260031';
+import { Shadows } from './shadows.js?v=12260031';
+import { GFX, mayPaint, nextFrame } from './gfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12260031';
+import { Events } from './events.js?v=12260031';
+import { Juice } from './juice.js?v=12260031';
+import { updateBlocks } from './blocks.js?v=12260031';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12260031';
+import { Rings } from './rings.js?v=12260031';
+import { Lobby } from './lobby.js?v=12260031';
+import { Player } from './player.js?v=12260031';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12260031';
+import { Hand } from './hands.js?v=12260031';
+import { Tricks } from './tricks.js?v=12260031';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12260031';
+import { Frontiers } from './frontiers.js?v=12260031';
+import { Commander } from './command.js?v=12260031';
+import { Pause } from './pause.js?v=12260031';
+import { CHARS } from './characters.js?v=12260031';
+import { updateSky } from './sky.js?v=12260031';
+import { ArmShot } from './armshot.js?v=12260031';
+import { drawLogo } from './logo.js?v=12260031';
+import { Music } from './music.js?v=12260031';
+import { Modes, GAME_MODES } from './modes.js?v=12260031';
+import { Weapons, WEAPONS } from './weapons.js?v=12260031';
+import { Gadgets } from './gadgets.js?v=12260031';
+import { Screens } from './screens.js?v=12260031';
+import { Lanes } from './lanes.js?v=12260031';
+import { Venues, Wet, Couch } from './venues.js?v=12260031';
+import { Loot } from './loot.js?v=12260031';
+import { Skate } from './skate.js?v=12260031';
+import { Chaos } from './chaos.js?v=12260031';
+import { Party } from './party.js?v=12260031';
+import { Extras } from './extras.js?v=12260031';
+import { Mall } from './mall.js?v=12260031';
+import { Perf } from './perf.js?v=12260031';
+import { Holsters } from './holsters.js?v=12260031';
+import { Shields } from './shields.js?v=12260031';
+import { Arsenal } from './arsenal.js?v=12260031';
+import { Paint } from './paint.js?v=12260031';
+import { Ricochets } from './ricochet.js?v=12260031';
+import { Outfits, dressed, ownedBy } from './outfits.js?v=12260031';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12260031';
+import { SkyDuel } from './skyduel.js?v=12260031';
+import { Story } from './story.js?v=12260031';
+import * as P from './physics.js?v=12260031';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12260031';
+import { Body } from './body.js?v=12260031';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12260031';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12260031';
+import { initFx, updateFx, impact } from './fx.js?v=12260031';
+import { initAudio, play } from './sfx.js?v=12260031';
+import { GEO, mesh, setColor } from './gfx.js?v=12260031';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -71,7 +72,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-renderer.xr.setFramebufferScaleFactor(1.0);
+renderer.debug.checkShaderErrors = location.hostname === 'localhost';   // asking "did that compile?" freezes the game until it has
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 650);
@@ -183,7 +184,7 @@ const lobby = new Lobby(game, scene); game.lobby = lobby;
 const screens = new Screens(game, camera); game.screens = screens;
 const modes = new Modes(game, scene, camera); game.modes = modes;
 const gadgets = new Gadgets(game, scene); game.gadgets = gadgets;
-const lanes = new Lanes(game, scene); game.lanes = lanes; const venues = new Venues(game); game.venues = venues; const wet = new Wet(game); game.wet = wet; const couch = new Couch(game); game.couch = couch; const loot = new Loot(game); game.loot = loot; const skate = new Skate(game); game.skate = skate; const paint = new Paint(game); game.paint = paint; const arsenal = new Arsenal(game, scene); game.arsenal = arsenal; const shields = new Shields(game); game.shields = shields; const holsters = new Holsters(game, scene); game.holsters = holsters; game.body = body; const chaos = new Chaos(game); game.chaos = chaos; const party = new Party(game); game.party = party; const extras = new Extras(game); game.extras = extras; const mall = new Mall(game); game.mall = mall; game.bodies = bodies; try { game.settings.wheel = localStorage.getItem('ricochet.wheel') !== '0'; } catch (e) {} player.isPlayer = true; player.onBed = () => venues.bounced(game.now);
+const lanes = new Lanes(game, scene); game.lanes = lanes; const venues = new Venues(game); game.venues = venues; const wet = new Wet(game); game.wet = wet; const couch = new Couch(game); game.couch = couch; const loot = new Loot(game); game.loot = loot; const skate = new Skate(game); game.skate = skate; const paint = new Paint(game); game.paint = paint; const arsenal = new Arsenal(game, scene); game.arsenal = arsenal; const shields = new Shields(game); game.shields = shields; const holsters = new Holsters(game, scene); game.holsters = holsters; game.body = body; const chaos = new Chaos(game); game.chaos = chaos; const party = new Party(game); game.party = party; const extras = new Extras(game); game.extras = extras; const mall = new Mall(game); game.mall = mall; const perf = new Perf(game); game.perf = perf; game.bodies = bodies; try { game.settings.wheel = localStorage.getItem('ricochet.wheel') !== '0'; } catch (e) {} player.isPlayer = true; player.onBed = () => venues.bounced(game.now);
 const ricochets = new Ricochets(game); game.ricochets = ricochets; const outfits = new Outfits(game); game.outfits = outfits;
 const events = new Events(game, modes); game.events = events;
 const story = new Story(game, scene, camera); game.story = story;
@@ -226,6 +227,7 @@ game.pauseGame = () => { if (!game.inLobby && !pause.open) pause.show(camera); }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !renderer.xr.isPresenting) game.pauseGame(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) game.pauseGame(); });
 enterLobby();
+if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {});   // get the shaders ready while you read the menu
 function lobbyRays(vr) {
   if (!vr) {
     const o = camera.getWorldPosition(new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3());
@@ -407,15 +409,15 @@ const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 40),
 floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.03; floorRing.renderOrder = 5; floorRing.visible = false;
 // GRAPHICS: auto = pretty, but drops to fast by itself if a headset can't hold 60 for a few seconds
 let shadows = null, gfxT = 0, gfxN = 0, gfxBad = 0;
-game.applyGfx = (v) => { game.settings.gfx = v; GFX.hi.value = v === 'fast' ? 0 : 1; gfxBad = gfxN = 0; try { localStorage.setItem('ricochet.gfx', v); } catch (e) {} };
+game.applyGfx = (v) => { game.settings.gfx = v; GFX.hi.value = v === 'fast' ? 0 : v === 'auto' && renderer.xr.isPresenting ? 0.6 : 1; gfxBad = gfxN = 0; try { localStorage.setItem('ricochet.gfx', v); } catch (e) {} };
 game.applyGfx((() => { try { const v = localStorage.getItem('ricochet.gfx'); return ['auto', 'pretty', 'fast'].includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } })());
 function tuneGfx(vr) {
   const t = performance.now();
   if (!vr || game.inLobby || game.settings.gfx !== 'auto' || !GFX.hi.value) { gfxN = 0; return; }
   if (!gfxN++) { gfxT = t; return; }
   if (t - gfxT < 1000) return;
-  gfxBad = (gfxN - 1) * 1000 / (t - gfxT) < 60 ? gfxBad + 1 : 0; gfxN = 0;
-  if (gfxBad >= 4) GFX.hi.value = 0;
+  gfxBad = (gfxN - 1) * 1000 / (t - gfxT) < 64 ? gfxBad + 1 : 0; gfxN = 0;
+  if (gfxBad >= 3) { GFX.hi.value = 0; try { localStorage.setItem('ricochet.slow', '1'); } catch (e) {} }   // next time the headset starts at a lower resolution too
 }
 game.applyComfort = (lvl) => {
   const c = COMFORT[lvl] || COMFORT[0], st = game.settings;
@@ -426,9 +428,9 @@ game.applyComfort = (lvl) => {
 };
 
 // ------------------------------------------------------------ wrist HUD
-const hudCanvas = document.createElement('canvas'); hudCanvas.width = 512; hudCanvas.height = 340;
-const hudCtx = hudCanvas.getContext('2d');
-const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace;
+const hudCanvas = document.createElement('canvas'); hudCanvas.width = 384; hudCanvas.height = 255;
+const hudCtx = hudCanvas.getContext('2d'); hudCtx.scale(0.75, 0.75);
+const hudTex = new THREE.CanvasTexture(hudCanvas); hudTex.colorSpace = THREE.SRGBColorSpace; hudTex.generateMipmaps = false; hudTex.minFilter = THREE.LinearFilter;
 const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.133), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true }));
 scene.add(hud);
 let hudNext = 0, fpsFrames = 0, fpsTime = 0, fps = 0, worst = 0;
@@ -536,6 +538,7 @@ function finishPaused() {
 const clock = new THREE.Clock();
 let elapsed = 0, wasOverdrive = false;
 function loop() {
+  nextFrame();
   const dt = Math.min(clock.getDelta(), 0.05);
   if (!pause.open) elapsed += dt;
   const now = elapsed;
@@ -654,7 +657,8 @@ function loop() {
     hud.position.copy(lp).add(new THREE.Vector3(0, 0.1, 0));
     if (!vr) hud.position.copy(camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(-0.17, -0.12, -0.3).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())));
     hud.lookAt(camera.getWorldPosition(new THREE.Vector3()));
-    if (now >= hudNext) { drawHud(now); hudNext = now + 0.125; worst = 0; }
+    // only repaint it while you're actually looking at your wrist
+    if ((now >= hudNext || now < hudNext - 1) && (!vr || camera.worldToLocal(hud.position.clone()).normalize().z < -0.75) && mayPaint()) { drawHud(now); hudNext = now + 0.3; worst = 0; }
     // debug vectors
     const c = player.center(new THREE.Vector3());
     game.debugLine(c, c.clone().addScaledVector(player.vel, 0.15), 0x00ff00);
@@ -667,7 +671,7 @@ function loop() {
   dbgGeo.attributes.position.needsUpdate = true; dbgGeo.attributes.color.needsUpdate = true;
   dbgN = 0;
 
-  if (!shadows) shadows = new Shadows(scene); shadows.tick(game, now); tuneGfx(vr);
+  if (!shadows) shadows = new Shadows(scene); shadows.tick(game, now); perf.tick(); tuneGfx(vr);
   updateSky(camera, dt, now);
   renderer.render(scene, camera);
 }
@@ -687,11 +691,15 @@ async function setupVR() {
       const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
       // stand where the rig is (reset desktop head offset)
       camera.position.set(0, 0, 0); camera.quaternion.identity();
-      await renderer.xr.setSession(session);
+      const slow = (() => { try { return localStorage.getItem('ricochet.slow') === '1'; } catch (e) { return false; } })(), look = game.settings.gfx;
+      renderer.xr.setFramebufferScaleFactor(look === 'pretty' ? 1 : look === 'fast' || slow ? 0.75 : 0.88); renderer.xr.setFoveation(1);
+      await renderer.xr.setSession(session); game.applyGfx(look);
+      // ask for a steady 72 rather than chasing 90 and dropping to 45
+      try { if (session.updateTargetFrameRate && session.supportedFrameRates?.includes(72)) await session.updateTargetFrameRate(72); } catch (e) {}
       document.getElementById('overlay').style.display = 'none';
       // Quest system menu / Oculus button covering the game = pause
       session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') game.pauseGame(); });
-      session.addEventListener('end', () => { document.getElementById('overlay').style.display = ''; });
+      session.addEventListener('end', () => { game.applyGfx(game.settings.gfx); document.getElementById('overlay').style.display = ''; });
     } catch (e) { status.textContent = 'Could not start VR: ' + e.message; }
   };
 }
