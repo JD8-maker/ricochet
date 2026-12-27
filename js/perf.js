@@ -1,8 +1,9 @@
 // Keeps the headset breathing: parked things cost nothing, far-off small things aren't drawn, all the gun orbs are three draw calls.
-import * as THREE from '../vendor/three.module.min.js?v=12270545';
-import { GEO, outlineMat, toonMap } from './gfx.js?v=12270545';
-import { WEAPONS } from './weapons.js?v=12270545';
-import { boardModel } from './skate.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270555';
+import { GEO, outlineMat, toonMap } from './gfx.js?v=12270555';
+import { WEAPONS } from './weapons.js?v=12270555';
+import { CHARS, buildFigure } from './characters.js?v=12270555';
+import { boardModel } from './skate.js?v=12270555';
 
 // a hidden thing (30 parked CPUs, holstered guns...) doesn't need its matrices worked out every frame. It catches up the moment it's shown.
 const update = THREE.Object3D.prototype.updateMatrixWorld;
@@ -29,7 +30,8 @@ export class Perf {
     game.scene.onAfterRender = () => { for (const o of hid) o.visible = true; hid.length = 0; };
   }
   tick() {
-    let k = 0; const g = this.game; g.camera.getWorldPosition(_v);
+    const g = this.game; if (this.again > 0 && --this.again === 0) this.warm(g.renderer);   // once more, for whatever the first frames of the match built
+    let k = 0; g.camera.getWorldPosition(_v);
     if (!g.inLobby) for (const p of g.modes.gunPickups) {
       if (k >= N || !p.obj.visible || p.obj.position.distanceToSquared(_v) > 110 * 110) continue;
       this.orb.setMatrixAt(k, _m.compose(p.obj.position, _q.identity(), _s.setScalar(0.4))); this.orb.setColorAt(k, _c.set(WEAPONS[p.id].color));
@@ -42,7 +44,7 @@ export class Perf {
   warm(renderer) {
     const g = this.game, sc = g.scene, was = [], b = sc.onBeforeRender, a = sc.onAfterRender, xr = renderer.xr.enabled, old = renderer.getRenderTarget();
     if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(8, 8); this.rt.texture.colorSpace = THREE.SRGBColorSpace; this.rt.isXRRenderTarget = true; }   // same colour settings as the real screen, so the shaders match
-    if (!this.spares) { this.spares = new THREE.Group(); this.spares.visible = false; for (let i = 0; i < 6; i++) this.spares.add(boardModel(i)); sc.add(this.spares); }   // things that turn up halfway through a match
+    if (!this.spares) { this.spares = new THREE.Group(); this.spares.visible = false; for (let i = 0; i < 6; i++) this.spares.add(boardModel(i)); for (const c of CHARS) if (c.id === 'marcus') this.spares.add(buildFigure(c)); sc.add(this.spares); }   // things that turn up halfway through a match
     sc.traverse((o) => { if (o.isLight) return; was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
     sc.onBeforeRender = sc.onAfterRender = () => {}; renderer.xr.enabled = false;
     try { renderer.setRenderTarget(this.rt); renderer.render(sc, g.camera); } finally {

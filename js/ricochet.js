@@ -4,12 +4,12 @@
 //   2 bounces  TRICK SHOT      time slows and it goes straight through to them
 //   3, 4, 5+   DOUBLE BANK, GEOMETRY CRIME, HOW???
 // "In the clear" is literal: if a wall is between the bullet and the target, it bounces on and looks again next time.
-import * as THREE from '../vendor/three.module.min.js?v=12270545';
-import * as P from './physics.js?v=12270545';
-import { fighters } from './combat.js?v=12270545';
-import { hooks } from './projectiles.js?v=12270545';
-import { impact } from './fx.js?v=12270545';
-import { play } from './sfx.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270555';
+import * as P from './physics.js?v=12270555';
+import { fighters } from './combat.js?v=12270555';
+import { hooks } from './projectiles.js?v=12270555';
+import { impact } from './fx.js?v=12270555';
+import { play } from './sfx.js?v=12270555';
 
 const _a = new THREE.Vector3(), _d = new THREE.Vector3(), RANGE = 45, MIN_LEG = 2.2;
 export const NAMES = ['', 'BANK SHOT!', 'TRICK SHOT!!', 'TRIPLE BANK!!', 'GEOMETRY CRIME!!!', 'HOW???'];
@@ -39,7 +39,7 @@ export class Ricochets {
     if (p.pos.distanceTo(p.bankAt) < MIN_LEG) return;   // rattling in a corner is not a trick
     p.bankAt.copy(p.pos); p.banks = (p.banks || 0) + 1;
     play('ring', p.pos, Math.min(1, 0.35 + p.banks * 0.15)); this.game.juice.ring(p.pos, n, 0xffc524, 1 + p.banks * 0.5, 0.25);
-    if (p.cfg.fuse || p.cfg.boomerang || p.ridden) return;
+    if (p.cfg.fuse || p.cfg.boomerang || p.ridden || (p.cfg.one && p.banks < 2)) return;   // ONE BULLET: you have to earn the homing
     const f = clearTarget(p.pos, p.team); if (!f) return;
     p.lock = f; p.guide = null;   // steered every step in Projectile.tick: straight at them, no missing
     const now = this.game.now; if (p.banks >= 2 && now > this.slowT) { this.slowT = now + 3; this.game.bulletTime(0.7); impact(p.pos.clone(), 0x39e6ff, 'TRICK SHOT...', 1.1); play('slowin', null, 0.6); }

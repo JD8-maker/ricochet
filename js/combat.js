@@ -1,6 +1,6 @@
-import * as THREE from '../vendor/three.module.min.js?v=12270545';
-import { impact } from './fx.js?v=12270545';
-import { play } from './sfx.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270555';
+import { impact } from './fx.js?v=12270555';
+import { play } from './sfx.js?v=12270555';
 
 export const fighters = [];
 export const RULES = { dmg: 1, kb: 1 };   // the mutator wheel turns these

@@ -4,6 +4,7 @@
 tests; that needs a person wearing one.
 
 ## Done
+- VENDING LAUNCHER, PLUNGER, BALL RETURN, LEAF BLOWER, and the ONE BULLET mode (js/junk.js)
 - Zombie waves (GRAVEYARD SHIFT), COSMIC LANES, 8 guns, alley TV, 90s bowling look
 - HIGH ROLLER HEAVEN (casino), AIRHEAD ARENA (trampoline park)
 - LUCKY, TRIXIE, TENPIN, MOREL
@@ -22,8 +23,6 @@ tests; that needs a person wearing one.
 - Outfits earned in the middle of a match by playing well
 
 ## Next: poll four (Dec 27)
-- [ ] Vending machine launcher, plunger harpoon, ball return, leaf blower
-- [ ] Mode: ONE BULLET
 - [ ] Map: mini golf from hell
 - [ ] Map: drive-in movie, things climb out of the screen
 Not picked: The Ball Return boss, The Birthday Kid boss, hot potato, boss is you, ghost revenge.

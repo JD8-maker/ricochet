@@ -1,11 +1,11 @@
 // EXTRAS: the web gun, vending machines, GUN LADDER and THE FLOOR IS LAVA.
-import * as THREE from '../vendor/three.module.min.js?v=12270545';
-import * as P from './physics.js?v=12270545';
-import { GEO, mesh, textSprite } from './gfx.js?v=12270545';
-import { fighters, stun } from './combat.js?v=12270545';
-import { impact } from './fx.js?v=12270545';
-import { play } from './sfx.js?v=12270545';
-import { ballistic, pads, trampolines } from './world.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270555';
+import * as P from './physics.js?v=12270555';
+import { GEO, mesh, textSprite } from './gfx.js?v=12270555';
+import { fighters, stun } from './combat.js?v=12270555';
+import { impact } from './fx.js?v=12270555';
+import { play } from './sfx.js?v=12270555';
+import { ballistic, pads, trampolines } from './world.js?v=12270555';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), HOT = [0xee1068, 0xffc524, 0x39e6ff, 0x5bff7a];
 export const LADDER = ['rifle', 'shotgun', 'magnum', 'bouncer', 'sawblade', 'bowler', 'boomerang', 'bazooka', 'sniper', 'FISTS'];
@@ -13,6 +13,13 @@ const SODAS = [['speed', 'TURBO COLA', 0x39e6ff, 'YOU ARE SO FAST'], ['burp', 'B
 const NO = new Set(['race', 'rings', 'tutorial', 'targets', 'combo', 'lava']);
 const hostile = (f, pl) => f && f !== pl && f.team !== pl.team && f.feet && !f.dead && f.active !== false && !f.arenaOut && f.health > 0;
 
+/** A vending machine, feet at 0. */
+export function machine(i) {
+  const o = new THREE.Group(), box = (c, x, yy, z, px, py, pz, em = 0) => { const m = mesh(GEO.box, c, { parent: o, emissive: em, outline: em === 0 }); m.scale.set(x, yy, z); m.position.set(px, py, pz); return m; };
+      box(HOT[i % 4], 1.15, 2.1, 0.85, 0, 1.05, 0); box(0x12063e, 0.72, 1.3, 0.06, -0.14, 1.25, 0.43); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const m = mesh(GEO.cyl, SODAS[(r + c) % 5][2], { parent: o, emissive: 0.5, outline: false }); m.scale.set(0.15, 0.27, 0.15); m.position.set(-0.36 + c * 0.22, 0.85 + r * 0.4, 0.47); } box(0xfff3d6, 0.18, 0.5, 0.06, 0.4, 1.35, 0.43, 0.5); box(0x05031a, 0.7, 0.2, 0.06, -0.1, 0.35, 0.43);
+      const l = textSprite('PUNCH ME', '#ffc524', 0.34); l.position.set(0, 2.45, 0); o.add(l);
+  o.userData.label = l; return { o, l };
+}
 export class Extras {
   constructor(game) { this.game = game; this.vend = []; this.wraps = []; this.steps = []; this.lava = null; this.soda = null; this.need = false; this.webT = 0; this.rung = -1; }
   reset() {
@@ -50,13 +57,13 @@ export class Extras {
     const room = (p, r) => { const d = V(Math.sin(r), 0, Math.cos(r)); return Math.min(...[0, -0.7].map((y) => P.raycast(V(p.x, p.y + y, p.z), d, 8, solid, 0.15)?.dist ?? 8)); }, face = (p) => [0, 1, 2, 3].map((k) => k * Math.PI / 2).sort((a, b) => room(p, b) - room(p, a))[0];   // front towards open space
     const pts = g.modes.spots(30, 9, g.modes.mapRange(), 1.15).filter((p) => p.distanceTo(g.player.spawn) > 4 && ![...pads, ...trampolines].some((q) => q.pos && q.pos.distanceTo(p) < 5.5) && !P.overlapSphere(p.clone().setY(p.y + 0.1), 0.85, solid) && P.raycast(p, V(0, -1, 0), 1.6, solid, 0.1) && [0, 1, 2, 3].some((k) => room(p, k * Math.PI / 2) > 3)).slice(0, 4);
     pts.forEach((p, i) => {
-      const y = p.y - P.raycast(p, V(0, -1, 0), 1.6, solid, 0.1).dist, o = new THREE.Group(), box = (c, x, yy, z, px, py, pz, em = 0) => { const m = mesh(GEO.box, c, { parent: o, emissive: em, outline: em === 0 }); m.scale.set(x, yy, z); m.position.set(px, py, pz); return m; };
-      box(HOT[i % 4], 1.15, 2.1, 0.85, 0, 1.05, 0); box(0x12063e, 0.72, 1.3, 0.06, -0.14, 1.25, 0.43); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const m = mesh(GEO.cyl, SODAS[(r + c) % 5][2], { parent: o, emissive: 0.5, outline: false }); m.scale.set(0.15, 0.27, 0.15); m.position.set(-0.36 + c * 0.22, 0.85 + r * 0.4, 0.47); } box(0xfff3d6, 0.18, 0.5, 0.06, 0.4, 1.35, 0.43, 0.5); box(0x05031a, 0.7, 0.2, 0.06, -0.1, 0.35, 0.43);
-      const l = textSprite('PUNCH ME', '#ffc524', 0.34); l.position.set(0, 2.45, 0); o.add(l); o.position.set(p.x, y, p.z); o.rotation.y = face(p); g.scene.add(o); o.userData.keep = true;
+      const y = p.y - P.raycast(p, V(0, -1, 0), 1.6, solid, 0.1).dist, { o, l } = machine(i); o.position.set(p.x, y, p.z); o.rotation.y = face(p); g.scene.add(o); o.userData.keep = true;
       this.vend.push({ g: o, col: P.addBox(V(p.x - 0.55, y, p.z - 0.5), V(p.x + 0.55, y + 2.1, p.z + 0.5), {}), l, p: V(p.x, y + 1.1, p.z), back: 0, wob: 0 });
     });
   }
+  scrap(v) { this.game.scene.remove(v.g); P.removeCollider(v.col); const i = this.vend.indexOf(v); if (i >= 0) this.vend.splice(i, 1); impact(v.p.clone(), 0xffc524, 'OUT OF ORDER', 0.8); play('pop', v.p, 0.8); }
   tickVend(dt, now) {
+    for (let i = this.vend.length - 1; i >= 0; i--) if (this.vend[i].until && now > this.vend[i].until) this.scrap(this.vend[i]);
     const g = this.game, pl = g.player;
     const fast = {}; for (const k of ['left', 'right']) { const q = g.frame[k].pos, o = (this.hp = this.hp || {})[k]; const v = o ? o.distanceTo(q) / dt : 0, l = this[k + 'V'] || 0; this[k + 'V'] = v > 25 ? 0 : v; fast[k] = Math.max(l, this[k + 'V']); this.hp[k] = (o || V()).copy(q); }   // the hand's own speed, so running into it isn't a punch
     for (const v of this.vend) {

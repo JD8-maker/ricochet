@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12270545';
-import * as P from './physics.js?v=12270545';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12270545';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12270545';
-import { makeHittable, ringOut } from './combat.js?v=12270545';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12270545';
-import { GUN_VORTEX } from './weapons.js?v=12270545';
-import { impact } from './fx.js?v=12270545';
-import { play } from './sfx.js?v=12270545';
-import { CAST } from './story-data.js?v=12270545';
-import { nearestRail, railPoint, pads } from './world.js?v=12270545';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270555';
+import * as P from './physics.js?v=12270555';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12270555';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12270555';
+import { makeHittable, ringOut } from './combat.js?v=12270555';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12270555';
+import { GUN_VORTEX } from './weapons.js?v=12270555';
+import { impact } from './fx.js?v=12270555';
+import { play } from './sfx.js?v=12270555';
+import { CAST } from './story-data.js?v=12270555';
+import { nearestRail, railPoint, pads } from './world.js?v=12270555';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12270555';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -25,7 +25,7 @@ export const CPU_GUN_PROJECTILES = Object.freeze({
   blaster: BOLT, shotgun: PELLET, sniper: SNIPE, rocket: ROCKET,
   grapple: BOLT, bouncer: BOUNCE, spindrive: SPINDRIVE, boomerang: BOOMER, vortex: GUN_VORTEX, bomb: BOMB,
   clasher: CLASHER_BOLT, stinger: STING, swarm: SWARM, railmaker: SNIPE, portal: BOLT, flamer: FLAME, slugger: SLUG, magnum: MAG, sawblade: SAW, waveboard: SPINDRIVE, yanker: BOLT, bricklayer: BOLT,
-  molotov: MOLOTOV, bowler: BOWL, stormer: 'zap', freezer: FROST, disco: DISCO, shrinker: TINY, beehive: HIVE, airhorn: 'honk', spray: BOLT, grower: BOLT, web: BOLT, rifle: RIFLE, bazooka: SHELL, rodeo: ROCKET, yoyo: BOOMER,
+  molotov: MOLOTOV, bowler: BOWL, stormer: 'zap', freezer: FROST, disco: DISCO, shrinker: TINY, beehive: HIVE, airhorn: 'honk', spray: BOLT, grower: BOLT, web: BOLT, rifle: RIFLE, bazooka: SHELL, rodeo: ROCKET, yoyo: BOOMER, vendor: BOWL, plunger: BOLT, ballreturn: BOWL, blower: 'honk',
 });
 export function chooseCpuProjectilePlan(p, level, roll = Math.random()) {
   const cfg = p.cfg;
@@ -52,7 +52,7 @@ export function specialGuard(special, h, fwd, dashing) {
   return 1;
 }
 
-const _uc = new THREE.Vector3(), _ub = new THREE.Vector3(), HEALTH_MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'zombies', 'ladder', 'lava']);
+const _uc = new THREE.Vector3(), _ub = new THREE.Vector3(), HEALTH_MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'zombies', 'ladder', 'lava', 'onebullet']);
 export class Dummy {
   constructor(scene, spawnPos, target) {
     this.spawn = spawnPos.clone(); this.target = target;
