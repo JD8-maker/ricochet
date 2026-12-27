@@ -1,5 +1,5 @@
 // Cel-shaded look: 3-band toon gradient + inverted-hull outlines + cached comic text sprites.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
 
 // three bands with SOFT edges
 const ramp = new Uint8Array(96 * 4), sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -152,43 +152,74 @@ export function span(limb, a, b, radius) {
 const paint = { frame: 0, used: -1 };
 export const nextFrame = () => { paint.frame++; };
 export const mayPaint = () => paint.used !== paint.frame && ((paint.used = paint.frame), true);
-const textCache = new Map(), TEXT_MAX = 160;
-export function textTexture(text, color = '#fff', fontPx = 96, stroke = true) {
-  const key = text + color + fontPx;
-  let t = textCache.get(key);
-  if (t) { textCache.delete(key); textCache.set(key, t); return t; }   // newest last
-  if (textCache.size >= TEXT_MAX) { const [k, old] = textCache.entries().next().value; textCache.delete(k); old.dispose(); }   // forget the oldest words (three re-sends one that's still up)
-  const c = document.createElement('canvas');
-  const ctx = c.getContext('2d');
-  ctx.font = `italic 900 ${fontPx}px Impact, "Arial Black", sans-serif`;
-  const w = Math.ceil(ctx.measureText(text).width) + fontPx * 0.6;
-  c.width = w; c.height = Math.ceil(fontPx * 1.4);
-  ctx.font = `italic 900 ${fontPx}px Impact, "Arial Black", sans-serif`;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (stroke) { const d = fontPx * 0.07; ctx.lineJoin = 'round'; ctx.lineWidth = fontPx * 0.18; ctx.strokeStyle = '#050814'; ctx.fillStyle = '#050814';
-    ctx.strokeText(text, w / 2 + d, c.height / 2 + d); ctx.fillText(text, w / 2 + d, c.height / 2 + d); ctx.strokeText(text, w / 2, c.height / 2); }
-  { const cy = c.height / 2, n = Math.max(2, Math.round(fontPx * 0.06)); for (let i = n; i > 0; i--) { ctx.fillStyle = '#c40d5c'; ctx.fillText(text, w / 2 + i * 0.8, cy + i * 0.8); }
-    ctx.fillStyle = color; ctx.fillText(text, w / 2, cy);
-    const g = ctx.createLinearGradient(0, cy - fontPx * 0.42, 0, cy + fontPx * 0.42); for (const [k, v] of [[0, 'rgba(255,255,255,0.95)'], [0.3, 'rgba(255,255,255,0.1)'], [0.5, 'rgba(255,255,255,0)'], [0.53, 'rgba(20,4,60,0.5)'], [0.57, 'rgba(255,255,255,0.8)'], [0.8, 'rgba(255,255,255,0)']]) g.addColorStop(k, v);
-    ctx.fillStyle = g; ctx.fillText(text, w / 2, cy); }
-  t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.userData.aspect = w / c.height;
-  if (fontPx <= 64) { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
-  textCache.set(key, t);
-  return t;
+// Every letter lives on ONE sheet, sent to the graphics chip once. Words are just little quads pointing at it, so "POW!", damage numbers
+// and the whole HUD cost nothing to change. Sheet colours are a recipe: red = the word's own colour, green = white shine, blue = pink edge, black = navy.
+const AW = 2048, AH = 1024, FP = 72, CH = Math.ceil(FP * 1.4), PAD = 14, FONT = `italic 900 ${FP}px Impact, "Arial Black", sans-serif`;
+const glyphs = new Map(); let atlas = null, actx = null, ax = 0, ay = 0;
+function glyph(ch) {
+  let q = glyphs.get(ch); if (q) return q;
+  if (!atlas) {
+    const c = document.createElement('canvas'); c.width = AW; c.height = AH; actx = c.getContext('2d'); actx.textBaseline = 'middle'; actx.lineJoin = 'round';
+    atlas = new THREE.CanvasTexture(c); atlas.dispose = () => {};   // shared by every word in the game: nobody gets to bin it
+    for (let i = 32; i < 127; i++) glyph(String.fromCharCode(i)); for (const k of '·●○—×°★♥→←…’') glyph(k);
+  }
+  const x = actx; x.font = FONT; const adv = x.measureText(ch).width, w = Math.ceil(adv + PAD * 2), cells = [];
+  for (let layer = 0; layer < 2; layer++) {
+    if (ax + w > AW) { ax = 0; ay += CH + 1; }
+    if (ay + CH > AH) { q = glyphs.get('?') || { adv, w, cells: [[0, 0], [0, 0]] }; glyphs.set(ch, q); return q; }
+    x.save(); x.beginPath(); x.rect(ax, ay, w, CH); x.clip(); const px = ax + PAD, cy = ay + CH / 2, d = FP * 0.07;
+    if (!layer) { x.lineWidth = FP * 0.18; x.strokeStyle = x.fillStyle = '#000'; x.strokeText(ch, px + d, cy + d); x.fillText(ch, px + d, cy + d); x.strokeText(ch, px, cy); }
+    else {
+      x.fillStyle = '#00f'; for (let i = Math.round(FP * 0.06); i > 0; i--) x.fillText(ch, px + i * 0.8, cy + i * 0.8);
+      x.fillStyle = '#f00'; x.fillText(ch, px, cy);
+      const g = x.createLinearGradient(0, cy - FP * 0.42, 0, cy + FP * 0.42); for (const [k, v] of [[0, 'rgba(0,255,0,0.95)'], [0.3, 'rgba(0,255,0,0.1)'], [0.5, 'rgba(0,255,0,0)'], [0.53, 'rgba(0,0,0,0.5)'], [0.57, 'rgba(0,255,0,0.8)'], [0.8, 'rgba(0,255,0,0)']]) g.addColorStop(k, v);
+      x.fillStyle = g; x.fillText(ch, px, cy);
+    }
+    x.restore(); cells.push([ax, ay]); ax += w + 1;
+  }
+  atlas.needsUpdate = true; q = { adv, w, cells }; glyphs.set(ch, q); return q;
 }
-
+/** Fills pos/uv (x,y pairs, 8 numbers a quad) for a word. Outlines first so they never cover a neighbour. Returns [quads, aspect]. */
+function layout(text, pos, uv) {
+  const q = [...text].map(glyph), w = q.reduce((n, g) => n + g.adv, 0) + FP * 0.6; let k = 0;
+  for (let layer = 0; layer < 2; layer++) { let x = FP * 0.3 - PAD;
+    for (const g of q) {
+      if (k * 8 + 8 > pos.length) break;
+      const x0 = x / w - 0.5, x1 = (x + g.w) / w - 0.5, [cx, cy] = g.cells[layer], u0 = cx / AW, u1 = (cx + g.w) / AW, v0 = 1 - (cy + CH) / AH, v1 = 1 - cy / AH;
+      pos.set([x0, -0.5, x1, -0.5, x1, 0.5, x0, 0.5], k * 8); uv.set([u0, v0, u1, v0, u1, v1, u0, v1], k * 8); k++; x += g.adv;
+    } }
+  return [k, w / CH];
+}
+const quadIndex = (n) => { const a = new Uint16Array(n * 6); for (let i = 0; i < n; i++) a.set([0, 1, 2, 0, 2, 3].map((v) => v + i * 4), i * 6); return new THREE.BufferAttribute(a, 1); };
+function wordGeo(n) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 8), 2)); g.setIndex(quadIndex(n)); return g; }
+const words = new Map(), WORDS_MAX = 220;
+function word(text) {
+  let g = words.get(text); if (g) { words.delete(text); words.set(text, g); return g; }   // newest last
+  if (words.size >= WORDS_MAX) { const [k, old] = words.entries().next().value; words.delete(k); old.dispose(); }
+  g = wordGeo(Math.max(1, [...text].length * 2)); g.userData.aspect = layout(text, g.attributes.position.array, g.attributes.uv.array)[1]; words.set(text, g); return g;
+}
+function wordMat(color, o) {
+  glyph('A'); const m = new THREE.SpriteMaterial({ map: atlas, depthTest: true, transparent: true, depthWrite: false, color, ...o });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 rcT = texture2D(map, vMapUv); diffuseColor = vec4(diffuse * rcT.r + vec3(1.0) * rcT.g + vec3(0.552, 0.004, 0.107) * rcT.b + vec3(0.0015, 0.0024, 0.007), opacity * rcT.a);'); };
+  m.customProgramCacheKey = () => 'rcword'; return m;
+}
 export function textSprite(text, color, height = 0.3) {
-  const tex = textTexture(text, color, height < 0.5 ? 64 : 96);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true, transparent: true }));
-  s.scale.set(height * tex.userData.aspect, height, 1);
-  return s;
+  const s = new THREE.Sprite(wordMat(color)); s.geometry = word(text); s.scale.set(height * s.geometry.userData.aspect, height, 1); return s;
 }
 export function setSpriteText(s, text, color, height) {
-  const tex = textTexture(text, color, 64);
-  if (!s.material.map) s.material.needsUpdate = true; s.material.map = tex;
-  s.scale.set(height * tex.userData.aspect, height, 1);
+  s.geometry = word(text); s.material.color.set(color); s.scale.set(height * s.geometry.userData.aspect, height, 1);
+}
+/** Text that changes all the time (HUD): keeps its own quads and rewrites them in place. align: 0 left, 0.5 middle, 1 right. */
+export class LiveText {
+  constructor(parent, max, height, { order = 1002, align = 0.5, maxW = Infinity } = {}) {
+    const s = this.s = new THREE.Sprite(wordMat('#ffffff', { depthTest: false, fog: false, toneMapped: false })); this.h = height; this.maxW = maxW; this.text = null;
+    s.geometry = wordGeo(max * 2); s.geometry.attributes.position.usage = s.geometry.attributes.uv.usage = THREE.DynamicDrawUsage; s.center.set(align, 0.5); s.renderOrder = order; s.frustumCulled = false; parent.add(s);
+  }
+  set(text, color) {
+    if (color) this.s.material.color.set(color); if (text === this.text) return; this.text = text; this.s.visible = !!text; if (!text) return;
+    const g = this.s.geometry, p = g.attributes.position, u = g.attributes.uv, [n, asp] = layout(text, p.array, u.array), k = Math.min(1, this.maxW / (this.h * asp));
+    g.setDrawRange(0, n * 6); p.needsUpdate = u.needsUpdate = true; this.s.scale.set(this.h * asp * k, this.h * k, 1);
+  }
 }
 
 export const hex = (c) => '#' + new THREE.Color(c).getHexString();

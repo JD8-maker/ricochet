@@ -1,9 +1,9 @@
 // PARTY TRICKS: shield surfing, going huge, paint that does things, taunts, and the bowling scoresheet at the end.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { fighters, hitHooks } from './combat.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { fighters, hitHooks } from './combat.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), BIG = 1.6, HOT = [0xee1068, 0xffc524, 0x39e6ff, 0x5bff7a];
 const TAUNTS = ['FINGER GUNS!', 'MOONWALK!', 'GUTTER DANCE!', 'KISS THE PINS!'];
@@ -15,7 +15,7 @@ export class Party {
     this.game = game; this.spots = []; this.hugeT = 0; this.surf = null; this.taunt = 0; this.clear();
     hitHooks.push((f, h) => this.onHit(f, h));
     const c = document.createElement('canvas'); c.width = 640; c.height = 440; this.x = c.getContext('2d'); this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.card = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.03), new THREE.MeshBasicMaterial({ map: this.tex, fog: false, toneMapped: false, side: THREE.DoubleSide, depthTest: false, transparent: true })); this.card.renderOrder = 990; this.card.visible = false; this.card.userData.keep = true; game.scene.add(this.card);
+    this.card = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.03), new THREE.MeshBasicMaterial({ map: this.tex, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true, depthTest: false, transparent: true })); this.card.renderOrder = 990; this.card.visible = false; this.card.userData.keep = true; game.scene.add(this.card);
   }
   clear() { this.st = { kos: 0, frames: [], combo: 0, grind: 0, air: 0, speed: 0, taunts: 0, deaths: 0, dumb: null }; this.grindT = this.airT = 0; this.wasDown = false; this.shown = false; }
   reset() { this.clear(); this.spots.length = 0; this.shrink(true); this.surf = null; this.nextTaunt = 0; if (this.gloat?.f.fig) { this.gloat.f.fig.rotation.set(0, 0, 0); this.gloat.f.fig.position.set(0, 0, 0); } this.gloat = null; if (this.card) this.card.visible = false; for (const f of fighters) f.madT = 0; }

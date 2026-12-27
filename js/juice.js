@@ -5,14 +5,14 @@
 //     when one is about to hit an enemy the world drops into slow motion; the hit is a full OOMPH
 //   - ricochets spark; hard ricochets / blasts SHOVE moving platforms, floaters, loose asteroids
 //   - explosions: flash + double shockwave + debris; hard landings: dust ring; going fast: speed lines
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import { GEO } from './gfx.js?v=12260031';
-import { hooks, active as projectiles } from './projectiles.js?v=12260031';
-import { fighters, hitHooks } from './combat.js?v=12260031';
-import { movers, moverOf, pushMover } from './world.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import { GEO } from './gfx.js?v=12270545';
+import { hooks, active as projectiles } from './projectiles.js?v=12270545';
+import { fighters, hitHooks } from './combat.js?v=12270545';
+import { movers, moverOf, pushMover } from './world.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
 
 const N = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0);
@@ -22,7 +22,7 @@ export class Juice {
     this.game = game; this.scene = scene;
     // particles: one instanced mesh, unlit, coloured per instance
     this.im = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       vertexShader: `varying vec2 vP; varying vec3 vC;
         void main() { vP = position.xy; vC = instanceColor; vec4 c = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0);
           vec3 y = (modelViewMatrix * vec4(instanceMatrix[1].xyz, 0.0)).xyz; float w = length(instanceMatrix[0].xyz), l = length(y);

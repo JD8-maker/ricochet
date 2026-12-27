@@ -1,58 +1,58 @@
 // RICOCHET web prototype: boot + per-frame order (input -> poses -> turn -> homing -> motor -> hands -> world -> render).
-import { SwordRack } from './blades.js?v=12260031';
-import { Shadows } from './shadows.js?v=12260031';
-import { GFX, mayPaint, nextFrame } from './gfx.js?v=12260031';
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12260031';
-import { Events } from './events.js?v=12260031';
-import { Juice } from './juice.js?v=12260031';
-import { updateBlocks } from './blocks.js?v=12260031';
-import { loadMap, MAPS, mapHooks } from './maps.js?v=12260031';
-import { Rings } from './rings.js?v=12260031';
-import { Lobby } from './lobby.js?v=12260031';
-import { Player } from './player.js?v=12260031';
-import { InputFrame, XRInput, DesktopInput } from './input.js?v=12260031';
-import { Hand } from './hands.js?v=12260031';
-import { Tricks } from './tricks.js?v=12260031';
-import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12260031';
-import { Frontiers } from './frontiers.js?v=12260031';
-import { Commander } from './command.js?v=12260031';
-import { Pause } from './pause.js?v=12260031';
-import { CHARS } from './characters.js?v=12260031';
-import { updateSky } from './sky.js?v=12260031';
-import { ArmShot } from './armshot.js?v=12260031';
-import { drawLogo } from './logo.js?v=12260031';
-import { Music } from './music.js?v=12260031';
-import { Modes, GAME_MODES } from './modes.js?v=12260031';
-import { Weapons, WEAPONS } from './weapons.js?v=12260031';
-import { Gadgets } from './gadgets.js?v=12260031';
-import { Screens } from './screens.js?v=12260031';
-import { Lanes } from './lanes.js?v=12260031';
-import { Venues, Wet, Couch } from './venues.js?v=12260031';
-import { Loot } from './loot.js?v=12260031';
-import { Skate } from './skate.js?v=12260031';
-import { Chaos } from './chaos.js?v=12260031';
-import { Party } from './party.js?v=12260031';
-import { Extras } from './extras.js?v=12260031';
-import { Mall } from './mall.js?v=12260031';
-import { Perf } from './perf.js?v=12260031';
-import { Holsters } from './holsters.js?v=12260031';
-import { Shields } from './shields.js?v=12260031';
-import { Arsenal } from './arsenal.js?v=12260031';
-import { Paint } from './paint.js?v=12260031';
-import { Ricochets } from './ricochet.js?v=12260031';
-import { Outfits, dressed, ownedBy } from './outfits.js?v=12260031';
-import { Overdrive, Homing, Blaster } from './systems.js?v=12260031';
-import { SkyDuel } from './skyduel.js?v=12260031';
-import { Story } from './story.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { Dummy, MODES, specialGuard } from './dummy.js?v=12260031';
-import { Body } from './body.js?v=12260031';
-import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12260031';
-import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12260031';
-import { initFx, updateFx, impact } from './fx.js?v=12260031';
-import { initAudio, play } from './sfx.js?v=12260031';
-import { GEO, mesh, setColor } from './gfx.js?v=12260031';
+import { SwordRack } from './blades.js?v=12270545';
+import { Shadows } from './shadows.js?v=12270545';
+import { GFX, mayPaint, nextFrame } from './gfx.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import { buildLights, updateWorld, updateBodies, bodies, PLAYER_SPAWN, DUMMY_SPAWN, ENV } from './world.js?v=12270545';
+import { Events } from './events.js?v=12270545';
+import { Juice } from './juice.js?v=12270545';
+import { updateBlocks } from './blocks.js?v=12270545';
+import { loadMap, MAPS, mapHooks } from './maps.js?v=12270545';
+import { Rings } from './rings.js?v=12270545';
+import { Lobby } from './lobby.js?v=12270545';
+import { Player } from './player.js?v=12270545';
+import { InputFrame, XRInput, DesktopInput } from './input.js?v=12270545';
+import { Hand } from './hands.js?v=12270545';
+import { Tricks } from './tricks.js?v=12270545';
+import { tickCyloop, tickPerfectDodge } from './sonic.js?v=12270545';
+import { Frontiers } from './frontiers.js?v=12270545';
+import { Commander } from './command.js?v=12270545';
+import { Pause } from './pause.js?v=12270545';
+import { CHARS } from './characters.js?v=12270545';
+import { updateSky } from './sky.js?v=12270545';
+import { ArmShot } from './armshot.js?v=12270545';
+import { drawLogo } from './logo.js?v=12270545';
+import { Music } from './music.js?v=12270545';
+import { Modes, GAME_MODES } from './modes.js?v=12270545';
+import { Weapons, WEAPONS } from './weapons.js?v=12270545';
+import { Gadgets } from './gadgets.js?v=12270545';
+import { Screens } from './screens.js?v=12270545';
+import { Lanes } from './lanes.js?v=12270545';
+import { Venues, Wet, Couch } from './venues.js?v=12270545';
+import { Loot } from './loot.js?v=12270545';
+import { Skate } from './skate.js?v=12270545';
+import { Chaos } from './chaos.js?v=12270545';
+import { Party } from './party.js?v=12270545';
+import { Extras } from './extras.js?v=12270545';
+import { Mall } from './mall.js?v=12270545';
+import { Perf } from './perf.js?v=12270545';
+import { Holsters } from './holsters.js?v=12270545';
+import { Shields } from './shields.js?v=12270545';
+import { Arsenal } from './arsenal.js?v=12270545';
+import { Paint } from './paint.js?v=12270545';
+import { Ricochets } from './ricochet.js?v=12270545';
+import { Outfits, dressed, ownedBy } from './outfits.js?v=12270545';
+import { Overdrive, Homing, Blaster } from './systems.js?v=12270545';
+import { SkyDuel } from './skyduel.js?v=12270545';
+import { Story } from './story.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { Dummy, MODES, specialGuard } from './dummy.js?v=12270545';
+import { Body } from './body.js?v=12270545';
+import { initProjectiles, updateProjectiles, active as projectiles } from './projectiles.js?v=12270545';
+import { fighters, hitHooks, makeHittable, ringOut, stun } from './combat.js?v=12270545';
+import { initFx, updateFx, impact } from './fx.js?v=12270545';
+import { initAudio, play } from './sfx.js?v=12270545';
+import { GEO, mesh, setColor } from './gfx.js?v=12270545';
 
 const SNAP_DEG = 45;
 // COMFORT PRESETS (pause menu): 0 COMFY = heavy vignette, no view-spinning flips, floor ring, 32 m/s cap.
@@ -215,10 +215,10 @@ game.startMatch = (mapId) => {
   if (map.starter && gunMode === 'map') for (const id of [map.starter].flat()) weapons.grant(id, game.now || 0);   // laser tag hands you a gun at the door
   leftWeapons.setLoadout(gunMode, game.now || 0); swords.reset(gunMode === 'all'); holsters.reset();
   modes.start(game.settings.mode || 'shootout', mapId); chaos.start(); music.play(mapId);
-  if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {});   // warm shaders without a stall
   story.onMatch(game.settings.mode || 'shootout', mapId); cakeT = (game.now || 0) + 8;
   if (modes.isSiege) teleport(player.spawn);  // siege moved your spawn into your tower
   impact(camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.3, -2).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()))), 0x4dff66, map.name, 1.3);
+  perf.warm(renderer);
 };
 game.enterLobby = enterLobby;
 const pause = new Pause(game, scene); game.pause = pause;
@@ -398,14 +398,14 @@ const vignetteMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform float intensity; varying vec3 vDir;
     void main(){ float d = dot(normalize(vDir), vec3(0.,0.,-1.)); float inner = mix(0.2, 0.85, intensity);
       float a = clamp((inner - d) / 0.25, 0., 1.) * clamp(intensity * 3., 0., 1.); gl_FragColor = vec4(0.02,0.02,0.05,a); }`,
-  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+  transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
 });
 const vignette = new THREE.Mesh(new THREE.SphereGeometry(0.25, 16, 12), vignetteMat);
 vignette.renderOrder = 999; vignette.frustumCulled = false; camera.add(vignette);
 let vigI = 0; const lastVel = new THREE.Vector3();
 // COMFY floor ring: a fixed hoop at your feet that never spins or rolls = a stable reference for your inner ear
 const floorRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 40),
-  new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+  new THREE.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false }));
 floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.03; floorRing.renderOrder = 5; floorRing.visible = false;
 // GRAPHICS: auto = pretty, but drops to fast by itself if a headset can't hold 60 for a few seconds
 let shadows = null, gfxT = 0, gfxN = 0, gfxBad = 0;

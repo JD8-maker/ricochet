@@ -2,9 +2,9 @@
 // 600 m up), plus optional sun/moon, stars, an aurora or nebula drawn in the dome shader, a ringed planet, and a
 // particle layer (rising embers / falling snow / space dust) that wraps around the player. applySky() also recolours
 // the lights and the fog so the whole map sits in the same mood.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import { LIGHTS } from './world.js?v=12260031';
-import { GFX } from './gfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import { LIGHTS } from './world.js?v=12270545';
+import { GFX } from './gfx.js?v=12270545';
 
 export const SKIES = {
   // bright cartoon afternoon
@@ -163,7 +163,7 @@ function planet() {
     new THREE.MeshLambertMaterial({ color: 0xffd09a, fog: false }));
   const bands2 = new THREE.Mesh(new THREE.SphereGeometry(1.004, 40, 24, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.07),
     new THREE.MeshLambertMaterial({ color: 0xa8503a, fog: false }));
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 2.3, 64), new THREE.MeshBasicMaterial({ color: 0xffd8b0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 2.3, 64), new THREE.MeshBasicMaterial({ color: 0xffd8b0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, forceSinglePass: true, fog: false, depthWrite: false }));
   ring.rotation.x = Math.PI / 2;
   g.add(ball, bands, bands2, ring);
   const moonlet = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 12), new THREE.MeshLambertMaterial({ color: 0x9ab0d0, fog: false }));

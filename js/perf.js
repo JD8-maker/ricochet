@@ -1,7 +1,8 @@
 // Keeps the headset breathing: parked things cost nothing, far-off small things aren't drawn, all the gun orbs are three draw calls.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import { GEO, outlineMat, toonMap } from './gfx.js?v=12260031';
-import { WEAPONS } from './weapons.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import { GEO, outlineMat, toonMap } from './gfx.js?v=12270545';
+import { WEAPONS } from './weapons.js?v=12270545';
+import { boardModel } from './skate.js?v=12270545';
 
 // a hidden thing (30 parked CPUs, holstered guns...) doesn't need its matrices worked out every frame. It catches up the moment it's shown.
 const update = THREE.Object3D.prototype.updateMatrixWorld;
@@ -12,7 +13,7 @@ export class Perf {
   constructor(game) {
     this.game = game; const glow = (k) => { const m = toonMap({ color: 0xffffff }), old = m.onBeforeCompile; m.onBeforeCompile = (s) => { old(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * ${k.toFixed(2)};`); }; m.customProgramCacheKey = () => 'rcglow' + k; return m; };
     const inst = (geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.raycast = () => {}; game.scene.add(m); return m; };
-    this.orb = inst(BALL, glow(0.7)); this.ring = inst(GEO.ring, glow(0.8)); this.line = inst(BALL, outlineMat); this.line.instanceMatrix = this.orb.instanceMatrix; this.orb.setColorAt(0, _c.set(0xffffff));
+    this.orb = inst(BALL, glow(0.7)); this.ring = inst(GEO.ring, glow(0.8)); this.line = inst(BALL, outlineMat.clone());   /* its own material: sharing one between plain and instanced things re-picks the shader twice a frame */ this.line.instanceMatrix = this.orb.instanceMatrix; this.orb.setColorAt(0, _c.set(0xffffff));
     const hid = this.hid = [], hide = (o) => { if (o && o.visible) { o.visible = false; hid.push(o); } };
     game.scene.onBeforeRender = (r, sc, cam) => {
       if (game.inLobby) return; _v.setFromMatrixPosition(cam.matrixWorld);
@@ -36,5 +37,16 @@ export class Perf {
     }
     this.orb.count = this.ring.count = this.line.count = k; if (!k) return;
     this.orb.instanceMatrix.needsUpdate = this.orb.instanceColor.needsUpdate = this.ring.instanceMatrix.needsUpdate = true;
+  }
+  /** Draw everything once, seen or not, onto an 8 pixel picture: all art, shapes and shaders reach the graphics chip NOW, not the first time you turn around. */
+  warm(renderer) {
+    const g = this.game, sc = g.scene, was = [], b = sc.onBeforeRender, a = sc.onAfterRender, xr = renderer.xr.enabled, old = renderer.getRenderTarget();
+    if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(8, 8); this.rt.texture.colorSpace = THREE.SRGBColorSpace; this.rt.isXRRenderTarget = true; }   // same colour settings as the real screen, so the shaders match
+    if (!this.spares) { this.spares = new THREE.Group(); this.spares.visible = false; for (let i = 0; i < 6; i++) this.spares.add(boardModel(i)); sc.add(this.spares); }   // things that turn up halfway through a match
+    sc.traverse((o) => { if (o.isLight) return; was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    sc.onBeforeRender = sc.onAfterRender = () => {}; renderer.xr.enabled = false;
+    try { renderer.setRenderTarget(this.rt); renderer.render(sc, g.camera); } finally {
+      renderer.setRenderTarget(old); renderer.xr.enabled = xr; sc.onBeforeRender = b; sc.onAfterRender = a; for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; }
+    }
   }
 }

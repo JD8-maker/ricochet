@@ -1,12 +1,12 @@
 // Story + exploration: captions, rival intros, the hidden memory tapes + shards, EXPLORE mode, and the TUTORIAL.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, hex } from './gfx.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
-import { CHARS } from './characters.js?v=12260031';
-import { fighters } from './combat.js?v=12260031';
-import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, hex } from './gfx.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
+import { CHARS } from './characters.js?v=12270545';
+import { fighters } from './combat.js?v=12270545';
+import { PREMISE, CAST, TAPES, ENDING } from './story-data.js?v=12270545';
 
 const KEY = 'ricochet.tapes';
 const load = () => { try { return new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch (e) { return new Set(); } };
@@ -105,7 +105,7 @@ export class Story {
   }
   lightTape() {
     if (!this.tape || this.beam) return;
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 160, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }));
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 160, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.35, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false, fog: false }));
     this.beam.position.copy(this.tape.pos).setY(this.tape.pos.y + 80); this.group.add(this.beam);
   }
   tickProps(dt, now) {

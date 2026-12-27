@@ -11,6 +11,7 @@ tests; that needs a person wearing one.
 - TAG, YOU'RE TOAST (laser tag), BUBBLE BATH BEACH (pool party, swimming), LOST IN THE COUCH (crawl inside the couch)
 - Skateboards with grinds, half-pipes and tricks, GUTTERBALL PLAZA (skatepark), spray paint and graffiti spots
 - Lag pass (js/perf.js): merged maps, instanced gun orbs, HUD/TV repaint budget, text cleanup, 72 Hz. Needs a real headset reading
+- Lag pass two: all words share one letter sheet, HUD is made of little meshes, everything is loaded at match start, 10x faster wall checks, a third of the garbage
 - CLEARANCE SALE: dead mall with smashable windows, escalators, creeping mannequins and blue light specials
 - Web gun, vending machines, GUN LADDER mode, THE FLOOR IS LAVA mode (COSMIC LANES only so far)
 - Grow ray, shield surfing, paint that bounces / speeds / sticks, taunts, K.O. cartoons by kill type, end-of-match scoresheet
@@ -19,6 +20,13 @@ tests; that needs a person wearing one.
 - AR-10PIN, BAZOOKA, ROCKET RODEO, YO-YO, GLOWSTICK, LANE BREAKER with a limit meter, slash jump
 - Loot boxes: found in matches, 2 to 4 random things, always free
 - Outfits earned in the middle of a match by playing well
+
+## Next: poll four (Dec 27)
+- [ ] Vending machine launcher, plunger harpoon, ball return, leaf blower
+- [ ] Mode: ONE BULLET
+- [ ] Map: mini golf from hell
+- [ ] Map: drive-in movie, things climb out of the screen
+Not picked: The Ball Return boss, The Birthday Kid boss, hot potato, boss is you, ghost revenge.
 
 ## Next: maps
 - [ ] Nacho cannon: sticky stretchy cheese you can swing on

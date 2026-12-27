@@ -1,7 +1,7 @@
 // RICOCHET web: tiny custom collision world.
 // Shapes: axis-aligned boxes, vertical cylinders, spheres. Static or moving (with .vel).
 // Everything is sphere-vs-shape, which is all a capsule player, projectiles and props need.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
 
 export const colliders = [];
 let nextId = 1;
@@ -19,7 +19,7 @@ function base(kind, props) {
 const CELL = 16;
 let grid = new Map(), gridReady = false;
 const dynamic = [];
-const cellKey = (ix, iz) => ix * 73856093 ^ iz * 19349663;
+const cellKey = (ix, iz) => (ix & 1023) << 10 | iz & 1023;   // small whole numbers: big ones make garbage on every lookup
 function boundsXZ(c) {
   if (c.min) return [c.min.x, c.min.z, c.max.x, c.max.z];
   return [c.c.x - c.r, c.c.z - c.r, c.c.x + c.r, c.c.z + c.r];
@@ -44,18 +44,18 @@ export function rebuildGrid() {
   gridReady = true;
 }
 function markDynamic(c) { if (!c.dynamic) { c.dynamic = true; if (gridReady) dynamic.push(c); } }
-const qOut = []; let qStamp = 1;
-/** Colliders that might touch a sphere at p with radius r. Shared array: use before the next query. */
-export function query(p, r) {
-  if (!gridReady) return colliders;
-  qOut.length = 0; qStamp++;
-  for (const c of dynamic) if (!c.removed) { c._q = qStamp; qOut.push(c); }
+const bufs = [[]]; let qStamp = 1, depth = 0, buf = bufs[0];   // lists are kept at full length and reused: emptying them made 100 KB of garbage a frame
+/** Fills `buf` with colliders that might touch a sphere at p with radius r and returns how many. */
+function query(p, r) {
+  const out = buf = bufs[depth] || (bufs[depth] = []); let n = 0; qStamp++;
+  if (!gridReady) { for (let i = 0; i < colliders.length; i++) out[n++] = colliders[i]; return n; }
+  for (let i = 0; i < dynamic.length; i++) { const c = dynamic[i]; if (!c.removed) { c._q = qStamp; out[n++] = c; } }
   const x0 = Math.floor((p.x - r) / CELL), x1 = Math.floor((p.x + r) / CELL), z0 = Math.floor((p.z - r) / CELL), z1 = Math.floor((p.z + r) / CELL);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     const b = grid.get(cellKey(ix, iz)); if (!b) continue;
-    for (const c of b) if (c._q !== qStamp && !c.dynamic && !c.removed) { c._q = qStamp; qOut.push(c); }
+    for (let i = 0; i < b.length; i++) { const c = b[i]; if (c._q !== qStamp && !c.dynamic && !c.removed) { c._q = qStamp; out[n++] = c; } }
   }
-  return qOut;
+  return n;
 }
 
 export function addBox(min, max, props) {
@@ -145,46 +145,79 @@ const tmpC = { n: new THREE.Vector3(), depth: 0 };
  * filter(col) -> false to ignore a collider.
  */
 export function resolveSphere(p, r, filter, onContact) {
-  const list = query(p, r + 0.5).slice();
-  for (let i = 0; i < list.length; i++) {
-    const col = list[i];
-    if (filter && !filter(col)) continue;
-    if (sphereContact(col, p, r, tmpC)) {
-      p.addScaledVector(tmpC.n, tmpC.depth);
-      if (onContact) onContact(col, tmpC.n, tmpC.depth);
+  const n = query(p, r + 0.5), list = buf; depth++;   // callbacks may ask their own questions: those use the next list down
+  try {
+    for (let i = 0; i < n; i++) {
+      const col = list[i];
+      if (filter && !filter(col)) continue;
+      if (sphereContact(col, p, r, tmpC)) {
+        p.addScaledVector(tmpC.n, tmpC.depth);
+        if (onContact) onContact(col, tmpC.n, tmpC.depth);
+      }
     }
-  }
+  } finally { depth--; }
 }
 
 /** First collider overlapping the sphere (no push). Returns {col, n, depth} or null (shared object!). */
 const probeOut = { col: null, n: new THREE.Vector3(), depth: 0 };
 export function overlapSphere(p, r, filter) {
   let best = null, bestDepth = -1;
-  const list = query(p, r + 0.5);
-  for (let i = 0; i < list.length; i++) {
-    const col = list[i];
-    if (filter && !filter(col)) continue;
-    if (sphereContact(col, p, r, tmpC) && tmpC.depth > bestDepth) {
-      bestDepth = tmpC.depth; best = col; probeOut.n.copy(tmpC.n);
+  const n = query(p, r + 0.5), list = buf; depth++;
+  try {
+    for (let i = 0; i < n; i++) {
+      const col = list[i];
+      if (filter && !filter(col)) continue;
+      if (sphereContact(col, p, r, tmpC) && tmpC.depth > bestDepth) {
+        bestDepth = tmpC.depth; best = col; probeOut.n.copy(tmpC.n);
+      }
     }
-  }
+  } finally { depth--; }
   if (!best) return null;
   probeOut.col = best; probeOut.depth = bestDepth; return probeOut;
 }
 
-/** Marching ray test (cheap & good enough for line-of-sight / pointing). Returns hit collider or null. */
-const rayP = new THREE.Vector3();
+/**
+ * Marching ray test (line-of-sight / pointing). Returns the first {col, dist, point} or null.
+ * One sweep picks out the few things the ray's path could touch at all, with the stretch where it could; only those stretches get walked.
+ */
+const rayP = new THREE.Vector3(), rays = []; let rayN = 0, rayL = null, _o = new Float64Array(3), _d3 = new Float64Array(3), _lo = new Float64Array(3), _hi = new Float64Array(3);
+function rayAdd(c, max) {
+  if (!c.active || c.removed) return; const e = 0.051, a = c.min, b = c.max; let t0 = 0, t1 = max;
+  if (a) { _lo[0] = a.x; _lo[1] = a.y; _lo[2] = a.z; _hi[0] = b.x; _hi[1] = b.y; _hi[2] = b.z; }
+  else { const q = c.c, r = c.r, cyl = c.kind === 'cyl'; _lo[0] = q.x - r; _hi[0] = q.x + r; _lo[2] = q.z - r; _hi[2] = q.z + r; _lo[1] = cyl ? c.y0 : q.y - r; _hi[1] = cyl ? c.y1 : q.y + r; }
+  for (let k = 0; k < 3; k++) {
+    const lo = _lo[k] - e, hi = _hi[k] + e, p = _o[k], v = _d3[k];
+    if (Math.abs(v) < 1e-9) { if (p < lo || p > hi) return; continue; }
+    let x = (lo - p) / v, y = (hi - p) / v; if (x > y) { const q = x; x = y; y = q; } if (x > t0) t0 = x; if (y < t1) t1 = y; if (t0 > t1) return;
+  }
+  if (rayN * 2 + 2 > rayL.t.length) { const t = new Float64Array(rayL.t.length * 2); t.set(rayL.t); rayL.t = t; }
+  rayL.c[rayN] = c; rayL.t[rayN * 2] = t0; rayL.t[rayN * 2 + 1] = t1; rayN++;
+}
 export function raycast(origin, dir, maxDist, filter, step = 0.35) {
-  for (let t = step; t <= maxDist; t += step) {
-    rayP.copy(origin).addScaledVector(dir, t);
-    const list = query(rayP, 0.1);
-    for (let i = 0; i < list.length; i++) {
-      const col = list[i];
-      if (filter && !filter(col)) continue;
-      if (sphereContact(col, rayP, 0.05, tmpC)) return { col, dist: t, point: rayP.clone() };
+  rayN = 0; const R = rayL = rays[depth] || (rays[depth] = { c: [], t: new Float64Array(512) });
+  _o[0] = origin.x; _o[1] = origin.y; _o[2] = origin.z; _d3[0] = dir.x; _d3[1] = dir.y; _d3[2] = dir.z;
+  if (!gridReady) for (let i = 0; i < colliders.length; i++) rayAdd(colliders[i], maxDist);
+  else {
+    qStamp++; for (let i = 0; i < dynamic.length; i++) rayAdd(dynamic[i], maxDist);
+    // walk the 16 m cells the line crosses
+    const ex = origin.x + dir.x * maxDist, ez = origin.z + dir.z * maxDist, z0 = origin.z, dx = ex - origin.x, dz = ez - z0, i0 = Math.floor((Math.min(origin.x, ex) - 0.1) / CELL), i1 = Math.floor((Math.max(origin.x, ex) + 0.1) / CELL);
+    for (let ix = i0; ix <= i1; ix++) {
+      let za = Math.min(z0, ez), zb = Math.max(z0, ez);
+      if (Math.abs(dx) > 1e-6) { let ta = (ix * CELL - 0.1 - origin.x) / dx, tb = ((ix + 1) * CELL + 0.1 - origin.x) / dx; if (ta > tb) { const q = ta; ta = tb; tb = q; } ta = clamp(ta, 0, 1); tb = clamp(tb, 0, 1); za = Math.min(z0 + dz * ta, z0 + dz * tb); zb = Math.max(z0 + dz * ta, z0 + dz * tb); }
+      for (let iz = Math.floor((za - 0.1) / CELL), e = Math.floor((zb + 0.1) / CELL); iz <= e; iz++) {
+        const b = grid.get(cellKey(ix, iz)); if (b) for (let i = 0; i < b.length; i++) { const c = b[i]; if (c._q !== qStamp && !c.dynamic) { c._q = qStamp; rayAdd(c, maxDist); } }
+      }
     }
   }
-  return null;
+  let best = Infinity, hit = null; const n = rayN; depth++;   // a filter may cast its own ray
+  try {
+    for (let i = 0; i < n; i++) {
+      const col = R.c[i], from = R.t[i * 2], to = R.t[i * 2 + 1]; if (from >= best || filter && !filter(col)) continue;
+      for (let k = Math.max(1, Math.ceil(from / step - 1e-6)), t = k * step; t <= to + 1e-6 && t <= maxDist && t < best; t = ++k * step)
+        if (sphereContact(col, rayP.copy(origin).addScaledVector(dir, t), 0.05, tmpC)) { best = t; hit = col; break; }
+    }
+  } finally { depth--; }
+  return hit ? { col: hit, dist: best, point: new THREE.Vector3().copy(origin).addScaledVector(dir, best) } : null;
 }
 
 /** Distance from point p to segment a-b. */

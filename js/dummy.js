@@ -1,16 +1,16 @@
 // Practice dummy: takes real hits and knockback, can be rung out, can shoot at you (with a flash telegraph).
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12260031';
-import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12260031';
-import { makeHittable, ringOut } from './combat.js?v=12260031';
-import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12260031';
-import { GUN_VORTEX } from './weapons.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
-import { CAST } from './story-data.js?v=12260031';
-import { nearestRail, railPoint, pads } from './world.js?v=12260031';
-import { CHARS, buildFigure, animateFigure } from './characters.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, setColor, textSprite, setSpriteText } from './gfx.js?v=12270545';
+import { GRAVITY, ENV, homingTargets, trampolineLaunch } from './world.js?v=12270545';
+import { makeHittable, ringOut } from './combat.js?v=12270545';
+import { spawn, BOLT, ORB, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, active as projectiles } from './projectiles.js?v=12270545';
+import { GUN_VORTEX } from './weapons.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
+import { CAST } from './story-data.js?v=12270545';
+import { nearestRail, railPoint, pads } from './world.js?v=12270545';
+import { CHARS, buildFigure, animateFigure } from './characters.js?v=12270545';
 
 export const MODES = ['Idle', 'Bolts', 'Orbs', 'Mixed', 'CPU'];
 const CPU = 4;
@@ -52,6 +52,7 @@ export function specialGuard(special, h, fwd, dashing) {
   return 1;
 }
 
+const _uc = new THREE.Vector3(), _ub = new THREE.Vector3(), HEALTH_MODES = new Set(['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'zombies', 'ladder', 'lava']);
 export class Dummy {
   constructor(scene, spawnPos, target) {
     this.spawn = spawnPos.clone(); this.target = target;
@@ -337,7 +338,7 @@ export class Dummy {
     for (let s = 0; s < steps; s++) {
       pos.addScaledVector(this.vel, dt / steps);
       for (const o of [this.radius, 0.9, this.height - this.radius]) {
-        const c = new THREE.Vector3(pos.x, pos.y + o, pos.z), before = c.clone();
+        const c = _uc.set(pos.x, pos.y + o, pos.z), before = _ub.copy(c);
         let tramp = null;
         P.resolveSphere(c, this.radius, (col) => !col.tags.projectile, (col, n) => {
           if (col.tags.trampoline) tramp = col.tags.trampoline;
@@ -363,8 +364,8 @@ export class Dummy {
     this.root.rotation.y += (((yaw - this.root.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, 3 * dt);
 
     const gunTag = this.mode === CPU && this.gunMode === 'map' ? (this.mapGun ? ' · ' + this.mapGun.toUpperCase() : ' · UNARMED') : '';
-    const modesWithHealth = ['shootout', 'free', 'brawl', 'team', 'royale', 'sudden', 'sword', 'storm', 'laststand', 'hill', 'zombies', 'ladder', 'lava'];
-    const healthMode = modesWithHealth.includes(globalThis.RICOCHET?.modes?.mode) || !!globalThis.RICOCHET?.modes?.isSiege;
+    const modesWithHealth = HEALTH_MODES;
+    const healthMode = modesWithHealth.has(globalThis.RICOCHET?.modes?.mode) || !!globalThis.RICOCHET?.modes?.isSiege;
     const hp = Math.max(0, Math.ceil(this.health ?? 100));
     const damageLabel = healthMode ? `HP ${hp}` : `${Math.round(this.damage)}%`;
     const txt = this.teamName ? `${this.teamName} ${damageLabel}${gunTag}` : `${damageLabel}  KO ${this.ringOuts}  [${MODES[this.mode]}]${gunTag}`;

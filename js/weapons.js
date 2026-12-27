@@ -22,15 +22,15 @@
 // RECOIL = MOMENTUM: every big gun shoves you opposite to where you aim, ADDED to your current speed (never
 // replacing it). Point down + fire = launch up. Fire backwards = rocket forwards. Stronger in the air.
 // Ammo refills by itself over time; an empty gun just clicks.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12260031';
-import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12260031';
-import { fighters } from './combat.js?v=12260031';
-import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12260031';
-import { stun } from './combat.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, textSprite, setSpriteText, hex } from './gfx.js?v=12270545';
+import { spawn, PELLET, SNIPE, ROCKET, BOUNCE, SPINDRIVE, BOOMER, VORTEX, BOMB, CLASHER_BOLT, STING, SWARM, FLAME, SLUG, MAG, SAW, WAVE, MOLOTOV, BOWL, FROST, DISCO, TINY, HIVE, RIFLE, SHELL, RODEO, SHAPES, hooks } from './projectiles.js?v=12270545';
+import { fighters } from './combat.js?v=12270545';
+import { ENV, railTangent, makeRail, rails, makeTrampoline, trampolines, homingTargets } from './world.js?v=12270545';
+import { stun } from './combat.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
 
 // recoil: [m/s on the ground, m/s in the air]
 export const WEAPONS = {
@@ -496,7 +496,7 @@ export class Weapons {
     if (g.portals[k]) g.scene.remove(g.portals[k].mesh);
     const m = new THREE.Group();
     const ring = mesh(GEO.torus, color, { parent: m, emissive: 1, outline: false }); ring.scale.set(2.2, 3.2, 1.2);
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false }));
     fill.scale.set(1.05, 1.5, 1); m.add(fill);
     const pos = hit.point.clone().addScaledVector(aim, -0.3).addScaledVector(n, 0.06);
     m.position.copy(pos); m.lookAt(pos.clone().add(n)); g.scene.add(m);

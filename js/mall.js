@@ -1,18 +1,18 @@
 // CLEARANCE SALE's moving parts: shop windows that smash, escalators that carry you, mannequins that only move when you
 // aren't looking, and a tannoy that hates you. The map builder fills the lists; loading another map empties them.
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, toonMap, textSprite } from './gfx.js?v=12260031';
-import { fighters, makeHittable } from './combat.js?v=12260031';
-import { active as shots } from './projectiles.js?v=12260031';
-import { ENV } from './world.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, toonMap, textSprite } from './gfx.js?v=12270545';
+import { fighters, makeHittable } from './combat.js?v=12270545';
+import { active as shots } from './projectiles.js?v=12270545';
+import { ENV } from './world.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), _m = new THREE.Matrix4(), _v = V(), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 export const panes = [], stairs = [], stands = [], shops = [];
 export const resetMall = () => { panes.length = stairs.length = stands.length = shops.length = 0; };
-const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide });
+const glassMat = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 
 /** A window. axis = the way you go through it. */
 export function pane(scene, x, y, z, w, h, axis = 'x') {
@@ -71,7 +71,7 @@ export class Mall {
     const g = this.game; if (this.special) { this.special.g.rotation.y = now * 3; if (now > this.special.t) { g.scene.remove(this.special.g); this.special = null; } } if (now < this.next || !shops.length) return; this.next = now + 38 + Math.random() * 14; if (g.modes.phase === 'done') return;
     if (this.n++ % 2) { const l = LINES[Math.floor(this.n / 2) % LINES.length]; g.modes.say(l[0], '#39e6ff', 2.6, l[1]); play('catch', null, 0.5); return; }
     const s = shops[Math.floor(Math.random() * shops.length)]; g.modes.say('BLUE LIGHT SPECIAL', '#39a0ff', 2.8, 'FREE BOX AT ' + s.name); play('overdrive', null, 0.6); if (g.loot.on) g.loot.drop(s.p.clone().setY(s.p.y + 1.2), 2).safe = true;
-    const o = new THREE.Group(); o.position.copy(s.p); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 13, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0x39a0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide })); b.position.y = 6.5; o.add(b); o.userData.keep = true; g.scene.add(o); this.special = { g: o, t: now + 16 };
+    const o = new THREE.Group(); o.position.copy(s.p); const b = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 13, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0x39a0ff, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); b.position.y = 6.5; o.add(b); o.userData.keep = true; g.scene.add(o); this.special = { g: o, t: now + 16 };
   }
   /** Only while drawing: skip small things that are miles off, or in a shop you can't see into. (perf.js calls this) */
   before(hide, eye) {

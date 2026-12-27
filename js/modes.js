@@ -11,25 +11,26 @@
 //                  spin them out for a second. SPAGHETTI JUNCTION has a hand-built loop; other maps get one generated.
 //   SPIRE SIEGE  - team tower destruction on TOPPLE TOWERS (2 / 4 / 8 teams). See siege.js.
 // Shows a small head-locked status line, big banners (countdown / KO / results) and the guide arrow.
-import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12260031';
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, hex, textSprite, mayPaint } from './gfx.js?v=12260031';
+import { UI, panel, bar, headline, chevrons } from './uistyle.js?v=12270545';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, hex, textSprite, LiveText } from './gfx.js?v=12270545';
+const _pc = new THREE.Vector3(), _bc = new THREE.Vector3(), _rm = new THREE.Matrix4(), _rc = new THREE.Color();
 const flat = (c) => { const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-import { dressSword } from './bladeart.js?v=12260031';
-import { fighters, hitHooks, ringOut } from './combat.js?v=12260031';
-import { homingTargets, movers, ENV, ballistic } from './world.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
-import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12260031';
-import { CHARS, buildFigure } from './characters.js?v=12260031';
-import { Dummy, getCpuLevel } from './dummy.js?v=12260031';
-import { Boss } from './boss.js?v=12260031';
-import { Siege } from './siege.js?v=12260031';
-import { Horde } from './zombies.js?v=12260031';
-import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12260031';
-import { SLOTS, WEAPONS } from './weapons.js?v=12260031';
-import { BLADES, BLADE_ORDER } from './blades.js?v=12260031';
+import { dressSword } from './bladeart.js?v=12270545';
+import { fighters, hitHooks, ringOut } from './combat.js?v=12270545';
+import { homingTargets, movers, ENV, ballistic } from './world.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
+import { raceCourse, MEGAMIX_DISTRICTS } from './maps.js?v=12270545';
+import { CHARS, buildFigure } from './characters.js?v=12270545';
+import { Dummy, getCpuLevel } from './dummy.js?v=12270545';
+import { Boss } from './boss.js?v=12270545';
+import { Siege } from './siege.js?v=12270545';
+import { Horde } from './zombies.js?v=12270545';
+import { spawn, BOLT, ORB, ROCKET } from './projectiles.js?v=12270545';
+import { SLOTS, WEAPONS } from './weapons.js?v=12270545';
+import { BLADES, BLADE_ORDER } from './blades.js?v=12270545';
 
 export const GAME_MODES = [
   { id: 'shootout', name: 'SHOOTOUT', desc: '100 HP · medkits · gun pickups · first to 10 eliminations' },
@@ -102,21 +103,30 @@ export class Modes {
       else if (f.stunT > now) f.stunT = now + 0.1;
     };
     hitHooks.push(this.shooterHitHook);
-    // head-locked status line
-    this.sc = document.createElement('canvas'); this.sc.width = 768; this.sc.height = 84; this.sc.getContext('2d').scale(0.75, 0.75); this.statusAt = 0;
-    this.stex = flat(this.sc); this.stex.colorSpace = THREE.SRGBColorSpace;
-    this.status = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.061), new THREE.MeshBasicMaterial({ map: this.stex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
-    this.status.renderOrder = 1000; this.status.position.set(0, 0.2, -0.85); this.status.visible = false; camera.add(this.status);
-    this.rc = document.createElement('canvas'); this.rc.width = 768; this.rc.height = 120; this.rc.getContext('2d').scale(0.75, 0.75);
-    this.rtex = flat(this.rc); this.rtex.colorSpace = THREE.SRGBColorSpace;
-    this.radar = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.112), new THREE.MeshBasicMaterial({ map: this.rtex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
-    this.radar.renderOrder = 999; this.radar.position.set(0, 0.11, -0.86); this.radar.visible = false; camera.add(this.radar);
+    // head-locked HUD: each plate is painted once, the words on it are LiveText and the rest is little meshes
+    const plate = (w, h, W, H, order, at, draw) => { const c = document.createElement('canvas'); c.width = W * 0.75; c.height = H * 0.75; const x = c.getContext('2d'); x.scale(0.75, 0.75); draw(x); const t = flat(c); t.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false, toneMapped: false, fog: false })); m.renderOrder = order; m.position.set(...at); m.visible = false; camera.add(m); return m; };
+    const flatMat = (color) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, toneMapped: false, fog: false });
+    this.status = plate(0.56, 0.061, 1024, 112, 1000, [0, 0.2, -0.85], (x) => { x.fillStyle = 'rgba(18,10,34,0.75)'; x.beginPath(); x.roundRect(4, 4, 1016, 104, 30); x.fill(); });
+    this.statusText = new LiveText(this.status, 110, 0.043, { order: 1002, maxW: 0.54 }); this.statusText.s.position.y = 0.003; this.statusAt = 0;
+    const bar = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0); this.hpBack = new THREE.Mesh(bar, flatMat(0x3d3650)); this.hpBar = new THREE.Mesh(bar, flatMat(0xffffff));
+    for (const [m, o] of [[this.hpBack, 1001], [this.hpBar, 1002]]) { m.renderOrder = o; m.position.set(-0.238, -0.0215, 0); m.scale.set(0.476, 0.0044, 1); m.frustumCulled = false; this.status.add(m); }
+    this.radar = plate(0.72, 0.112, 1024, 160, 999, [0, 0.11, -0.86], (x) => {
+      x.fillStyle = 'rgba(18,10,34,0.78)'; x.beginPath(); x.roundRect(4, 4, 1016, 152, 24); x.fill();
+      x.strokeStyle = 'rgba(220,210,255,0.42)'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, 82); x.lineTo(944, 82); x.stroke();
+      for (let i = 0; i <= 8; i++) { const tx = 80 + i * 108; x.strokeStyle = i === 4 ? '#ffffff' : 'rgba(220,210,255,0.34)'; x.lineWidth = i === 4 ? 4 : 2; x.beginPath(); x.moveTo(tx, i === 4 ? 55 : 69); x.lineTo(tx, 94); x.stroke(); }
+      x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(512, 47); x.lineTo(500, 64); x.lineTo(524, 64); x.closePath(); x.fill();
+    });
+    this.dots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 14), flatMat(0xffffff), 40); this.dots.setColorAt(0, new THREE.Color(1, 1, 1)); this.dots.count = 0; this.dots.frustumCulled = false; this.dots.renderOrder = 1000; this.radar.add(this.dots);
+    this.gunMark = new THREE.Mesh(new THREE.CircleGeometry(0.0085, 4), flatMat(0xffe17a)); this.gunMark.renderOrder = 1001; this.radar.add(this.gunMark);
+    const rt = (n, h, align, px, py, maxW) => { const t = new LiveText(this.radar, n, h, { order: 1001, align, maxW }); t.s.position.set((px / 1024 - 0.5) * 0.72, (0.5 - py / 160) * 0.112, 0); return t; };
+    this.rTop = rt(40, 0.024, 0.5, 512, 27, 0.5); this.rL = rt(40, 0.024, 0, 16, 132, 0.33); this.rR = rt(40, 0.024, 1, 1008, 132, 0.33); this.rTag = [rt(16, 0.019, 0.5, 512, 50, 0.2), rt(16, 0.019, 0.5, 512, 50, 0.2)];
     this.radarAt = 0;
     // banner
-    this.bc = document.createElement('canvas'); this.bc.width = 768; this.bc.height = 240; this.bc.getContext('2d').scale(0.75, 0.75);
-    this.btex = flat(this.bc); this.btex.colorSpace = THREE.SRGBColorSpace;
-    this.banner = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.406), new THREE.MeshBasicMaterial({ map: this.btex, transparent: true, depthTest: false, toneMapped: false, fog: false }));
-    this.banner.renderOrder = 1001; this.banner.position.set(0, 0.08, -1.5); this.banner.visible = false; camera.add(this.banner);
+    this.banner = plate(1.3, 0.406, 1024, 320, 1001, [0, 0.08, -1.5], (x) => {
+      x.save(); x.fillStyle = UI.ink; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(60, 70); x.lineTo(1000, 70); x.lineTo(964, 210); x.lineTo(24, 210); x.fill(); x.restore();
+      chevrons(x, 60, 60, 900, 14); chevrons(x, 24, 210, 900, 14); });
+    this.sayBig = new LiveText(this.banner, 40, 0.25, { order: 1002, maxW: 1.24 }); this.saySub = new LiveText(this.banner, 90, 0.1, { order: 1002, maxW: 1.24 }); this.sayBig.s.position.y = 0.028; this.saySub.s.position.y = -0.137;
     this.bannerUntil = 0;
     // guide arrow
     this.arrow = new THREE.Group(); scene.add(this.arrow); this.arrow.visible = false;
@@ -222,7 +232,7 @@ export class Modes {
       const color = slot.team === 0 ? 0x35d9ff : 0xff526c;
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.48, 0.62, 32),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.88, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false })
       );
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; ring.renderOrder = 3;
       f.root.add(ring); f.teamRing = ring;
@@ -457,7 +467,8 @@ export class Modes {
   }
 
   tickGunPickups(dt, now) {
-    const g = this.game;
+    const g = this.game, bots = this.botList || (this.botList = []); let nb = 0; if (g.player) g.player.center(_pc);
+    if (now >= this.gunBotPickupReady) for (const f of fighters) if (f !== g.player && f.mode === 4 && f.char && f.gunMode === 'map' && !f.mapGun && f.active !== false && !f.arenaOut && f.root.visible) bots[nb++] = f;
     for (const pickup of this.gunPickups) {
       if (!pickup.obj.visible) {
         if (now < pickup.respawnAt) continue;
@@ -465,12 +476,9 @@ export class Modes {
       }
       pickup.obj.position.y = pickup.homeY + Math.sin(now * 2.2 + pickup.phase) * 0.14;
       pickup.spin += dt * 1.8;
-      const playerNear = g.player && pickup.obj.position.distanceTo(g.player.center(new THREE.Vector3())) <= 1.25;
+      const playerNear = g.player && pickup.obj.position.distanceToSquared(_pc) <= 1.5625;
       let bot = null;
-      if (!playerNear && now >= this.gunBotPickupReady) for (const f of fighters) {
-        if (f === g.player || f.mode !== 4 || !f.char || f.gunMode !== 'map' || f.mapGun || f.active === false || f.arenaOut || !f.root.visible) continue;
-        if (pickup.obj.position.distanceTo(f.center(new THREE.Vector3())) <= 1.25) { bot = f; break; }
-      }
+      if (!playerNear) for (let i = 0; i < nb; i++) { const f = bots[i]; if (!f.mapGun && pickup.obj.position.distanceToSquared(f.center(_bc)) <= 1.5625) { bot = f; break; } }
       if (!playerNear && !bot) continue;
       const W = WEAPONS[pickup.id];
       if (playerNear) {
@@ -952,7 +960,7 @@ export class Modes {
   // lose 6 HP/s. CPUs caught outside fire a STORM JUMP cannon-hop toward the hub (they can't read highways).
   tickMegaStorm(dt, now) {
     if (!this.stormWall) {
-      this.stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 120, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xa04dff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }));
+      this.stormWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 120, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xa04dff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, toneMapped: false, fog: false }));
       this.stormWall.position.y = 20; this.scene.add(this.stormWall);
     }
     const r = this.zoneR = Math.max(34, 290 - Math.max(0, this.t - 40) * 1.6);
@@ -1019,14 +1027,7 @@ export class Modes {
   }
 
   say(text, color, secs, sub = '') {
-    const x = this.bc.getContext('2d');
-    x.clearRect(0, 0, 1024, 320);
-    x.font = `900 ${text.length > 9 ? 110 : 170}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.save(); x.fillStyle = UI.ink; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(60, 70); x.lineTo(1000, 70); x.lineTo(964, 210); x.lineTo(24, 210); x.fill(); x.restore();
-    chevrons(x, 60, 60, 900, 14); chevrons(x, 24, 210, 900, 14);
-    headline(x, text, 512, 140, text.length > 9 ? 110 : 160, color, { align: 'center', maxW: 980 });
-    if (sub) { x.font = 'italic 900 52px \"Arial Black\", Impact, sans-serif'; headline(x, sub, 512, 268, 52, UI.yellow, { align: 'center', maxW: 980 }); }
-    this.btex.needsUpdate = true;
+    this.sayBig.h = text.length > 9 ? 0.2 : 0.27; this.sayBig.text = null; this.sayBig.set(text, color); this.saySub.set(sub, UI.yellow);
     this.banner.visible = true; this.bannerUntil = this.game.now + secs;
   }
 
@@ -1049,8 +1050,8 @@ export class Modes {
     }
     const wasHidden = !this.radar.visible;
     this.radar.visible = true;
-    if ((!wasHidden && now < this.radarAt && now > this.radarAt - 1) || !mayPaint()) return;
-    this.radarAt = now + 0.14;
+    if (!wasHidden && now < this.radarAt && now > this.radarAt - 1) return;
+    this.radarAt = now + 0.07;
     const facing = this.camera.getWorldDirection(new THREE.Vector3());
     const yaw = Math.atan2(facing.x, -facing.z);
     const points = roster.map((f) => {
@@ -1060,45 +1061,20 @@ export class Modes {
       while (angle < -Math.PI) angle += Math.PI * 2;
       return { f, angle, dist: Math.hypot(dx, dz), ally: this.mode === 'team' && f.team === player.team };
     }).sort((a, b) => a.dist - b.dist);
-    const x = this.rc.getContext('2d');
-    x.clearRect(0, 0, 1024, 160);
-    x.fillStyle = 'rgba(18,10,34,0.78)'; x.beginPath(); x.roundRect(4, 4, 1016, 152, 24); x.fill();
-    x.font = nearestGun ? '900 17px system-ui, sans-serif' : '900 19px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = nearestGun ? '#ffe17a' : '#b8a8e8';
-    x.fillText(nearestGun ? `GUN: ${WEAPONS[nearestGun.id]?.name || nearestGun.id.toUpperCase()} · ${Math.round(gunDistance)}m` : 'FACING', 512, 31);
-    x.strokeStyle = 'rgba(220,210,255,0.42)'; x.lineWidth = 3; x.beginPath(); x.moveTo(80, 82); x.lineTo(944, 82); x.stroke();
-    for (let i = 0; i <= 8; i++) {
-      const tx = 80 + i * 108;
-      x.strokeStyle = i === 4 ? '#ffffff' : 'rgba(220,210,255,0.34)';
-      x.lineWidth = i === 4 ? 4 : 2; x.beginPath(); x.moveTo(tx, i === 4 ? 55 : 69); x.lineTo(tx, 94); x.stroke();
-    }
-    const rivalColor = '#ff536c', allyColor = '#55dcff', stacks = [];
+    this.rTop.set(nearestGun ? `GUN: ${WEAPONS[nearestGun.id]?.name || nearestGun.id.toUpperCase()} · ${Math.round(gunDistance)}m` : '', '#ffe17a');
+    const X = (a) => a / Math.PI * 420 / 1024 * 0.72, Y = (py) => (0.5 - py / 160) * 0.112, stacks = []; let k = 0;
     points.forEach((p, i) => {
-      const px = 512 + p.angle / Math.PI * 420;
-      const stack = stacks.filter((q) => Math.abs(q.x - px) < 18 && q.ally === p.ally).length;
-      stacks.push({ x: px, ally: p.ally });
-      const py = 73 - (stack % 3) * 14;
-      x.fillStyle = p.ally ? allyColor : rivalColor;
-      x.beginPath(); x.arc(px, py, i < 2 ? 9 : 6, 0, Math.PI * 2); x.fill();
-      if (i < 2) {
-        const tag = p.ally ? (p.f.teamName || 'ALLY') : (p.f.teamName || 'RIVAL');
-        x.font = '800 15px system-ui, sans-serif'; x.fillStyle = p.ally ? allyColor : '#ff9aaa';
-        x.fillText(tag, px, py - 16);
-      }
+      const px = p.angle / Math.PI * 420, stack = stacks.filter((q) => Math.abs(q.x - px) < 18 && q.ally === p.ally).length; stacks.push({ x: px, ally: p.ally });
+      const py = 73 - (stack % 3) * 14, r = (i < 2 ? 9 : 6) / 1024 * 0.72; if (k >= 40) return;
+      this.dots.setMatrixAt(k, _rm.makeScale(r, r, 1).setPosition(X(p.angle), Y(py), 0)); this.dots.setColorAt(k++, _rc.set(p.ally ? 0x55dcff : 0xff536c));
+      if (i < 2) { const t = this.rTag[i]; t.set(p.f.teamName || (p.ally ? 'ALLY' : 'RIVAL'), p.ally ? '#55dcff' : '#ff9aaa'); t.s.position.set(X(p.angle), Y(py - 19), 0); }
     });
-    if (nearestGun) {
-      const px = 512 + gunAngle / Math.PI * 420;
-      x.fillStyle = '#ffe17a'; x.beginPath();
-      x.moveTo(px, 94); x.lineTo(px + 9, 105); x.lineTo(px, 116); x.lineTo(px - 9, 105); x.closePath(); x.fill();
-    }
+    for (let i = points.length; i < 2; i++) this.rTag[i].set('');
+    this.dots.count = k; this.dots.instanceMatrix.needsUpdate = this.dots.instanceColor.needsUpdate = true;
+    this.gunMark.visible = !!nearestGun; this.gunMark.position.set(X(gunAngle), Y(105), 0);
     const ally = points.find((p) => p.ally), rival = points.find((p) => !p.ally);
-    x.fillStyle = allyColor; x.font = '800 18px system-ui, sans-serif'; x.textAlign = 'left';
-    x.fillText(ally ? 'ALLY ' + (ally.f.teamName || '') + ' · ' + Math.round(ally.dist) + 'm' : roster.length ? 'CYAN = TEAMMATE' : '', 20, 132, 440);
-    x.fillStyle = '#ff8294'; x.textAlign = 'right';
-    x.fillText(rival ? 'RIVAL ' + (rival.f.teamName || '') + ' · ' + Math.round(rival.dist) + 'm' : roster.length ? 'RED = RIVAL' : '', 1004, 132, 440);
-    x.textAlign = 'center'; x.fillStyle = '#ffffff';
-    x.font = '900 23px system-ui, sans-serif'; x.beginPath(); x.moveTo(512, 47); x.lineTo(500, 64); x.lineTo(524, 64); x.closePath(); x.fill();
-    this.rtex.needsUpdate = true;
+    this.rL.set(ally ? 'ALLY ' + (ally.f.teamName || '') + ' · ' + Math.round(ally.dist) + 'm' : roster.length ? 'CYAN = TEAMMATE' : '', '#55dcff');
+    this.rR.set(rival ? 'RIVAL ' + (rival.f.teamName || '') + ' · ' + Math.round(rival.dist) + 'm' : roster.length ? 'RED = RIVAL' : '', '#ff8294');
   }
 
   drawStatus() {
@@ -1143,19 +1119,9 @@ export class Modes {
     else if (this.mode === 'explore') txt = g.story ? g.story.exploreStatus() : 'EXPLORE';
     else if (this.isSiege) txt = `${fmt(this.t)}   ${this.siege.statusText()}`;
     else if (this.mode === 'boss') { const lost = g.player.ringOuts - this.playerKO0, b = this.boss; txt = `OVERCLOCK ${Math.max(0, Math.ceil(b.health / b.maxHealth * 100))}% · PHASE ${b.phase}   ${'●'.repeat(Math.max(0, 3 - lost))}${'○'.repeat(Math.min(3, lost))}   YOU ${Math.ceil(g.player.health)} HP   ${fmt(this.t)}`; }
-    if (txt === this.lastStatus || (g.now < this.statusAt && g.now > this.statusAt - 1) || !mayPaint()) return;
-    this.lastStatus = txt; this.statusAt = g.now + 0.2;
-    const x = this.sc.getContext('2d');
-    x.clearRect(0, 0, 1024, 112);
-    x.fillStyle = 'rgba(18,10,34,0.75)'; x.beginPath(); x.roundRect(4, 4, 1016, 104, 30); x.fill();
-    x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff';
-    x.fillText(txt, 512, 58, 990);
-    if (this.usesHealth && this.mode !== 'free') {
-      const hp = Math.max(0, Math.min(1, g.player.health / Math.max(1, g.player.maxHealth)));
-      x.fillStyle = 'rgba(255,255,255,0.22)'; x.beginPath(); x.roundRect(76, 91, 872, 8, 4); x.fill();
-      x.fillStyle = hp > 0.6 ? '#64f5a1' : hp > 0.3 ? '#ffd45e' : '#ff5b68';
-      x.beginPath(); x.roundRect(76, 91, 872 * hp, 8, 4); x.fill();
-    }
-    this.stex.needsUpdate = true;
+    const bar = this.usesHealth && this.mode !== 'free'; this.hpBack.visible = this.hpBar.visible = bar;
+    if (bar) { const hp = Math.max(0.001, Math.min(1, g.player.health / Math.max(1, g.player.maxHealth))); this.hpBar.scale.x = 0.476 * hp; this.hpBar.material.color.set(hp > 0.6 ? 0x64f5a1 : hp > 0.3 ? 0xffd45e : 0xff5b68); }
+    if (txt === this.lastStatus || (g.now < this.statusAt && g.now > this.statusAt - 1)) return;
+    this.lastStatus = txt; this.statusAt = g.now + 0.1; this.statusText.set(txt);
   }
 }

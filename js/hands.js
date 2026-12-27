@@ -2,16 +2,16 @@
 //  holding projectile -> charge/aim/release (redirect or surf-deploy)
 //  holding object     -> carry or anchor (move yourself)
 //  empty: catch (grip within 0.3s) | grab | swat | fist punch | force-pull
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { mesh } from './gfx.js?v=12260031';
-import { active as projectiles, pushback, hooks } from './projectiles.js?v=12260031';
-import { bodies } from './world.js?v=12260031';
-import { fighters } from './combat.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
-import { bladeFor, BLADES } from './blades.js?v=12260031';
-import { stun } from './combat.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { mesh } from './gfx.js?v=12270545';
+import { active as projectiles, pushback, hooks } from './projectiles.js?v=12270545';
+import { bodies } from './world.js?v=12270545';
+import { fighters } from './combat.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
+import { bladeFor, BLADES } from './blades.js?v=12270545';
+import { stun } from './combat.js?v=12270545';
 
 const HIST = 5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3(), _g = new THREE.Vector3(), _h = new THREE.Vector3(), _i = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -36,7 +36,7 @@ export class Hand {
     const tg = new THREE.BufferGeometry(), ti = [];
     for (let n = 0; n < TRAIL - 1; n++) for (let k = 0; k < 2; k++) { const a = n * 3 + k; ti.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 9), 3)); tg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 9), 3)); tg.setIndex(ti);
-    this.slash = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    this.slash = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
     this.trail = Array.from({ length: TRAIL }, () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0 })); this.trailN = 0; this.trailCol = new THREE.Color();
     this.slash.frustumCulled = false; this.slash.visible = false; game.scene.add(this.slash);
     // trajectory preview

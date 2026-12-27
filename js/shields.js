@@ -1,15 +1,15 @@
 // SHIELDS. One rides on your back. Reach over your shoulder and squeeze to grab it, with either hand.
 //   it faces where that hand points   bullets bounce off (perfect timing sends them home)   swing it = bash   trigger = throw it
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12260031';
-import { artTexture, swirlTexture } from './murals.js?v=12260031';
-import { boardModel } from './skate.js?v=12260031';
-import { fighters, stun } from './combat.js?v=12260031';
-import { bodies } from './world.js?v=12260031';
-import { hooks } from './projectiles.js?v=12260031';
-import { impact } from './fx.js?v=12260031';
-import { play } from './sfx.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { GEO, mesh, textSprite, setColor } from './gfx.js?v=12270545';
+import { artTexture, swirlTexture } from './murals.js?v=12270545';
+import { boardModel } from './skate.js?v=12270545';
+import { fighters, stun } from './combat.js?v=12270545';
+import { bodies } from './world.js?v=12270545';
+import { hooks } from './projectiles.js?v=12270545';
+import { impact } from './fx.js?v=12270545';
+import { play } from './sfx.js?v=12270545';
 
 export const SHIELDS = {
   plate:   { name: 'PIN PLATE',    r: 0.42, hp: 70,  bash: 1,   chain: 2, color: 0xffc524, art: 0, desc: 'bullets bounce off' },
@@ -27,7 +27,7 @@ let rimGeo = null;
 export function shieldModel(id, kind = 0) {
   const S = SHIELDS[id], g = new THREE.Group(), add = (geo, c, x, y, z, px, py, pz, o = {}) => { const m = mesh(geo, c, { parent: g, ...o }); m.scale.set(x, y, z); m.position.set(px, py, pz); return m; };
   if (S.deck) { const b = boardModel(kind); b.rotation.x = -Math.PI / 2; b.rotation.y = Math.PI; g.add(b); g.traverse((o) => { o.userData.keep = true; }); return g; }
-  const pane = new THREE.MeshBasicMaterial({ color: S.color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }), face = (map, geo, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map })); m.rotation.y = Math.PI; m.position.z = z; g.add(m); };
+  const pane = new THREE.MeshBasicMaterial({ color: S.color, transparent: true, opacity: 0.2, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), face = (map, geo, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map })); m.rotation.y = Math.PI; m.position.z = z; g.add(m); };
   if (S.door) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.14), pane); g.add(p); for (const k of [-1, 1]) { add(GEO.box, 0x2b3a78, 0.06, 1.2, 0.06, k * 0.42, 0, 0); add(GEO.box, 0x2b3a78, 0.9, 0.06, 0.06, 0, k * 0.58, 0); } add(GEO.box, 0xffc524, 0.84, 0.1, 0.035, 0, 0.1, 0); face(artTexture(S.art), new THREE.PlaneGeometry(0.62, 0.42), -0.03); g.children.at(-1).position.y = -0.2;
   } else {
@@ -42,7 +42,7 @@ export function shieldModel(id, kind = 0) {
 export class Shields {
   constructor(game) {
     this.game = game; this.models = {}; this.picks = []; this.owned = new Set(); this.hp = {}; this.current = null; this.hand = null; this.fly = null;
-    this.bub = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: 0x39e6ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })); this.bub.visible = false; this.bub.userData.keep = true; game.scene.add(this.bub);
+    this.bub = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshBasicMaterial({ color: 0x39e6ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false })); this.bub.visible = false; this.bub.userData.keep = true; game.scene.add(this.bub);
     hooks.shield = (p) => this.bullet(p); const prev = game.player.guard; game.player.guard = (h) => (this.guard(h) ? 0 : prev ? prev(h) : 1);
   }
   get S() { return this.current && SHIELDS[this.current]; }

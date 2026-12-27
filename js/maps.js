@@ -6,20 +6,20 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12260031';
-import * as P from './physics.js?v=12260031';
-import { RampKit } from './skate.js?v=12260031';
-import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12260031';
-import { tagSpot, resetTags } from './paint.js?v=12260031';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12260031';
-import { applySky } from './sky.js?v=12260031';
-import { tvMaterial } from './screens.js?v=12260031';
-import { carpet } from './uistyle.js?v=12260031';
-import { rackPins, pinSpots } from './lanes.js?v=12260031';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12260031';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12260031';
+import * as THREE from '../vendor/three.module.min.js?v=12270545';
+import * as P from './physics.js?v=12270545';
+import { RampKit } from './skate.js?v=12270545';
+import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12270545';
+import { tagSpot, resetTags } from './paint.js?v=12270545';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12270545';
+import { applySky } from './sky.js?v=12270545';
+import { tvMaterial } from './screens.js?v=12270545';
+import { carpet } from './uistyle.js?v=12270545';
+import { rackPins, pinSpots } from './lanes.js?v=12270545';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12270545';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12270545';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12260031';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12270545';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -995,7 +995,7 @@ function buildLaser(scene) {
 // diving boards, a giant duck you can shove, and bubbles that carry you up when you pop them.
 function buildAero(scene) {
   const WHITE = 0xf6fdff, AQUA = 0x2ad0f0, LIME = 0x8ae02a, SKYB = 0x2a9af8, ORANGE = 0xff9a1a, GRASS = 0x62c83a, D = 5.2;
-  const glass = new THREE.MeshPhongMaterial({ color: 0x8aeeff, transparent: true, opacity: 0.42, shininess: 120, specular: 0xffffff, side: THREE.DoubleSide, depthWrite: false }), wm = water(0x18b8ee); wm.transparent = true; wm.opacity = 0.62; wm.depthWrite = false; wm.side = THREE.DoubleSide;
+  const glass = new THREE.MeshPhongMaterial({ color: 0x8aeeff, transparent: true, opacity: 0.42, shininess: 120, specular: 0xffffff, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }), wm = water(0x18b8ee); wm.transparent = true; wm.opacity = 0.62; wm.depthWrite = false; wm.side = THREE.DoubleSide;
   // deck around the pool, tiled basin inside
   slab(scene, V3(0, -1, 27), V3(84, 2, 30), WHITE); slab(scene, V3(0, -1, -31), V3(84, 2, 26), WHITE); for (const s of [-1, 1]) slab(scene, V3(s * 33, -1, -3), V3(18, 2, 30), WHITE);
   slab(scene, V3(0, -D - 0.5, -3), V3(50, 1, 32), 0x9ae8ff); for (const s of [-1, 1]) { slab(scene, V3(s * 24.5, -D / 2 - 1, -3), V3(1, D, 30), 0x5ad0f8); slab(scene, V3(0, -D / 2 - 1, -3 + s * 15.5), V3(50, D, 1), 0x5ad0f8); } for (let i = -3; i <= 3; i++) { const m = mesh(GEO.box, 0x2a8ae8, { parent: scene, outline: false }); m.scale.set(0.5, 0.04, 28); m.position.set(i * 6.5, -D + 0.03, -3); }
