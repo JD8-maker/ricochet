@@ -2,7 +2,7 @@
 // scheduler queues 16th notes a little ahead of time; drums, bass, pads, arpeggios and a wandering lead melody are
 // layered by INTENSITY (0..1): calm in the menu, full band in a match, everything (lead + extra hats) during
 // Overdrive / a close brawl / a running clock.
-import { audioCtx, audioOut } from './sfx.js?v=12270555';
+import { audioCtx, audioOut } from './sfx.js?v=12291906';
 
 const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // chord = semitone offsets from the song root
@@ -21,6 +21,7 @@ const SONGS = {
   casino:  { name: 'DOUBLE OR NOTHING',   bpm: 118, root: 46, drums: 'break', bass: 'walk',   arp: 'bell', wave: 'triangle', pad: 'sawtooth', prog: [[0, 3, 7, 9], [5, 9, 12, 15], [7, 10, 14, 17], [0, 3, 7, 10]], scale: [0, 2, 3, 5, 6, 7, 9, 10] },
   airhead: { name: 'NO SHOES ON THE BEDS',  bpm: 140, root: 48, drums: 'four',  bass: 'octave', arp: 'fast', wave: 'square',   pad: 'triangle', prog: [[0, 4, 7], [5, 9, 12], [9, 12, 16], [7, 11, 14]], scale: [0, 2, 4, 7, 9, 12] },
   lanes:   { name: 'COSMIC BOWL \'96',     bpm: 134, root: 45, drums: 'four',  bass: 'octave', arp: 'fast', wave: 'square',   pad: 'sawtooth', prog: [[0, 3, 7, 10], [5, 8, 12], [-4, 0, 3, 7], [-2, 2, 5]], scale: [0, 2, 3, 5, 7, 8, 10] },
+  minigolf: { name: 'HELL ON THE GREEN', bpm: 136, root: 41, drums: 'four', bass: 'walk', arp: 'fast', wave: 'square', pad: 'triangle', prog: [[0, 3, 7, 10], [-2, 2, 5, 9], [1, 5, 8, 12], [0, 3, 7, 10]], scale: [0, 2, 3, 5, 7, 8, 10] },
   space:   { name: 'ZERO-G DRIFT',        bpm: 92,  root: 43, drums: 'half',  bass: 'sub',    arp: 'bell', wave: 'sine',     pad: 'sawtooth', prog: [[0, 4, 7, 11, 18], [2, 6, 9, 14], [0, 4, 7, 11, 18], [2, 6, 9, 13]], scale: [0, 2, 4, 6, 7, 9, 11] },
 };
 
