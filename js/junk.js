@@ -1,13 +1,13 @@
 // THE JUNK DRAWER: vending machine launcher, plunger, ball return, leaf blower, and ONE BULLET.
-import * as THREE from '../vendor/three.module.min.js?v=12270555';
-import * as P from './physics.js?v=12270555';
-import { GEO, mesh } from './gfx.js?v=12270555';
-import { fighters, stun } from './combat.js?v=12270555';
-import { active, spawn, hooks, BOWL } from './projectiles.js?v=12270555';
-import { bodies, ENV } from './world.js?v=12270555';
-import { machine } from './extras.js?v=12270555';
-import { impact } from './fx.js?v=12270555';
-import { play } from './sfx.js?v=12270555';
+import * as THREE from '../vendor/three.module.min.js?v=12291906';
+import * as P from './physics.js?v=12291906';
+import { GEO, mesh } from './gfx.js?v=12291906';
+import { fighters, stun } from './combat.js?v=12291906';
+import { active, spawn, hooks, BOWL } from './projectiles.js?v=12291906';
+import { bodies, ENV } from './world.js?v=12291906';
+import { machine } from './extras.js?v=12291906';
+import { impact } from './fx.js?v=12291906';
+import { play } from './sfx.js?v=12291906';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), DOWN = V(0, -1, 0), RANGE = 34;
 const solid = (c) => c.active !== false && !c.tags.projectile && !c.tags.body && !c.tags.trigger;

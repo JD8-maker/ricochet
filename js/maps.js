@@ -6,20 +6,20 @@
 //                 bumper chains, climb towers, ferries and two 80 m+ spires to glide off
 //   INSOMNIA HEIGHTS - ~550 m: a 13x13 grid of skyscrapers over the sea, at midnight. Every wall is wall-runnable, rooftops are
 //                 linked by bridges, trampolines and launch pads; the streets are the ocean (ring-out)
-import * as THREE from '../vendor/three.module.min.js?v=12270555';
-import * as P from './physics.js?v=12270555';
-import { RampKit } from './skate.js?v=12270555';
-import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12270555';
-import { tagSpot, resetTags } from './paint.js?v=12270555';
-import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12270555';
-import { applySky } from './sky.js?v=12270555';
-import { tvMaterial } from './screens.js?v=12270555';
-import { carpet } from './uistyle.js?v=12270555';
-import { rackPins, pinSpots } from './lanes.js?v=12270555';
-import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12270555';
-import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12270555';
+import * as THREE from '../vendor/three.module.min.js?v=12291906';
+import * as P from './physics.js?v=12291906';
+import { RampKit } from './skate.js?v=12291906';
+import { resetMall, pane, escalator, mannequin, shops } from './mall.js?v=12291906';
+import { tagSpot, resetTags } from './paint.js?v=12291906';
+import { GEO, mesh, textSprite, bakeStatic, water } from './gfx.js?v=12291906';
+import { applySky } from './sky.js?v=12291906';
+import { tvMaterial } from './screens.js?v=12291906';
+import { carpet } from './uistyle.js?v=12291906';
+import { rackPins, pinSpots } from './lanes.js?v=12291906';
+import { resetVenues, rouletteWheel, slotMachine, hoop, foamPit, card, dieSkin, resetWet, waterPool, bubbleField, goldfish, beacon, spinners, resetCouch, cloth, sew, crack, lostThing, layers, crawlSpaces } from './venues.js?v=12291906';
+import { buildTower, buildBridge, resetBlocks, blockMeshes, blockTop, TEAM_COLORS } from './blocks.js?v=12291906';
 import { ENV, KILL_Y, buildPark, makeTrampoline, makeBody, ballistic, bumperChain, seaAndClouds, resetWorldLists, COLORS as C, movers, homingTargets, bodies, trampolines,
-  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12270555';
+  makeRail, boostPad, speedGate, gates, floater, makeLoop, dashRing, ringVaults } from './world.js?v=12291906';
 
 export const MAPS = [
   { id: 'park', name: 'THE KIDDIE POOL', blurb: 'starter arena · tiny · noon', sky: 'noon', spawn: [0, 0.1, 8], dummy: [0, 0.1, -5], fog: null },
@@ -47,6 +47,7 @@ export const MAPS = [
   { id: 'shipyard', name: 'SKYHOOK SHIPYARD', blurb: 'giant cargo docks · moving freight · long lanes', sky: 'synth', spawn: [0, 0.1, 8], dummy: [0, 0.1, -8], fog: [250, 820], killY: -82 },
   { id: 'overpass', name: 'NEON OVERPASS', blurb: 'loop routes · wall runs · split-level freeway', sky: 'synth', spawn: [0, 0.1, 36], dummy: [0, 0.1, -36], fog: [190, 640], killY: -78 },
   { id: 'lagoon', name: 'LOOPHOLE LAGOON', blurb: 'four loops · boost circuit · checkerboard hills · noon', sky: 'noon', spawn: [0, 0.1, 34], dummy: [0, 0.1, -34], fog: [200, 700], killY: -40 },
+  { id: 'minigolf', name: "HELL'S PUTTING RANGE", blurb: 'mini golf from hell · three routes · throwable golf balls', sky: 'inferno', spawn: [0, 0.1, 72], dummy: [0, 0.1, -72], fog: [180, 620], killY: -56 },
   { id: 'rapids', name: 'RAINBOW RAPIDS', blurb: 'spiral sky-highway · dash-ring chains · downhill', sky: 'sunset', spawn: [0, 70.1, 5], dummy: [0, 70.1, -5], fog: [220, 760], killY: -40 },
   { id: 'reactor', name: 'REACTOR CORE', blurb: 'boss-ready ring arena · catwalks · dash rings · night', sky: 'night', spawn: [0, 0.1, 24], dummy: [0, 0.1, -10], fog: [140, 520], killY: -36 },
   { id: 'megamix', name: 'MEGAMIX', blurb: 'every stage stitched into one abomination · 16 districts · royale', sky: 'sunset', spawn: [0, 0.1, 30], dummy: [0, 0.1, -30], fog: [300, 1100], killY: -45 },
@@ -75,7 +76,7 @@ export function loadMap(id, scene) {
   ENV.grav = ENV.baseGrav = map.grav || 1; ENV.killY = map.killY ?? KILL_Y;   // before building: launch pads solve arcs with it
   const sky = applySky(scene, map.sky);
   P.beginMap(map.id);
-  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, skatepark: buildSkatepark, deadmall: buildDeadmall, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
+  ({ park: buildPark, sky: buildSky, city: buildCity, volcano: buildVolcano, ice: buildIce, space: buildSpace, rail: buildRail, spires: buildSpires, tidal: buildTidal, pinball: buildPinball, cloudline: buildCloudline, close: buildClose, lanes: buildLanes, casino: buildCasino, laser: buildLaser, couch: buildCouch, skatepark: buildSkatepark, deadmall: buildDeadmall, aero: buildAero, airhead: buildAirhead, causeway: buildCauseway, mall: buildMall, shipyard: buildShipyard, overpass: buildOverpass, glasshouse: buildGlasshouse, lagoon: buildLagoon, minigolf: buildMiniGolf, rapids: buildRapids, reactor: buildReactor, megamix: buildMegamix, downtown: buildDowntown })[map.id](root);
   const playerSpawn = new THREE.Vector3(...map.spawn), dummySpawn = new THREE.Vector3(...map.dummy);
   if (!['lanes', 'park', 'casino', 'airhead', 'laser', 'aero', 'couch', 'skatepark', 'deadmall'].includes(map.id)) tv(root, V3(map.spawn[0] - 26, map.spawn[1] + 21, map.spawn[2] - 34), 20, 0.5);   // there's an alley TV in every sky
   if (ANNEX[map.id]) buildAnnex(root, playerSpawn, ANNEX[map.id]);
@@ -1593,6 +1594,76 @@ function buildLagoon(scene) {
   for (let i = 0; i < 5; i++) makeBody(scene, 'crate', new THREE.Vector3(-6 + i * 3, 0.4, 20), 0.75, C.crate, { mass: 6 });
   sign(scene, 'LOOPHOLE LAGOON · NEVER HIT THE BRAKES', new THREE.Vector3(0, 9, 36), '#fff6c2', 1.2);
   seaAndClouds(scene, 1400, 200, { sea: 0x2a9fe0, cloud: 0xffffff, seaY: -40 });
+}
+
+// ------------------------------------------------------------ HELL'S PUTTING RANGE
+// Three playable routes across a lava moat: a clean ground loop, a broken high fairway, and a raised
+// loop with moving crossbars. The giant golf balls are ordinary physics props, so players can grab and throw them.
+function buildMiniGolf(scene) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const mint = 0x65d996, lime = 0x9ee65d, pink = 0xff5b93, gold = 0xffd84d, lava = 0xff713c;
+
+  // Tee and green aprons are safe regrouping spaces; the gaps between routes drop into the lava below.
+  slab(scene, V(0, -0.7, 63), V(156, 1.4, 26), 0x387b4a);
+  slab(scene, V(0, -0.7, -63), V(156, 1.4, 26), 0x387b4a);
+  sign(scene, 'HELL’S PUTTING RANGE · PICK A LINE, SEND IT', V(0, 8, 62), '#fff1b8', 1.35);
+  sign(scene, 'THE CUP · LAST ONE THROUGH OWNS THE GREEN', V(0, 8, -63), '#ffd8e5', 1.15);
+
+  // Hole one: a wide, low fairway with a real momentum loop and two boost lines.
+  slab(scene, V(0, -0.7, 0), V(18, 1.4, 104), mint);
+  makeLoop(scene, V(0, 0.1, 0), 6.1, V(0, 0, -1), gold, { width: 7.2, minSpeed: 19 });
+  boostPad(scene, V(0, 0.08, 25), V(0, 0, -1), { speed: 31, w: 5.2, l: 8 });
+  boostPad(scene, V(0, 0.08, -25), V(0, 0, -1), { speed: 32, w: 5.2, l: 8 });
+  bumperChain(scene, [[-5, 3.5, -10], [0, 7, -17], [5, 3.5, -24]]);
+  for (const x of [-8.4, 8.4]) {
+    const rail = mesh(GEO.box, x < 0 ? pink : gold, { parent: scene, outline: false, emissive: 0.22 });
+    rail.scale.set(0.34, 0.34, 103); rail.position.set(x, 0.2, 0);
+  }
+
+  // Hole two: the left fairway is split into four safe pads. Launch pads make every gap a deliberate jump.
+  const leftX = -48, padZ = [39, 13, -13, -39], leftY = 8.5;
+  padZ.forEach((z, i) => {
+    slab(scene, V(leftX, leftY - 0.55, z), V(16, 1.1, 18), i % 2 ? lime : 0x59bd68);
+    const stripe = mesh(GEO.box, i % 2 ? 0xffe99c : 0xff8eb1, { parent: scene, outline: false });
+    stripe.scale.set(0.24, 0.08, 15); stripe.position.set(leftX, leftY + 0.05, z);
+  });
+  launchPad(scene, V(leftX, 0, 52), V(leftX, leftY, 47), 13);
+  for (let i = 0; i < padZ.length - 1; i++) {
+    const from = V(leftX, leftY, padZ[i] - 9), to = V(leftX, leftY, padZ[i + 1] + 9);
+    launchPad(scene, from, to, 5);
+    launchPad(scene, to, from, 5);
+  }
+  launchPad(scene, V(leftX, leftY, -48), V(leftX, 0, -52), 11);
+  makeRail(scene, [[-58, 10, 47], [-58, 17, 19], [-58, 13, -9], [-58, 17, -34], [-58, 10, -47]], pink, { posts: false });
+
+  // Hole three: a high, fast shortcut with a second loop. The moving bars reward clean timing and quick dodges.
+  const rightX = 48, rightY = 12.6;
+  slab(scene, V(rightX, rightY - 0.55, 0), V(16, 1.1, 108), 0x6b8bd1);
+  makeLoop(scene, V(rightX, rightY + 0.1, 0), 5.8, V(0, 0, -1), 0x48f0d4, { width: 6.8, minSpeed: 20 });
+  launchPad(scene, V(rightX, 0, 52), V(rightX, rightY + 0.1, 48), 15);
+  launchPad(scene, V(rightX, rightY + 0.1, -48), V(rightX, 0, -52), 14);
+  for (const [z, direction, color] of [[24, -1, pink], [-22, 1, gold]]) {
+    drifter(scene, V(rightX, rightY + 3.1, z), V(19, 1, 2.6), V(0, 0, direction * 15), 9, color);
+  }
+  for (const s of [-1, 1]) {
+    column(scene, s * 70, 0, 2.4, 0, 19, s < 0 ? pink : 0x48f0d4, { geo: GEO.cyl, cap: gold, emissive: 0.1 });
+    makeTrampoline(scene, scene, V(s * 70, 19, 0), gold, { launchSpeed: 25 });
+  }
+  // A side tower is a riskier high-ground route, with a trampoline that can fling you back across the course.
+  const tower = column(scene, 18, 0, 6, 0, 25, 0x7c3845, { geo: GEO.hex, cap: lava, emissive: 0.14 });
+  makeTrampoline(scene, scene, tower.top, gold, { launchSpeed: 27 });
+  launchPad(scene, V(9, 0, 0), tower.top.clone().add(V(-6, 0, 0)), 17);
+  launchPad(scene, tower.top.clone().add(V(6, 0, 0)), V(9, 0, 0), 16);
+
+  // Oversized golf balls can be picked up, used as moving cover, or thrown into a fight.
+  for (const [x, color] of [[-52, 0xfff1cf], [0, 0xffd84d], [52, 0x48f0d4]]) {
+    const ball = makeBody(scene, 'ball', V(x, 2.1, 64), V(1.7, 1.7, 1.7), color, { mass: 9, bounce: 0.48 });
+    const stripe = mesh(GEO.ring, 0xffffff, { parent: ball.mesh, outline: false });
+    stripe.scale.setScalar(0.88); stripe.rotation.set(Math.PI / 2, 0, 0);
+  }
+  makeTrampoline(scene, scene, V(-20, 0, 63), pink, { launchSpeed: 22 });
+  makeTrampoline(scene, scene, V(20, 0, -63), gold, { launchSpeed: 22 });
+  seaAndClouds(scene, 1600, 270, { sea: lava, cloud: 0x6b354c, seaY: -56 });
 }
 
 // ------------------------------------------------------------ RAINBOW RAPIDS
